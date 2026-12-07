@@ -21,14 +21,14 @@ import { A } from '../assets'
 import VehicleIcon, { JUR_COLORS, vehicleLabel, vehicleTypeColor } from '../components/VehicleIcon'
 import { Checkbox, Radio } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
-import { VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
-import type { HazardRow } from '../data/dashboard'
+import { HAZARD_GRADES, HAZARD_LIST, VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
+import type { HazardItem } from '../data/dashboard'
 import { hazardRowLines } from '../data/hazardRoute'
 import {
-  CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, HAZARD_ZONES, JEJU_CENTER, ROUTES, SURFACE_COLORS,
+  CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, JEJU_CENTER, ROUTES, SURFACE_COLORS,
   ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
 } from '../data/geo'
-import type { HazardZone, LonLat } from '../data/geo'
+import type { LonLat } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
 import { roadSensor } from '../data/roadSensor'
 import { AXIS_BY_ID, HEAVY_TFVL, LINK_DISPLAY } from '../data/trafficAxes'
@@ -101,7 +101,8 @@ export default function Dashboard() {
   const [panelOpen, setPanelOpen] = useState(() => !mq(BP.narrow))
   const [routeTip, setRouteTip] = useState<{ text: string; x: number; y: number } | null>(null) // 교통량 축·우선노선 툴팁 { text, x, y }
   const [legendOpen, setLegendOpen] = useState(() => !mq(BP.mobile))
-  const [segCode, setSegCode] = useState<string | null>(() => (mq(BP.mobile) ? null : 'K-12'))
+  const [segCode, setSegCode] = useState<string | null>(null) // 처음에는 구간 팝업을 열지 않는다
+  const [hazardSel, setHazardSel] = useState<string | null>(null) // 위험구간 목록에서 고른 행 (지도 띠 클릭과 공유)
   const [selected, setSelected] = useState<number | null>(null) // VEHICLES index
   const [sensorOpen, setSensorOpen] = useState(false) // 도로센서 정보 팝업
   const [sensorDrag, setSensorDrag] = useState({ x: 0, y: 0 }) // 팝업을 끌어 옮긴 거리
@@ -148,6 +149,7 @@ export default function Dashboard() {
         updateWhileInteracting: true,
       })
       const hazards = new VectorLayer({ source: new VectorSource(), style: hazardStyle, updateWhileAnimating: true, updateWhileInteracting: true })
+      // 레이어를 켜지 않아도 위험 유형 색으로 강조 (켰을 때와 같은 선택 표기)
       const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('type') as string] ?? HAZARD_PICK_STYLE.결빙 })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
       const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
@@ -163,13 +165,12 @@ export default function Dashboard() {
           routes.getSource()!.addFeature(f)
         }),
       )
-      // 위험구간 띠: 노선의 해당 구간(링크) 좌표를 이어 하나의 선으로
-      HAZARD_ZONES.forEach((z) => {
-        const r = ROUTES.find((x) => x.name === z.route)!
-        const f = new Feature(new LineString(r.edges.slice(z.from, z.to + 1).flatMap((e, k) => (k ? e.slice(1) : e)).map((c) => fromLonLat(c))))
-        f.setProperties({ hazard: z })
+      // 위험구간 띠: 우측 위험구간 목록(HAZARD_LIST)과 같은 데이터 — 목록 행마다 해당 도로 구간 링크
+      HAZARD_LIST.forEach((g) => g.rows.forEach((row) => hazardRowLines(row.road, row.dong).forEach((l) => {
+        const f = new Feature(new LineString(l.map((c) => fromLonLat(c))))
+        f.setProperties({ hazard: row })
         hazards.getSource()!.addFeature(f)
-      })
+      })))
       // 차량 진행 궤적: 지나온 경로를 잘게 나눠 차량 쪽으로 갈수록 진해지게 그린다
       VEHICLES_GEO.filter((v) => WORKING_MAP_IDS.has(v.id)).forEach((v) => {
         splitPath(vehicleTrack(v).trail.map((c) => fromLonLat(c)), 12).forEach((seg, i, all) => {
@@ -183,31 +184,33 @@ export default function Dashboard() {
     },
   })
 
-  // 위험구간 띠 클릭 → 해당 구간 정보 팝업, 마우스를 올리면 포인터 커서
+  // 노선 구간 클릭 → 구간 정보 팝업, 위험구간 띠 클릭 → 목록에서 그 행 선택, 마우스를 올리면 포인터 커서
   useEffect(() => {
     const map = mapRef.current! // useOlMap 의 effect 가 먼저 실행돼 지도가 있다
     const { hazards, traffic, routes } = layerRefs.current
     const hitEdge = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): string | undefined => f.get('code'), { layerFilter: (l) => l === routes, hitTolerance: 6 })
-    const hit = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): HazardZone | undefined => f.get('hazard'), { layerFilter: (l) => l === hazards, hitTolerance: 4 })
+    const hit = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): HazardItem | undefined => f.get('hazard'), { layerFilter: (l) => l === hazards, hitTolerance: 4 })
     const hitTraffic = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): { name: string; tfvl: number } | undefined => ({ name: AXIS_BY_ID[f.get('axis') as string].axis_name, tfvl: f.get('tfvl') as number }), { layerFilter: (l) => l === traffic, hitTolerance: 2 })
     const onClick = (e: MapBrowserEvent) => {
       if (drawRef.current) return
       // 노선 구간 하나를 고르면 그 구간 정보 팝업
+      // 위험구간 띠가 노선 위에 겹쳐 있으므로 띠를 먼저 본다
+      const z = layerRefs.current.hazards.getVisible() && hit(e.pixel)
+      if (z) { setTab('dashboard'); hazardRowRef.current(z, false); return }
       const code = hitEdge(e.pixel)
       if (code) { setSegCode(code); setTab('dashboard'); return }
-      const z = hit(e.pixel)
-      if (z) { setSegCode(z.seg); setTab('dashboard'); return }
       const r = hitTraffic(e.pixel)
       const s = r && SEGMENTS.find((x) => x.road === r.name)
       if (s) { setSegCode(s.code); setTab('dashboard') }
     }
     const onMove = (e: MapBrowserEvent) => {
       if (e.dragging || drawRef.current) return
-      const edge = hitEdge(e.pixel)
-      const z = !edge && hit(e.pixel)
+      const z = layerRefs.current.hazards.getVisible() && hit(e.pixel)
+      const edge = !z && hitEdge(e.pixel)
       const r = !edge && !z && hitTraffic(e.pixel)
       map.getTargetElement()!.style.cursor = edge || z || r ? 'pointer' : ''
-      setRouteTip(r ? { text: r.name, x: e.pixel[0], y: e.pixel[1] } : null)
+      const tip = z ? `${z.road} · ${z.dong} · ${z.type} ${z.grade}` : r ? r.name : null
+      setRouteTip(tip ? { text: tip, x: e.pixel[0], y: e.pixel[1] } : null)
     }
     map.on('singleclick', onClick)
     map.on('pointermove', onMove)
@@ -289,24 +292,33 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce])
 
-  // 위험구간 목록 행 → 적설·결빙 위험구간 레이어를 켜고, 해당 도로 구간을 강조하며 그 구간으로 이동
-  const showHazardRow = (row: HazardRow) => {
-    const lines = hazardRowLines(row.road, row.dong)
+  // 위험구간 목록 행(또는 지도의 띠) 선택 → 해당 도로 구간을 강조하며 그 구간으로 이동 (레이어는 켜지 않는다)
+  // 지도에서 띠를 누른 경우(move=false)는 지도를 움직이지 않고 목록에서 그 행만 선택한다. 목록에서 같은 행을 다시 누르면 해제
+  const showHazardRow = (row: HazardItem, move = true) => {
     const src = layerRefs.current.hazardPick.getSource()!
     src.clear()
-    setLayers((s) => (s.has(HAZARD_LAYER) ? s : new Set(s).add(HAZARD_LAYER)))
+    // 목록에서 이미 고른 행을 한 번 더 누르면 선택 해제
+    if (move && row.id === hazardSel) { setHazardSel(null); return }
+    const lines = hazardRowLines(row.road, row.dong)
+    setHazardSel(row.id)
+    setSegCode(null)
+    lines.forEach((l) => { const f = new Feature(new LineString(l.map((c) => fromLonLat(c)))); f.set('type', row.type); src.addFeature(f) })
+    if (!move) return
     if (isMobile) setPanelOpen(false)
     if (!lines.length) {
       const at = admDongCenter(row.dong)
       if (at) flyTo(at, 13.5)
       return
     }
-    lines.forEach((l) => { const f = new Feature(new LineString(l.map((c) => fromLonLat(c)))); f.set('type', row.type); src.addFeature(f) })
     fitTo(lines.flat(), 450, 14.5)
   }
-  // 대시보드 탭을 벗어나면 목록 선택도 사라지므로 강조를 지운다
+  const hazardRowRef = useRef(showHazardRow)
+  hazardRowRef.current = showHazardRow
+  // 대시보드 탭을 벗어나면 목록이 사라지므로 선택·강조를 지운다
   useEffect(() => {
-    if (tab !== 'dashboard') layerRefs.current.hazardPick.getSource()!.clear()
+    if (tab === 'dashboard') return
+    layerRefs.current.hazardPick.getSource()!.clear()
+    setHazardSel(null)
   }, [tab])
 
   const toggleLayer = (name: string) => {
@@ -700,6 +712,7 @@ export default function Dashboard() {
           </div>
           {tab === 'dashboard' ? (
             <DashboardPanel
+              hazardSel={hazardSel}
               onShowPlace={showHazardRow}
             />
           ) : (
@@ -750,9 +763,12 @@ const HAZARD_PICK_STYLE = Object.fromEntries(Object.entries(HAZARD_COLORS).map((
 ]])) as Record<string, Style[]>
 
 // 적설·결빙 위험구간 — 색 = 위험 유형, 굵기 = 위험 등급, 60% 투명도로 도로 라인 위에 겹침
+// 같은 도로에 여러 행이 겹치면 높은 등급이 위로 오게 zIndex
+const HAZARD_STYLE: Record<string, Style> = Object.fromEntries(Object.keys(HAZARD_COLORS).flatMap((t) => HAZARD_GRADES.map((g, i) => [`${t}${g}`,
+  new Style({ stroke: new Stroke({ color: hexA(HAZARD_COLORS[t], 0.6), width: HAZARD_WIDTH[g], lineCap: 'round', lineJoin: 'round' }), zIndex: HAZARD_GRADES.length - i })])))
 function hazardStyle(f: FeatureLike) {
-  const z: HazardZone = f.get('hazard')
-  return new Style({ stroke: new Stroke({ color: hexA(HAZARD_COLORS[z.type], 0.6), width: HAZARD_WIDTH[z.grade], lineCap: 'round', lineJoin: 'round' }) })
+  const z: HazardItem = f.get('hazard')
+  return HAZARD_STYLE[`${z.type}${z.grade}`]
 }
 
 // 차량 진행 궤적 — 차량 쪽으로 갈수록 진한 꼬리선, 선택 차량은 브랜드색으로 강조 (UI-SIRS-001-01·04)

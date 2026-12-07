@@ -153,6 +153,7 @@ export interface HazardGroup {
 }
 // 구간 관할 — 지방도(1100도로·5·16도로·평화로·번영로)는 도청, 나머지는 묶음의 행정시
 const ROAD_DOCHEONG = /^(1100로|1100도로|5·16도로|516로|평화로|번영로)$/
+export type HazardItem = HazardGroup['rows'][number]
 export const HAZARD_LIST: HazardGroup[] = GROUPS.map(([name, jur, dongs, roads, counts], gi) => {
   let n = 0
   const rows = gi === 0

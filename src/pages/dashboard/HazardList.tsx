@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { A } from '../../assets'
 import { Dropdown, EmptyState, SearchField } from '../../components/Controls'
 import { HAZARD_GRADE_STYLE, HAZARD_GRADES, HAZARD_LIST } from '../../data/dashboard'
-import type { HazardRow } from '../../data/dashboard'
+import type { HazardItem, HazardRow } from '../../data/dashboard'
 import { HAZARD_COLORS } from '../../data/geo'
 
 const GRADE_OPTIONS = ['등급 전체', ...HAZARD_GRADES]
@@ -13,13 +13,24 @@ const TYPE_TEXT: Record<string, string> = { ...HAZARD_COLORS, 적설: '#0284c7' 
 const countBy = (rows: HazardRow[]) => HAZARD_GRADES.map((g) => rows.filter((r) => r.grade === g).length)
 
 // 위험구간 목록 (GIS-003) — 등급·관할·검색으로 거르고, 읍면동 묶음별로 접고 편다
-export default function HazardList({ onShowPlace }: { onShowPlace: (row: HazardRow) => void }) {
+// 선택 행은 지도(적설·결빙 위험구간 레이어)와 함께 쓰므로 대시보드가 들고 있다
+export default function HazardList({ selected, onShowPlace }: { selected: string | null; onShowPlace: (row: HazardItem) => void }) {
   const [grade, setGrade] = useState('등급 전체')
   const [type, setType] = useState('위험요소 전체')
   const [jur, setJur] = useState('관할 전체')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(() => new Set([HAZARD_LIST[0].name]))
-  const [selected, setSelected] = useState<string | null>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  // 지도에서 띠를 눌러 고른 행 — 그 묶음을 펴고(렌더 중 상태 조정), 목록에서 보이게 스크롤
+  const [prevSel, setPrevSel] = useState(selected)
+  if (selected !== prevSel) {
+    setPrevSel(selected)
+    const g = selected && HAZARD_LIST.find((x) => x.rows.some((r) => r.id === selected))
+    if (g && !open.has(g.name)) setOpen(new Set(open).add(g.name))
+  }
+  useEffect(() => {
+    if (selected) bodyRef.current?.querySelector(`[data-id="${selected}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [selected])
 
   const q = query.trim()
   const inJur = HAZARD_LIST.map((g) => ({ ...g, rows: g.rows.filter((r) => jur === '관할 전체' || r.jur === jur) })).filter((g) => g.rows.length > 0)
@@ -61,7 +72,7 @@ export default function HazardList({ onShowPlace }: { onShowPlace: (row: HazardR
         <div className="hz-row hz-row--th">
           <span>구간</span><span>위험요소</span><span>노면온도</span><span>제설제</span><span>기상</span><span>등급</span>
         </div>
-        <div className="hz-body">
+        <div className="hz-body" ref={bodyRef}>
           {groups.map((g) => {
             const expanded = open.has(g.name) || Boolean(q)
             const counts = countBy(g.rows)
@@ -84,12 +95,10 @@ export default function HazardList({ onShowPlace }: { onShowPlace: (row: HazardR
                     return (
                       <button
                         key={r.id}
+                        data-id={r.id}
                         className={`hz-row${selected === r.id ? ' sel' : ''}`}
                         title={`${r.road} · ${r.dong} — 지도에서 보기`}
-                        onClick={() => {
-                          setSelected(r.id)
-                          onShowPlace(r)
-                        }}
+                        onClick={() => onShowPlace(r)}
                       >
                         <span className="hz-seg">
                           <span>
