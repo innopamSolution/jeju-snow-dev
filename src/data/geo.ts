@@ -123,8 +123,6 @@ export const nearestVertex = (path: LonLat[], p: LonLat) => path.reduce((best, q
 export const COUNT_COLORS: Record<number, string> = { 0: '#334155', 1: '#2563eb', 2: '#f97316', 3: '#0d9488', 4: '#7e22ce', 5: '#ef233c' }
 export const SURFACE_COLORS: Record<string, string> = { 오류: '#334155', 건조: '#22c55e', 습기: '#60a5fa', 젖음: '#1d4ed8', 적설: '#ec4899', 아이스: '#ef4444', 슬러시: '#f97316' }
 
-// 주요 교통량 축 밴드 폭(px) — 1·2·3등급
-export const TRAFFIC_WIDTH: Record<number, number> = { 1: 20, 2: 14, 3: 10 }
 
 // 적설·결빙 위험구간 (UI-SIRS-001-006) — 도로 라인 위 반투명 띠: 색 = 위험 유형, 굵기 = 위험 등급
 // from·to 는 via 구간 번호로 적고, 아래에서 실제 링크 구간(edges) 번호 범위로 바꾼다

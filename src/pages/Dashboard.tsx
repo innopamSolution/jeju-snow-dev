@@ -25,12 +25,13 @@ import { VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
 import type { HazardRow } from '../data/dashboard'
 import { hazardRowLines } from '../data/hazardRoute'
 import {
-  CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, HAZARD_ZONES, JEJU_CENTER, ROUTES, SURFACE_COLORS, TRAFFIC_WIDTH,
+  CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, HAZARD_ZONES, JEJU_CENTER, ROUTES, SURFACE_COLORS,
   ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
 } from '../data/geo'
-import type { HazardZone, LonLat, Route } from '../data/geo'
+import type { HazardZone, LonLat } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
 import { roadSensor } from '../data/roadSensor'
+import { AXIS_BY_ID, HEAVY_TFVL, LINK_DISPLAY } from '../data/trafficAxes'
 import { PRIORITY_CHIPS, PRIORITY_ROUTES, PRIORITY_TIER, PRIORITY_TIERS } from '../data/priorityRoutes'
 import type { PriorityTier } from '../data/priorityRoutes'
 import { HAS_VWORLD, createBaseLayers, createCadastralLayer } from '../map/basemap'
@@ -58,9 +59,6 @@ const LEGENDS: Record<string, { title: string; items: [string | null, string][] 
 const HAZARD_LAYER = '적설·결빙 위험구간'
 const TRAFFIC_LAYER = '주요 교통량 축'
 const PRIORITY_LAYER = '제설 우선노선'
-// 주요 교통량 축은 1등급 축만 표시 (여러 등급을 겹치면 지도가 복잡해짐)
-type TrafficRoute = Route & { traffic: NonNullable<Route['traffic']> }
-const MAIN_AXES = ROUTES.filter((r): r is TrafficRoute => r.traffic?.grade === 1)
 const HAZARD_LEGEND = Object.entries(HAZARD_COLORS)
 const STATE_LINE: Record<string, string> = { 미작업: '#dc2638', '제설 필요': '#df7300', 진행중: '#ffb020', 완료: '#169c55' }
 const PANEL_DESKTOP = 426
@@ -129,12 +127,15 @@ export default function Dashboard() {
       // 실제 노선 링크 전체 (회색 기본망) — 우선노선·교통량 축보다 아래
       const network = new VectorLayer({ source: new VectorSource({ features: ALL_LINKS.map((l) => new Feature(new LineString(l.coords.map((c) => fromLonLat(c))))) }), style: NETWORK_STYLE })
       const routes = new VectorLayer({ source: new VectorSource(), style: (f) => routeStyle(f, live.current), updateWhileAnimating: true, updateWhileInteracting: true })
-      // 주요 교통량 축: 노선 아래 회색 밴드 (다른 레이어보다 항상 아래)
-      const traffic = new VectorLayer({ source: new VectorSource(), style: trafficStyle, updateWhileAnimating: true, updateWhileInteracting: true })
-      MAIN_AXES.forEach((r) => {
-        const f = new Feature(new LineString(r.coords.map((c) => fromLonLat(c))))
-        f.setProperties({ trafficRoute: r })
-        traffic.getSource()!.addFeature(f)
+      // 주요 교통량 축: 교통량이 많은 링크(2,200대/h 이상)만, 반투명 보라 띠를 제설 작업·노면 노선 위에 겹친다
+      const traffic = new VectorLayer({
+        source: new VectorSource({
+          features: LINK_DISPLAY.filter((d) => d.tfvl >= HEAVY_TFVL).map((d) => { const f = new Feature(new LineString(d.coords.map((c) => fromLonLat(c)))); f.setProperties({ axis: d.axis_id, tfvl: d.tfvl }); return f }),
+        }),
+        style: TRAFFIC_STYLE,
+        visible: false,
+        updateWhileAnimating: true,
+        updateWhileInteracting: true,
       })
       // 제설 우선노선: 노선.shp 링크마다 feature 하나, 묶음(간선·산간·도심)별 색·굵기·점선
       const priority = new VectorLayer({
@@ -178,7 +179,7 @@ export default function Dashboard() {
         })
       })
       layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, hazardPick, trails, clip, measureLayer }
-      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, traffic, routes, priority, hazards, hazardPick, trails, clip, measureLayer]
+      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, routes, priority, traffic, hazards, hazardPick, trails, clip, measureLayer]
     },
   })
 
@@ -188,7 +189,7 @@ export default function Dashboard() {
     const { hazards, traffic, routes } = layerRefs.current
     const hitEdge = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): string | undefined => f.get('code'), { layerFilter: (l) => l === routes, hitTolerance: 6 })
     const hit = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): HazardZone | undefined => f.get('hazard'), { layerFilter: (l) => l === hazards, hitTolerance: 4 })
-    const hitTraffic = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): TrafficRoute | undefined => f.get('trafficRoute'), { layerFilter: (l) => l === traffic, hitTolerance: 2 })
+    const hitTraffic = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): { name: string; tfvl: number } | undefined => ({ name: AXIS_BY_ID[f.get('axis') as string].axis_name, tfvl: f.get('tfvl') as number }), { layerFilter: (l) => l === traffic, hitTolerance: 2 })
     const onClick = (e: MapBrowserEvent) => {
       if (drawRef.current) return
       // 노선 구간 하나를 고르면 그 구간 정보 팝업
@@ -206,7 +207,7 @@ export default function Dashboard() {
       const z = !edge && hit(e.pixel)
       const r = !edge && !z && hitTraffic(e.pixel)
       map.getTargetElement()!.style.cursor = edge || z || r ? 'pointer' : ''
-      setRouteTip(r ? { text: trafficTip(r), x: e.pixel[0], y: e.pixel[1] } : null)
+      setRouteTip(r ? { text: r.name, x: e.pixel[0], y: e.pixel[1] } : null)
     }
     map.on('singleclick', onClick)
     map.on('pointermove', onMove)
@@ -397,15 +398,12 @@ export default function Dashboard() {
   const segPx = seg && px(segGeo(seg))
   const selGeo = vehiclesShown.find((v) => v.id === selectedMapId)
   const selPx = selGeo && px(selGeo.at)
-  const routeMid = (r: Route) => r.coords[Math.floor(r.coords.length / 2)]
 
   return (
     <div className={`dash${panelOpen ? '' : ' panel-closed'}${tool ? ' measuring' : ''}`}>
       {/* ── 지도 (OpenLayers) ───────────────────────── */}
       <div ref={elRef} className={`olmap${basemap === 'satellite' && !HAS_VWORLD ? ' satellite-sim' : ''}`} />
       <div className="map-overlays">
-        {island && showLayer(TRAFFIC_LAYER) &&
-          MAIN_AXES.map((r) => { const p = px(routeMid(r)); return <span key={`t-${r.name}`} className="traffic-label" style={{ left: p[0], top: p[1] }}>{r.name.replace('도로', '')} 축 · {r.traffic.grade}등급</span> })}
         {/* 제설 우선노선 노선명 칩 — 점 색 = 묶음 (간선·산간·도심) */}
         {island && showLayer(PRIORITY_LAYER) &&
           PRIORITY_CHIPS.map((c) => { const p = px(c.at); return (
@@ -662,8 +660,8 @@ export default function Dashboard() {
                 {l}
               </span>
             ))}
-            {showLayer(TRAFFIC_LAYER) && <p>구간 정보</p>}
-            {showLayer(TRAFFIC_LAYER) && <span className="legend__traffic"><i style={{ height: TRAFFIC_WIDTH[1] / 2 }} />1등급 축</span>}
+            {showLayer(TRAFFIC_LAYER) && <p>주요 교통량 축</p>}
+            {showLayer(TRAFFIC_LAYER) && <span className="legend__traffic"><i />교통량 많은 구간</span>}
             {showLayer(PRIORITY_LAYER) && (
               <>
                 <p>제설 우선노선</p>
@@ -731,14 +729,11 @@ function routeStyle(f: FeatureLike, { mode, segCode }: LiveState) {
   ]
 }
 
-// 주요 교통량 축 — 색을 쓰지 않는 회색 밴드(#202224, 16%), 폭 = 교통량 등급
 // 실제 노선 링크 기본망 (Figma 'base bg link' · 전체 링크 387)
 const NETWORK_STYLE = new Style({ stroke: new Stroke({ color: 'rgba(142,150,163,0.75)', width: 1.9, lineCap: 'round', lineJoin: 'round' }) })
 
-function trafficStyle(f: FeatureLike) {
-  return new Style({ stroke: new Stroke({ color: 'rgba(32,34,36,0.16)', width: TRAFFIC_WIDTH[f.get('trafficRoute').traffic.grade], lineCap: 'round', lineJoin: 'round' }) })
-}
-const trafficTip = (r: TrafficRoute) => `${r.name} · 교통량 축 ${r.traffic.grade}등급 · 일 ${r.traffic.daily}만 대`
+// 주요 교통량 축 — 반투명 보라 띠 (다른 레이어 색과 겹치지 않는 색, 노선 위에 겹쳐도 아래 색이 비치게)
+const TRAFFIC_STYLE = new Style({ stroke: new Stroke({ color: 'rgba(109,40,217,0.4)', width: 14, lineCap: 'round', lineJoin: 'round' }) })
 
 // 제설 우선노선 — 흰 외곽선 위에 묶음 색 (간선 7px · 산간 5px · 도심 3.5px 점선)
 const PRIORITY_STYLE = Object.fromEntries(PRIORITY_TIERS.map((t) => [t.key, [
