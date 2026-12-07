@@ -24,8 +24,9 @@ import type { LayoutContext } from '../components/Layout'
 import { HAZARD_GRADES, HAZARD_LIST, VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
 import type { HazardItem } from '../data/dashboard'
 import { hazardRowLines } from '../data/hazardRoute'
+import { NO_VEHICLE_DATA } from '../data/demo'
 import {
-  CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, JEJU_CENTER, ROUTES, SURFACE_COLORS,
+  CCTV_GEO, COUNT_COLORS, SURFACE_NONE, HAZARD_COLORS, HAZARD_WIDTH, JEJU_CENTER, ROUTES, SURFACE_COLORS,
   ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
 } from '../data/geo'
 import type { LonLat } from '../data/geo'
@@ -52,9 +53,9 @@ const MODES = [
   { key: 'surface', label: '노면 상태' },
 ]
 const LEGENDS: Record<string, { title: string; items: [string | null, string][] }> = {
-  status: { title: '구간', items: [['#dc2638', '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료'], [null, '재결빙 주의']] },
+  status: { title: '구간', items: [['#dc2638', '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료'], ...(NO_VEHICLE_DATA ? [] : [[null, '재결빙 주의'] as [null, string]])] },
   count: { title: '제설 횟수', items: [0, 1, 2, 3, 4, 5].map((n) => [COUNT_COLORS[Math.min(n, 5)], n === 5 ? '5회 이상' : n ? `${n}회` : '미작업']) },
-  surface: { title: '도로상태', items: Object.entries(SURFACE_COLORS).map(([k, c]) => [c, k]) },
+  surface: { title: '도로상태', items: NO_VEHICLE_DATA ? [[SURFACE_NONE, '노면 정보 없음']] : Object.entries(SURFACE_COLORS).map(([k, c]) => [c, k]) },
 }
 const HAZARD_LAYER = '적설·결빙 위험구간'
 const TRAFFIC_LAYER = '주요 교통량 축'
@@ -197,6 +198,7 @@ export default function Dashboard() {
       // 위험구간 띠가 노선 위에 겹쳐 있으므로 띠를 먼저 본다
       const z = layerRefs.current.hazards.getVisible() && hit(e.pixel)
       if (z) { setTab('dashboard'); hazardRowRef.current(z, false); return }
+      if (NO_VEHICLE_DATA) return // 알림 없음 — 구간 정보 팝업도 없다
       const code = hitEdge(e.pixel)
       if (code) { setSegCode(code); setTab('dashboard'); return }
       const r = hitTraffic(e.pixel)
@@ -206,7 +208,7 @@ export default function Dashboard() {
     const onMove = (e: MapBrowserEvent) => {
       if (e.dragging || drawRef.current) return
       const z = layerRefs.current.hazards.getVisible() && hit(e.pixel)
-      const edge = !z && hitEdge(e.pixel)
+      const edge = !z && !NO_VEHICLE_DATA && hitEdge(e.pixel)
       const r = !edge && !z && hitTraffic(e.pixel)
       map.getTargetElement()!.style.cursor = edge || z || r ? 'pointer' : ''
       const tip = z ? `${z.road} · ${z.dong} · ${z.type} ${z.grade}` : r ? r.name : null
@@ -323,6 +325,7 @@ export default function Dashboard() {
 
   const toggleLayer = (name: string) => {
     if (name === '연속지적도' && !HAS_VWORLD && !layers.has(name)) setToast('연속지적도는 브이월드 인증키를 설정하면 표출됩니다.')
+    if (NO_VEHICLE_DATA && (name === '재결빙 주의 구간' || name === HAZARD_LAYER) && !layers.has(name)) setToast('AI 분석 결과가 없어 표시할 구간이 없습니다.')
     setLayers((s) => {
       const n = new Set(s)
       if (n.has(name)) n.delete(name)
@@ -332,7 +335,11 @@ export default function Dashboard() {
   }
 
   // 제설 작업 레이어(택1) — 선택에 따라 전체 노선의 색상·범례를 제설 작업 상태 / 작업 횟수 / 노면 상태로 바꾼다
-  const changeMode = (m: string) => setMode(m)
+  const changeMode = (m: string) => {
+    setMode(m)
+    if (NO_VEHICLE_DATA && m === 'surface') setToast('차량 노면 센서 데이터가 없어 노면 상태를 도출할 수 없습니다.')
+    if (NO_VEHICLE_DATA && m === 'count') setToast('제설 차량 작업 기록이 없어 모든 구간이 미작업입니다.')
+  }
   const zoom = (d: number) => {
     const v = mapRef.current?.getView()
     v?.animate({ zoom: v.getZoom()! + d, duration: 250 })
@@ -424,19 +431,23 @@ export default function Dashboard() {
             </span>
           ) })}
         {routeTip && <span className="route-tip" style={{ left: routeTip.x, top: routeTip.y }}>{routeTip.text}</span>}
+        {/* 데이터 없음(/empty) 시연 — 차량 데이터가 없을 때 지도 위 안내 */}
+        {tab === 'vehicles' && VEHICLES.length === 0 && <span className="map-empty"><i />표시할 제설 차량이 없습니다 · 차량 단말 수신 대기 중</span>}
         {island && showLayer('적설 감시 CCTV') &&
           CCTV_GEO.map((c) => { const p = px(c.at); return (
             <button key={c.id} className="cctv" style={{ left: p[0] - 12, top: p[1] - 12 }} onClick={() => setToast(`적설 감시 CCTV #${c.id} 영상 연결 (목업)`)} title={`적설 감시 CCTV #${c.id}`}>
               <img src={A.icCctv} alt="" />
             </button>
           ) })}
-        {SEGMENTS.map((s) => {
+        {/* 대표 구간 마크 — 알림(재결빙·작업 누락)과 연결된 구간. /empty(알림 없음)이면 상습 결빙 구간 표시만 남기고 누를 수 없다 */}
+        {SEGMENTS.filter((s) => !NO_VEHICLE_DATA || (s.habitual && showLayer('상습 결빙 구간'))).map((s) => {
           const p = px(segGeo(s))
           return (
             <button
               key={s.code}
               className={`seg-dot${segCode === s.code && tab === 'dashboard' ? ' on' : ''}`}
               style={{ left: p[0], top: p[1], '--c': STATE_COLOR[s.state] } as CSSProperties}
+              disabled={NO_VEHICLE_DATA}
               onClick={() => { setSegCode(s.code); setTab('dashboard') }}
               title={`${segName(s)} · ${s.state}`}
               aria-label={segName(s)}
@@ -576,7 +587,7 @@ export default function Dashboard() {
       </div>
 
       {/* 구간 정보 말풍선 (UC-GIS-009 기본 흐름 3) */}
-      {seg && segPx && tab === 'dashboard' && (
+      {seg && segPx && tab === 'dashboard' && !NO_VEHICLE_DATA && (
         <div className="seg-pop" style={{ left: segPx[0], top: segPx[1] }}>
           <span className="seg-pop__icon">
             <img src={A.icObserve} alt="" />
@@ -733,7 +744,7 @@ const CLIP_STYLE = [
 
 // 노선 스타일 — 제설 작업 상태 / 작업 횟수 / 노면 상태
 function routeStyle(f: FeatureLike, { mode, segCode }: LiveState) {
-  const color = mode === 'status' ? STATE_LINE[f.get('state')] : mode === 'count' ? COUNT_COLORS[Math.min(f.get('count'), 5)] : SURFACE_COLORS[f.get('surface')]
+  const color = mode === 'status' ? STATE_LINE[f.get('state')] : mode === 'count' ? COUNT_COLORS[Math.min(f.get('count'), 5)] : SURFACE_COLORS[f.get('surface')] ?? SURFACE_NONE
   // 선택한 구간은 네이비 테두리로 강조
   const sel = f.get('code') === segCode
   return [

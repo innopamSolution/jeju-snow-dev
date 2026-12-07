@@ -151,7 +151,9 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
               </div>
             )
           })}
-          {list.length === 0 && <EmptyState message="조건에 맞는 차량이 없습니다." />}
+          {VEHICLES.length === 0 ? (
+            <EmptyState title="제설 차량 데이터 없음" message="차량 단말(GPS) 수신 데이터가 없습니다. 차량이 운행을 시작하면 목록과 지도에 표시됩니다." />
+          ) : list.length === 0 && <EmptyState message="조건에 맞는 차량이 없습니다." />}
         </div>
       </div>
     </div>

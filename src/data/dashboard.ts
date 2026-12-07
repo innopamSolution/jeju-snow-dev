@@ -1,4 +1,5 @@
 // UI-001 통합 관제 대시보드 목업 데이터
+import { NO_VEHICLE_DATA } from './demo'
 
 export const SNOW_STATUS_KEYS = [
   { key: '미작업', color: '#d92338' },
@@ -30,6 +31,8 @@ export const JUR_DATA: Record<string, JurData> = {
 JUR_DATA.전체 = {
   status: [2, 3, 5, 16], refreeze: 5, refreezeTop: 'K-12 1100도로 · 10:40 재결빙 예상', missing: 6, missingTop: '5·16도로 교래 · 위험 발생 후 4h 미조치',
 }
+// /empty: 차량이 없으면 진행 중 0, 재결빙(AI)·작업 누락(차량 궤적) 알림 없음
+if (NO_VEHICLE_DATA) Object.values(JUR_DATA).forEach((d) => Object.assign(d, { status: [d.status[0], d.status[1], 0, d.status[3]], refreeze: 0, refreezeTop: '', missing: 0, missingTop: '' }))
 
 // 목업 값 생성용 고정 해시
 const hash = (str: string) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
@@ -60,7 +63,7 @@ export interface Vehicle {
 }
 type VehicleExtra = Partial<Pick<Vehicle, 'jur' | 'mapId' | 'plate' | 'delayed'>>
 const v = (type: string, name: string, info: string, status: string, battery: number, extra: VehicleExtra = {}): Vehicle => ({ type, name, info, status, battery, jur: extra.jur ?? jurOf(info), ...extra })
-export const VEHICLES: Vehicle[] = [
+const ALL_VEHICLES: Vehicle[] = [
   v('임차', '11호차', '평화로 · 32km/h', 'working', 100, { mapId: 3, plate: '제주 98사 1011' }),
   v('유니목', '9965', '1100도로 · 28km/h', 'working', 100, { mapId: 1 }),
   v('유니목', '0693', '5·16도로 · 24km/h', 'working', 92, { mapId: 2 }),
@@ -90,6 +93,9 @@ export const VEHICLES: Vehicle[] = [
   v('유니목', '5120', '06:20 종료 · 2h 30m', 'done', 33),
   v('임차', '15호차', '07:45 종료 · 3h 05m', 'done', 70),
 ]
+
+// 데이터 없음(/empty) 시연: 차량 단말 수신 데이터가 없는 상태 — 목록·지도·작업 지시 차량 선택이 모두 빈다
+export const VEHICLES: Vehicle[] = NO_VEHICLE_DATA ? [] : ALL_VEHICLES
 
 // 지도에는 제설 중인 차량만 표시한다 (VEHICLES_GEO id = mapId)
 export const WORKING_MAP_IDS = new Set(VEHICLES.filter((x) => x.status === 'working' && x.mapId != null).map((x) => x.mapId!))
@@ -154,7 +160,8 @@ export interface HazardGroup {
 // 구간 관할 — 지방도(1100도로·5·16도로·평화로·번영로)는 도청, 나머지는 묶음의 행정시
 const ROAD_DOCHEONG = /^(1100로|1100도로|5·16도로|516로|평화로|번영로)$/
 export type HazardItem = HazardGroup['rows'][number]
-export const HAZARD_LIST: HazardGroup[] = GROUPS.map(([name, jur, dongs, roads, counts], gi) => {
+// /empty: AI 분석 결과가 없으면 위험구간 목록(= 적설·결빙 위험구간 레이어)도 빈다
+export const HAZARD_LIST: HazardGroup[] = NO_VEHICLE_DATA ? [] : GROUPS.map(([name, jur, dongs, roads, counts], gi) => {
   let n = 0
   const rows = gi === 0
     ? DESIGN_ROWS

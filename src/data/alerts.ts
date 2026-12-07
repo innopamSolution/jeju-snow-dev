@@ -1,5 +1,6 @@
 // UI-SIRS-001-05 알림 — 위험 이벤트 목업 데이터와 상태 저장소
 import { createStore } from '../store'
+import { NO_VEHICLE_DATA } from './demo'
 
 export interface AlertType {
   bar: string
@@ -50,9 +51,11 @@ export const INCOMING: Pick<AlertItem, 'type' | 'title' | 'desc' | 'seg'>[] = [
   { type: '미조치', title: '장기 미조치 3시간 경과', desc: '번영로 · 대천 (B-4) · 제설 미작업', seg: 'B-4' },
 ]
 
-export const alertStore = createStore<AlertItem[]>('jeju-snow.alerts.v5', INITIAL)
+// /empty: 알림 없음 (원래 알림 저장소는 건드리지 않게 따로 둔다)
+export const alertStore = NO_VEHICLE_DATA ? createStore<AlertItem[]>('jeju-snow.alerts.empty', [], 'session') : createStore<AlertItem[]>('jeju-snow.alerts.v5', INITIAL)
 
 export function pushIncoming(i: number) {
+  if (NO_VEHICLE_DATA) return
   const src = INCOMING[i % INCOMING.length]
   const time = new Date().toTimeString().slice(0, 5)
   alertStore.set((list) =>

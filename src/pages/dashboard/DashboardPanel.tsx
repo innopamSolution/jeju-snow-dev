@@ -36,6 +36,8 @@ export default function DashboardPanel({ hazardSel, onShowPlace }: { hazardSel: 
         </div>
         <b>완료율 {total ? Math.round((done / total) * 100) : 0}%</b>
       </div>
+      {/* 재결빙·작업 누락 알림이 없으면(/empty) 영역을 숨긴다 */}
+      {d.refreeze + d.missing > 0 && (
       <div className="warn-banner">
         <div>
           <span className="warn-banner__ic">!</span>
@@ -54,6 +56,7 @@ export default function DashboardPanel({ hazardSel, onShowPlace }: { hazardSel: 
           <button data-open-alerts onClick={() => openAlerts('미조치')}>목록 보기 ›</button>
         </div>
       </div>
+      )}
 
       <hr />
       <HazardList selected={hazardSel} onShowPlace={onShowPlace} />

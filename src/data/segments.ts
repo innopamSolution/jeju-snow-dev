@@ -1,5 +1,6 @@
 import { HAZARD_ZONES, ROUTES, SEGMENTS_GEO, WEATHER_GEO, edgeMid, nearestRegionGeo } from './geo'
 import type { LonLat } from './geo'
+import { NO_VEHICLE_DATA } from './demo'
 
 // 제설 구간 목업 데이터 (지도 좌표는 data/geo.js 의 SEGMENTS_GEO)
 
@@ -65,8 +66,8 @@ const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) %
 export const ROUTE_SEGMENTS: RouteSegment[] = ROUTES.flatMap((r) =>
   r.edges.map((e, idx): RouteSegment => {
     const at = edgeMid(e)
-    const zone = HAZARD_ZONES.find((z) => z.route === r.name && idx >= z.from && idx <= z.to)
-    const [hazard, risk] = zone ? [zone.type, zone.grade] : SURFACE_RISK[r.surface[idx]]
+    const zone = NO_VEHICLE_DATA ? undefined : HAZARD_ZONES.find((z) => z.route === r.name && idx >= z.from && idx <= z.to)
+    const [hazard, risk] = zone ? [zone.type, zone.grade] : SURFACE_RISK[r.surface[idx]] ?? ['없음', '관심']
     const code = `${ROUTE_PREFIX[r.name]}-L${idx + 1}` // 링크(구간) 번호 — 대표 관측 구간 코드(K-12 등)와 구분
     const refreeze = r.states[idx] !== '완료' && (r.surface[idx] === '아이스' || zone?.type === '결빙')
     const h = hash(code)
@@ -77,6 +78,9 @@ export const ROUTE_SEGMENTS: RouteSegment[] = ROUTES.flatMap((r) =>
     }
   }),
 )
+
+// /empty: 진행 중이던 대표 구간은 제설 필요로, 재결빙 위험(AI)은 없음
+if (NO_VEHICLE_DATA) SEGMENTS.forEach((s) => Object.assign(s, { state: s.state === '진행중' ? '제설 필요' : s.state, refreeze: false }))
 
 // 대표 관측 구간을 가장 가까운 노선 구간에 덮어쓰고, 표시 위치도 그 구간(실제 링크) 위로 옮긴다
 SEGMENTS.forEach((s) => {

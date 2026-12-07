@@ -108,6 +108,9 @@
 .seg-pop dd { margin: 0; color: #222; white-space: nowrap; }
 
 /* 도로센서 정보 팝업 (Figma 1143:12015) — 우측 패널 바로 옆에 띄우고 머리글을 끌어 옮긴다 */
+.map-empty { position: absolute; top: 92px; left: calc((100% - var(--panel-w)) / 2); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(31,33,64,.88); color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; z-index: 5; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.map-empty i { width: 8px; height: 8px; border-radius: 50%; background: #9aa3ae; flex: none; }
+.panel-closed .map-empty { left: 50%; }
 .sensor-pop {
   position: absolute; top: 64px; right: calc(var(--panel-w) + 16px); width: 304px; transition: right .25s; padding: 16px 18px; background: #fff; border-radius: 14px;
   border: 1px solid rgba(0,0,0,.08); filter: drop-shadow(0 4.7px 9.4px rgba(0,0,0,.1)); z-index: 7;

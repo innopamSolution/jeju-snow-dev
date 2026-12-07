@@ -19,7 +19,7 @@ export default function HazardList({ selected, onShowPlace }: { selected: string
   const [type, setType] = useState('위험요소 전체')
   const [jur, setJur] = useState('관할 전체')
   const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(() => new Set([HAZARD_LIST[0].name]))
+  const [open, setOpen] = useState(() => new Set(HAZARD_LIST.slice(0, 1).map((g) => g.name)))
   const bodyRef = useRef<HTMLDivElement>(null)
   // 지도에서 띠를 눌러 고른 행 — 그 묶음을 펴고(렌더 중 상태 조정), 목록에서 보이게 스크롤
   const [prevSel, setPrevSel] = useState(selected)
@@ -118,7 +118,9 @@ export default function HazardList({ selected, onShowPlace }: { selected: string
               </div>
             )
           })}
-          {groups.length === 0 && <EmptyState message="조건에 맞는 위험구간이 없습니다." />}
+          {HAZARD_LIST.length === 0 ? (
+            <EmptyState title="위험구간 없음" message="AI 분석 결과가 없어 적설·결빙 위험구간이 도출되지 않았습니다." />
+          ) : groups.length === 0 && <EmptyState message="조건에 맞는 위험구간이 없습니다." />}
         </div>
         <div className="hz-foot">
           <span>{groups.length}개 읍면동 · {shown}구간</span>

@@ -3,6 +3,7 @@
 import { A } from '../assets'
 import { ADM_DONG } from './admdong'
 import { LINKS, ROUTE_LINKS } from './links'
+import { NO_VEHICLE_DATA } from './demo'
 
 export type LonLat = number[]
 
@@ -116,11 +117,15 @@ export const ROUTES: Route[] = ROUTE_DEFS.map((r) => {
   })
 })
 
+// /empty: 차량이 없으면 진행 중 구간은 제설 필요로, 작업 횟수 0, 노면 상태는 도출되지 않음('없음')
+if (NO_VEHICLE_DATA) ROUTES.forEach((r) => Object.assign(r, { states: r.states.map((s) => (s === '진행중' ? '제설 필요' : s)), counts: r.counts.map(() => 0), surface: r.surface.map(() => '없음') }))
+
 // 경로 위에서 가장 가까운 꼭짓점 번호
 export const nearestVertex = (path: LonLat[], p: LonLat) => path.reduce((best, q, i) => (distKm(q, p) < distKm(path[best], p) ? i : best), 0)
 
 // 제설 작업 횟수 · 노면 상태 색상 (UI-SIRS-001-02·03 범례)
 export const COUNT_COLORS: Record<number, string> = { 0: '#334155', 1: '#2563eb', 2: '#f97316', 3: '#0d9488', 4: '#7e22ce', 5: '#ef233c' }
+export const SURFACE_NONE = '#9aa3ae' // 노면 상태 없음 (차량 센서 데이터 없음)
 export const SURFACE_COLORS: Record<string, string> = { 오류: '#334155', 건조: '#22c55e', 습기: '#60a5fa', 젖음: '#1d4ed8', 적설: '#ec4899', 아이스: '#ef4444', 슬러시: '#f97316' }
 
 

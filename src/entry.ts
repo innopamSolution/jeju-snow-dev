@@ -10,6 +10,9 @@ export function isMobileDevice(): boolean {
 // 현재 경로(/jeju-snow-dev/stats)를 모바일 주소(/jeju-snow-dev/mobile.html#/stats)로 바꾼다
 export function mobileUrl(): string {
   const base = import.meta.env.BASE_URL
-  const path = window.location.pathname.startsWith(base) ? window.location.pathname.slice(base.length) : ''
-  return `${base}mobile.html#/${path}`
+  let path = window.location.pathname.startsWith(base) ? window.location.pathname.slice(base.length) : ''
+  // 데이터 없음 모드(/jeju-snow-dev/empty/…) → mobile.html?empty#/…
+  const empty = path === 'empty' || path.startsWith('empty/')
+  if (empty) path = path.slice('empty'.length).replace(/^\//, '')
+  return `${base}mobile.html${empty ? '?empty' : ''}#/${path}`
 }
