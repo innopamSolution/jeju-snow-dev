@@ -3,10 +3,11 @@ import { useOutletContext } from 'react-router-dom'
 import { Dropdown } from '../../components/Controls'
 import type { LayoutContext } from '../../components/Layout'
 import { JURISDICTIONS, JUR_DATA, SNOW_STATUS_KEYS } from '../../data/dashboard'
+import type { HazardRow } from '../../data/dashboard'
 import HazardList from './HazardList'
 
 // UI-SIRS-001-01 종합 현황 패널 (⑨~⑫)
-export default function DashboardPanel({ onShowPlace }: { onShowPlace: (dong: string) => void }) {
+export default function DashboardPanel({ onShowPlace }: { onShowPlace: (row: HazardRow) => void }) {
   const { openAlerts } = useOutletContext<LayoutContext>()
   const [jur, setJur] = useState('전체')
   const d = JUR_DATA[jur]

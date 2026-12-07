@@ -22,6 +22,8 @@ import VehicleIcon, { JUR_COLORS, vehicleLabel, vehicleTypeColor } from '../comp
 import { Checkbox, Radio } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
 import { VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
+import type { HazardRow } from '../data/dashboard'
+import { hazardRowLines } from '../data/hazardRoute'
 import {
   CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, HAZARD_ZONES, JEJU_CENTER, ROUTES, SURFACE_COLORS, TRAFFIC_WIDTH,
   ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
@@ -82,6 +84,7 @@ interface MapLayers {
   routes: LineLayer
   priority: LineLayer
   hazards: LineLayer
+  hazardPick: LineLayer // 위험구간 목록에서 고른 도로 구간
   trails: LineLayer
   clip: LineLayer // 재생 중인 작업 영상의 촬영 구간
   measureLayer: LineLayer
@@ -144,6 +147,7 @@ export default function Dashboard() {
         updateWhileInteracting: true,
       })
       const hazards = new VectorLayer({ source: new VectorSource(), style: hazardStyle, updateWhileAnimating: true, updateWhileInteracting: true })
+      const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('type') as string] ?? HAZARD_PICK_STYLE.결빙 })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
       const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
       const measureLayer = new VectorLayer({
@@ -173,8 +177,8 @@ export default function Dashboard() {
           trails.getSource()!.addFeature(f)
         })
       })
-      layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, trails, clip, measureLayer }
-      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, traffic, routes, priority, hazards, trails, clip, measureLayer]
+      layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, hazardPick, trails, clip, measureLayer }
+      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, traffic, routes, priority, hazards, hazardPick, trails, clip, measureLayer]
     },
   })
 
@@ -283,6 +287,26 @@ export default function Dashboard() {
     setToast(`${segName(s)} 구간으로 이동했습니다.`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce])
+
+  // 위험구간 목록 행 → 적설·결빙 위험구간 레이어를 켜고, 해당 도로 구간을 강조하며 그 구간으로 이동
+  const showHazardRow = (row: HazardRow) => {
+    const lines = hazardRowLines(row.road, row.dong)
+    const src = layerRefs.current.hazardPick.getSource()!
+    src.clear()
+    setLayers((s) => (s.has(HAZARD_LAYER) ? s : new Set(s).add(HAZARD_LAYER)))
+    if (isMobile) setPanelOpen(false)
+    if (!lines.length) {
+      const at = admDongCenter(row.dong)
+      if (at) flyTo(at, 13.5)
+      return
+    }
+    lines.forEach((l) => { const f = new Feature(new LineString(l.map((c) => fromLonLat(c)))); f.set('type', row.type); src.addFeature(f) })
+    fitTo(lines.flat(), 450, 14.5)
+  }
+  // 대시보드 탭을 벗어나면 목록 선택도 사라지므로 강조를 지운다
+  useEffect(() => {
+    if (tab !== 'dashboard') layerRefs.current.hazardPick.getSource()!.clear()
+  }, [tab])
 
   const toggleLayer = (name: string) => {
     if (name === '연속지적도' && !HAS_VWORLD && !layers.has(name)) setToast('연속지적도는 브이월드 인증키를 설정하면 표출됩니다.')
@@ -678,12 +702,7 @@ export default function Dashboard() {
           </div>
           {tab === 'dashboard' ? (
             <DashboardPanel
-              onShowPlace={(dong) => {
-                const at = admDongCenter(dong)
-                if (!at) return
-                if (isMobile) setPanelOpen(false)
-                flyTo(at, 13.5)
-              }}
+              onShowPlace={showHazardRow}
             />
           ) : (
             <VehiclePanel selected={selected} onClipView={onClipView} onSelect={(i) => { if (isMobile) setPanelOpen(false); selectVehicle(i) }} />
@@ -727,12 +746,19 @@ const PRIORITY_STYLE = Object.fromEntries(PRIORITY_TIERS.map((t) => [t.key, [
   new Style({ stroke: new Stroke({ color: t.color, width: t.width, lineCap: t.dash ? 'butt' : 'round', lineJoin: 'round', lineDash: t.dash }) }),
 ]])) as Record<PriorityTier, Style[]>
 
+const hexA = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`
+// 위험구간 목록에서 고른 도로 — 위험 유형 색 후광 + 흰 테두리 + 진한 선
+const HAZARD_PICK_STYLE = Object.fromEntries(Object.entries(HAZARD_COLORS).map(([k, c]) => [k, [
+  new Style({ stroke: new Stroke({ color: hexA(c, 0.28), width: 20, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: '#fff', width: 9, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: c, width: 5, lineCap: 'round', lineJoin: 'round' }) }),
+]])) as Record<string, Style[]>
+
 // 적설·결빙 위험구간 — 색 = 위험 유형, 굵기 = 위험 등급, 60% 투명도로 도로 라인 위에 겹침
 function hazardStyle(f: FeatureLike) {
   const z: HazardZone = f.get('hazard')
   return new Style({ stroke: new Stroke({ color: hexA(HAZARD_COLORS[z.type], 0.6), width: HAZARD_WIDTH[z.grade], lineCap: 'round', lineJoin: 'round' }) })
 }
-const hexA = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`
 
 // 차량 진행 궤적 — 차량 쪽으로 갈수록 진한 꼬리선, 선택 차량은 브랜드색으로 강조 (UI-SIRS-001-01·04)
 function trailStyle(f: FeatureLike, { selectedMapId }: LiveState) {

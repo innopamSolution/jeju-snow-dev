@@ -26,10 +26,11 @@ const DEFS: { name: string; tier: PriorityTier; links: number[] }[] = [
 ]
 
 const LINK = new Map(ALL_LINKS.map((l) => [l.id, l.coords]))
-export interface PriorityRoute { name: string; tier: PriorityTier; lines: LonLat[][] }
+export interface PriorityRoute { name: string; tier: PriorityTier; links: number[]; lines: LonLat[][] }
 export const PRIORITY_ROUTES: PriorityRoute[] = DEFS.map((d) => ({
   name: d.name,
   tier: d.tier,
+  links: d.links,
   lines: d.links.map((id) => LINK.get(id)).filter((c): c is LonLat[] => !!c),
 }))
 

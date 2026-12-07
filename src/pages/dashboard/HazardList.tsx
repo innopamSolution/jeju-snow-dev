@@ -13,7 +13,7 @@ const TYPE_TEXT: Record<string, string> = { ...HAZARD_COLORS, 적설: '#0284c7' 
 const countBy = (rows: HazardRow[]) => HAZARD_GRADES.map((g) => rows.filter((r) => r.grade === g).length)
 
 // 위험구간 목록 (GIS-003) — 등급·관할·검색으로 거르고, 읍면동 묶음별로 접고 편다
-export default function HazardList({ onShowPlace }: { onShowPlace: (dong: string) => void }) {
+export default function HazardList({ onShowPlace }: { onShowPlace: (row: HazardRow) => void }) {
   const [grade, setGrade] = useState('등급 전체')
   const [type, setType] = useState('위험요소 전체')
   const [jur, setJur] = useState('관할 전체')
@@ -88,7 +88,7 @@ export default function HazardList({ onShowPlace }: { onShowPlace: (dong: string
                         title={`${r.road} · ${r.dong} — 지도에서 보기`}
                         onClick={() => {
                           setSelected(r.id)
-                          onShowPlace(r.dong)
+                          onShowPlace(r)
                         }}
                       >
                         <span className="hz-seg">
