@@ -28,6 +28,9 @@ import {
 } from '../data/geo'
 import type { HazardZone, LonLat, Route } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
+import { roadSensor } from '../data/roadSensor'
+import { PRIORITY_CHIPS, PRIORITY_ROUTES, PRIORITY_TIER, PRIORITY_TIERS } from '../data/priorityRoutes'
+import type { PriorityTier } from '../data/priorityRoutes'
 import { HAS_VWORLD, createBaseLayers, createCadastralLayer } from '../map/basemap'
 import { fromLonLat, toLonLat, useOlMap } from '../map/useOlMap'
 import DashboardPanel from './dashboard/DashboardPanel'
@@ -38,7 +41,7 @@ import { BP, useMedia } from '../useMedia'
 import './dashboard.css'
 
 // UI-SIRS-001-01 ~ 04 통합 관제 대시보드 — OpenLayers + K-Geo플랫폼(브이월드) 배경지도
-const BASE_LAYERS = ['기상정보', '연속지적도', '적설 감시 CCTV', '주요 교통량 축', '제설 우선노선']
+const BASE_LAYERS = ['기상정보', '연속지적도', '주요 교통량 축', '제설 우선노선'] // 적설 감시 CCTV는 레이어 목록에서 숨김 (마커 코드는 남겨 둠)
 const SECTION_LAYERS = ['상습 결빙 구간', '재결빙 주의 구간', '적설·결빙 위험구간']
 const MODES = [
   { key: 'status', label: '제설 작업 상태' },
@@ -77,6 +80,7 @@ interface MapLayers {
   network: LineLayer
   traffic: LineLayer
   routes: LineLayer
+  priority: LineLayer
   hazards: LineLayer
   trails: LineLayer
   clip: LineLayer // 재생 중인 작업 영상의 촬영 구간
@@ -86,7 +90,7 @@ interface MapLayers {
 export default function Dashboard() {
   const { setToast } = useOutletContext<LayoutContext>()
   const location = useLocation()
-  const [layers, setLayers] = useState(() => new Set(['기상정보', '연속지적도', '적설 감시 CCTV', '재결빙 주의 구간', HAZARD_LAYER])) // 교통량 축·우선노선은 켤 때 범례와 함께 표시
+  const [layers, setLayers] = useState(() => new Set(['기상정보', '연속지적도'])) // 교통량 축·우선노선·적설·결빙 예측은 켤 때 범례와 함께 표시
   const isMobile = useMedia(BP.mobile)
   const PANEL_W = isMobile ? 0 : PANEL_DESKTOP // 모바일은 하단 시트라 지도 가로를 가리지 않는다
   const [layerOpen, setLayerOpen] = useState(() => !mq(BP.mobile))
@@ -98,6 +102,9 @@ export default function Dashboard() {
   const [legendOpen, setLegendOpen] = useState(() => !mq(BP.mobile))
   const [segCode, setSegCode] = useState<string | null>(() => (mq(BP.mobile) ? null : 'K-12'))
   const [selected, setSelected] = useState<number | null>(null) // VEHICLES index
+  const [sensorOpen, setSensorOpen] = useState(false) // 도로센서 정보 팝업
+  const [sensorDrag, setSensorDrag] = useState({ x: 0, y: 0 }) // 팝업을 끌어 옮긴 거리
+  const sensorDragStart = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
   const [tool, setTool] = useState<Tool | null>(null) // 'distance' | 'area'
   const [measure, setMeasure] = useState<{ text: string; at: LonLat } | null>(null) // { text, at }
   const [clipView, setClipView] = useState<ClipView | null>(null) // 재생 중인 작업 영상의 촬영 구간
@@ -125,6 +132,16 @@ export default function Dashboard() {
         const f = new Feature(new LineString(r.coords.map((c) => fromLonLat(c))))
         f.setProperties({ trafficRoute: r })
         traffic.getSource()!.addFeature(f)
+      })
+      // 제설 우선노선: 노선.shp 링크마다 feature 하나, 묶음(간선·산간·도심)별 색·굵기·점선
+      const priority = new VectorLayer({
+        source: new VectorSource({
+          features: PRIORITY_ROUTES.flatMap((r) => r.lines.map((l) => { const f = new Feature(new LineString(l.map((c) => fromLonLat(c)))); f.set('tier', r.tier); return f })),
+        }),
+        style: (f) => PRIORITY_STYLE[f.get('tier') as PriorityTier],
+        visible: false,
+        updateWhileAnimating: true,
+        updateWhileInteracting: true,
       })
       const hazards = new VectorLayer({ source: new VectorSource(), style: hazardStyle, updateWhileAnimating: true, updateWhileInteracting: true })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
@@ -156,8 +173,8 @@ export default function Dashboard() {
           trails.getSource()!.addFeature(f)
         })
       })
-      layerRefs.current = { base, cadastral, network, traffic, routes, hazards, trails, clip, measureLayer }
-      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, traffic, routes, hazards, trails, clip, measureLayer]
+      layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, trails, clip, measureLayer }
+      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, traffic, routes, priority, hazards, trails, clip, measureLayer]
     },
   })
 
@@ -194,12 +211,13 @@ export default function Dashboard() {
 
   // 레이어 표시 상태 동기화
   useEffect(() => {
-    const { base, cadastral, traffic, routes, hazards, trails } = layerRefs.current
+    const { base, cadastral, traffic, routes, priority, hazards, trails } = layerRefs.current
     base.normal.forEach((l) => l.setVisible(basemap === 'normal' || !base.satellite))
     base.satellite?.forEach((l) => l.setVisible(basemap === 'satellite'))
     cadastral?.setVisible(layers.has('연속지적도'))
     hazards.setVisible(layers.has(HAZARD_LAYER))
     traffic.setVisible(layers.has(TRAFFIC_LAYER))
+    priority.setVisible(layers.has(PRIORITY_LAYER))
     routes.changed()
     trails.changed()
   }, [basemap, layers, tab, mode, selectedMapId, segCode])
@@ -318,10 +336,21 @@ export default function Dashboard() {
   }, [])
 
   // UC-GIS-005: 차량 선택 시 위치·궤적 표출
+  // 지도에 있는 차량을 고르면 노면 상태 레이어로 바꾸고 도로센서 정보 팝업을 띄운다 (UI-001-03-01)
+  // 이미 선택한 차량을 한 번 더 고르면 선택을 해제한다 (팝업도 닫음)
   const selectVehicle = (idx: number) => {
+    if (idx === selected) {
+      setSelected(null)
+      setSensorOpen(false)
+      return
+    }
     setSelected(idx)
     const g = VEHICLES_GEO.find((x) => x.id === VEHICLES[idx]?.mapId)
-    if (g && mode === 'status') flyTo(g.at, Math.max(mapRef.current?.getView().getZoom() ?? 11, 11.5))
+    if (!g) return
+    setMode('surface')
+    setSensorOpen(true)
+    setSensorDrag({ x: 0, y: 0 })
+    flyTo(g.at, Math.max(mapRef.current?.getView().getZoom() ?? 11, 11.5))
   }
   const selectMapVehicle = (mapId: number) => {
     const idx = VEHICLES.findIndex((v) => v.mapId === mapId)
@@ -332,7 +361,7 @@ export default function Dashboard() {
   }
 
   const island = true // 모든 제설 작업 레이어가 전체 노선 지도 위에서 동작
-  const showEdgeLabels = mode !== 'status' && zoomLevelOf(mapRef) >= 11 // 확대 시 구간별 횟수·노면 상태 라벨
+  const showEdgeLabels = mode === 'count' && zoomLevelOf(mapRef) >= 11 // 확대 시 구간별 작업 횟수 라벨 (노면 상태는 색상 범례만)
   const showLayer = (l: string) => layers.has(l)
   const legend = LEGENDS[mode]
   const seg = findSegment(segCode)
@@ -353,30 +382,13 @@ export default function Dashboard() {
       <div className="map-overlays">
         {island && showLayer(TRAFFIC_LAYER) &&
           MAIN_AXES.map((r) => { const p = px(routeMid(r)); return <span key={`t-${r.name}`} className="traffic-label" style={{ left: p[0], top: p[1] }}>{r.name.replace('도로', '')} 축 · {r.traffic.grade}등급</span> })}
+        {/* 제설 우선노선 노선명 칩 — 점 색 = 묶음 (간선·산간·도심) */}
         {island && showLayer(PRIORITY_LAYER) &&
-          ROUTES.filter((r) => r.priority).flatMap((r) => {
-            const pts = r.coords.map(px)
-            const late = r.priority === 1 && r.states.includes('미작업') // 우선인데 아직 안 됨
-            const seg = SEGMENTS.find((x) => x.road === r.name)
-            const tip = `${r.name}${seg ? ` ${seg.code}` : ''} · 우선노선 ${r.priority}순위 · ${late ? `미작업 ${r.states.filter((x) => x === '미작업').length}구간` : '미작업 없음'}${seg ? ' · 클릭하면 상세' : ''}`
-            const open = () => { if (seg) { setSegCode(seg.code); setTab('dashboard') } }
-            return [
-              ...[pts[0], pts[pts.length - 1]].map((p, i) => <i key={`pe-${r.name}-${i}`} className="priority-end" style={{ left: p[0], top: p[1] }} />),
-              ...badgeSpots(pts, 300).map((p, i) => (
-                <button
-                  key={`pb-${r.name}-${i}`}
-                  className="priority-badge"
-                  style={{ left: p[0], top: p[1] }}
-                  onClick={open}
-                  onMouseEnter={() => setRouteTip({ text: tip, x: p[0], y: p[1] - 14 })}
-                  onMouseLeave={() => setRouteTip(null)}
-                >
-                  {r.priority}순위{i === 0 && ` · ${r.name}`}
-                  {late && <em />}
-                </button>
-              )),
-            ]
-          })}
+          PRIORITY_CHIPS.map((c) => { const p = px(c.at); return (
+            <span key={`pc-${c.label}`} className={`priority-chip${c.above ? ' above' : ''}`} style={{ left: p[0], top: p[1] }} title={`${c.label} · ${PRIORITY_TIER[c.tier].label}`}>
+              <i style={{ background: PRIORITY_TIER[c.tier].color }} />{c.label}
+            </span>
+          ) })}
         {routeTip && <span className="route-tip" style={{ left: routeTip.x, top: routeTip.y }}>{routeTip.text}</span>}
         {island && showLayer('적설 감시 CCTV') &&
           CCTV_GEO.map((c) => { const p = px(c.at); return (
@@ -403,11 +415,10 @@ export default function Dashboard() {
         {showEdgeLabels && ROUTES.flatMap((r) => r.edges.map((e, i) => {
           const p = px(edgeMid(e))
           const n = r.counts[i]
-          const sf = r.surface[i]
-          const color = mode === 'count' ? COUNT_COLORS[Math.min(n, 5)] : SURFACE_COLORS[sf]
+          const color = COUNT_COLORS[Math.min(n, 5)]
           return (
-            <span key={`${r.name}-${i}`} className="count-label" style={{ left: p[0] + 10, top: p[1] - 9, color, borderColor: color }} title={`${r.name} ${i + 1}구간 · 제설 ${n}회 · 노면 ${sf}`}>
-              {mode === 'count' ? (n ? `${n}회` : '미작업') : sf}
+            <span key={`${r.name}-${i}`} className="count-label" style={{ left: p[0] + 10, top: p[1] - 9, color, borderColor: color }} title={`${r.name} ${i + 1}구간 · 제설 ${n}회`}>
+              {n ? `${n}회` : '미작업'}
             </span>
           )
         }))}
@@ -568,6 +579,49 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* 도로센서 정보 팝업 — 선택 차량의 노면센서 측정값 (UI-001-03-01). 제설 작업·노면 레이어를 바꿔도 닫기 전까지 유지 */}
+      {sensorOpen && selGeo && tab === 'vehicles' && (() => {
+        const r = roadSensor(selGeo)
+        const sc = SURFACE_COLORS[r.surface]
+        // 우측 패널 바로 옆에 띄우고, 머리글을 끌어 옮길 수 있다
+        return (
+          <div className="sensor-pop" style={{ transform: `translate(${sensorDrag.x}px, ${sensorDrag.y}px)` }}>
+            <div
+              className="sensor-pop__head"
+              onPointerDown={(e) => {
+                if ((e.target as HTMLElement).closest('button')) return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                sensorDragStart.current = { px: e.clientX, py: e.clientY, ...sensorDrag }
+              }}
+              onPointerMove={(e) => {
+                const d = sensorDragStart.current
+                if (d) setSensorDrag({ x: d.x + e.clientX - d.px, y: d.y + e.clientY - d.py })
+              }}
+              onPointerUp={() => { sensorDragStart.current = null }}
+              onPointerCancel={() => { sensorDragStart.current = null }}
+            >
+              <div>
+                <b>도로센서 정보</b>
+                <p>제설 {selGeo.id}호차 · {r.device}</p>
+              </div>
+              <button className="sensor-pop__close" onClick={() => setSensorOpen(false)} aria-label="닫기"><Icon name="close" /></button>
+            </div>
+            <dl>
+              <dt>측정시각</dt><dd>{r.measuredAt}</dd>
+              <dt>위치</dt><dd>{r.location}</dd>
+              <dt>위도 / 경도</dt><dd>{r.lat.toFixed(4)} / {r.lon.toFixed(4)}</dd>
+              <dt>도로상태</dt><dd><span className="sensor-pop__badge" style={{ color: sc, background: `${sc}1f` }}>{r.surface}</span></dd>
+              <dt>수막 두께</dt><dd>{r.water.toFixed(2)} mm</dd>
+              <dt>결빙 두께</dt><dd className={r.ice > 0 ? 'warn' : ''}>{r.ice.toFixed(2)} mm</dd>
+              <dt>적설 두께</dt><dd className={r.snow > 0 ? 'warn' : ''}>{r.snow.toFixed(1)} mm</dd>
+              <dt>노면온도</dt><dd className={r.roadTemp < 0 ? 'warn' : ''}>{r.roadTemp.toFixed(1)} °C</dd>
+              <dt>대기온도</dt><dd>{r.airTemp.toFixed(1)} °C</dd>
+              <dt>샘플 수</dt><dd>{r.samples} 건</dd>
+            </dl>
+          </div>
+        )
+      })()}
+
       {/* 작업 영상 미니 플레이어 자리 (진행 중인 작업·작업 이력에서 연다) */}
       <div id={CLIP_FLOAT_HOST} className="clip-float-host" />
       <div className={`legend${legendOpen ? '' : ' closed'}`}>
@@ -584,13 +638,17 @@ export default function Dashboard() {
                 {l}
               </span>
             ))}
-            {(showLayer(TRAFFIC_LAYER) || showLayer(PRIORITY_LAYER)) && <p>구간 정보</p>}
+            {showLayer(TRAFFIC_LAYER) && <p>구간 정보</p>}
             {showLayer(TRAFFIC_LAYER) && <span className="legend__traffic"><i style={{ height: TRAFFIC_WIDTH[1] / 2 }} />1등급 축</span>}
             {showLayer(PRIORITY_LAYER) && (
               <>
-                <span className="legend__priority"><i className="badge" />순위 배지 1~3</span>
-                <span className="legend__priority"><i className="badge late" />1순위 미작업</span>
-                <span className="legend__priority"><i className="end" />노선 끝점</span>
+                <p>제설 우선노선</p>
+                {PRIORITY_TIERS.map((t) => (
+                  <span key={t.key} className="legend__priority">
+                    <svg width="14" height="4" aria-hidden><line x1="0" y1="2" x2="14" y2="2" stroke={t.color} strokeWidth="4" strokeDasharray={t.dash ? '3 2' : undefined} /></svg>
+                    {t.label}
+                  </span>
+                ))}
               </>
             )}
             {showLayer(HAZARD_LAYER) && <p>위험구간</p>}
@@ -663,24 +721,11 @@ function trafficStyle(f: FeatureLike) {
 }
 const trafficTip = (r: TrafficRoute) => `${r.name} · 교통량 축 ${r.traffic.grade}등급 · 일 ${r.traffic.daily}만 대`
 
-// 제설 우선노선 배지 위치 — 화면상 노선을 따라 약 gap(px) 간격, 첫 배지는 gap/2 지점
-function badgeSpots(pts: Pixel[], gap: number) {
-  const out: Pixel[] = []
-  let next = gap / 2
-  let acc = 0
-  for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1]
-    const [bx, by] = pts[i]
-    const len = Math.hypot(bx - ax, by - ay)
-    while (len && acc + len >= next) {
-      const k = (next - acc) / len
-      out.push([ax + (bx - ax) * k, ay + (by - ay) * k])
-      next += gap
-    }
-    acc += len
-  }
-  return out.length ? out : [pts[Math.floor(pts.length / 2)]]
-}
+// 제설 우선노선 — 흰 외곽선 위에 묶음 색 (간선 7px · 산간 5px · 도심 3.5px 점선)
+const PRIORITY_STYLE = Object.fromEntries(PRIORITY_TIERS.map((t) => [t.key, [
+  new Style({ stroke: new Stroke({ color: '#fff', width: t.width + 3, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: t.color, width: t.width, lineCap: t.dash ? 'butt' : 'round', lineJoin: 'round', lineDash: t.dash }) }),
+]])) as Record<PriorityTier, Style[]>
 
 // 적설·결빙 위험구간 — 색 = 위험 유형, 굵기 = 위험 등급, 60% 투명도로 도로 라인 위에 겹침
 function hazardStyle(f: FeatureLike) {
