@@ -4,6 +4,7 @@ import type { AddOrderItem } from './AddOrder'
 // UI-001-04-04-01 진행 중인 작업 > 작업 기록 상태바 (시간축)
 // 그 차량의 진행 중인 작업에 들어온 기록만 표시한다 — 단말 이벤트 신고(PTH·ICE·ROCK·ETC)와 관제의 지시 추가.
 // 노선이 바뀌어도 쓸 수 있도록 노선(km)이 아니라 시간을 기준으로 하며, 축은 지시 시각 ~ 현재.
+// 마커에 마우스를 올리면 아래 줄에 그 기록이 보이고, 아래 줄에 올리면 잘린 내용이 줄바꿈되어 전체가 보인다.
 
 export type EventCode = 'PTH' | 'ICE' | 'ROCK' | 'ETC'
 const EVENT_LABEL: Record<EventCode, string> = { PTH: '포트홀', ICE: '결빙', ROCK: '낙석', ETC: '기타' }
@@ -43,6 +44,7 @@ const Flag = ({ size = 10 }: { size?: number }) => (
 
 export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; addOrders: AddOrderItem[] }) {
   const [sel, setSel] = useState<string | null>(null)
+  const [hover, setHover] = useState<string | null>(null) // 마커에 마우스를 올린 기록 → 아래 줄에 미리 보기
 
   const all: Mark[] = useMemo(() => {
     const oldestFirst = [...addOrders].reverse()
@@ -67,7 +69,7 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
     const p = (e.at / NOW) * 100
     if (p - prev < LIFT_GAP) { lifted.add(e.id); prev = -99 } else prev = p
   }
-  const picked = all.find((m) => m.id === sel) ?? all[all.length - 1]
+  const picked = all.find((m) => m.id === hover) ?? all.find((m) => m.id === sel) ?? all[all.length - 1]
 
   return (
     <div className="wtl">
@@ -82,7 +84,7 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
       <div className="wtl__events">
         {events.map((e) => (
           <div key={e.id} className="wtl__mk" style={{ left: pct(e.at) }}>
-            <button className={`wtl__chip ev-${e.code}${picked?.id === e.id ? ' on' : ''}`} onClick={() => setSel(e.id)} aria-label={`${EVENT_LABEL[e.code]} 신고 ${clock(e.at, true)}`}>
+            <button className={`wtl__chip ev-${e.code}${picked?.id === e.id ? ' on' : ''}`} onClick={() => setSel(e.id)} onMouseEnter={() => setHover(e.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(e.id)} onBlur={() => setHover(null)} aria-label={`${EVENT_LABEL[e.code]} 신고 ${clock(e.at, true)}`}>
               {e.code}
             </button>
             <span className={`wtl__stem ev-${e.code}`} style={{ height: lifted.has(e.id) ? 18 : 4 }} />
@@ -98,7 +100,7 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
       <div className="wtl__orders">
         {orders.map((o) => (
           <div key={o.id} className="wtl__mk" style={{ left: pct(o.at) }}>
-            <button className={`wtl__flag${picked?.id === o.id ? ' on' : ''}`} onClick={() => setSel(o.id)} aria-label={`지시 추가 ${clock(o.at, true)}`}>
+            <button className={`wtl__flag${picked?.id === o.id ? ' on' : ''}`} onClick={() => setSel(o.id)} onMouseEnter={() => setHover(o.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(o.id)} onBlur={() => setHover(null)} aria-label={`지시 추가 ${clock(o.at, true)}`}>
               <Flag />
             </button>
           </div>
