@@ -9,6 +9,7 @@ import AddOrder, { ADD_ORDER_TONE } from './AddOrder'
 import type { AddOrderItem } from './AddOrder'
 import { SECTIONS } from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
+import WorkTimeline from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
 import { CLIP_SEC, currentWork, historyClips, removeHistoryClip, useWorkVideo } from './workVideoStore'
@@ -100,6 +101,7 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
           <strong>{section}</strong>
           <small>작업자 김제설 · {/km\/h/.test(speed ?? '') ? speed : '수신 지연'} · 진행 2.1 / 4.2km</small>
           <Steps steps={[['지시', '14:20:08', 'done'], ['제설 시작', '14:32:05', 'done'], ['제설 종료', '진행 중 · 18분째', 'current']]} />
+          <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} />
           <small className="vh__memo">{addOrders.length ? '작업지시 메모' : '전달 메모'} : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>
           {/* 모두 누적하되 화면에는 최근 2건만 */}
           {addOrders.slice(0, 2).map((o) => (
