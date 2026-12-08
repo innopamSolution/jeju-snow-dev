@@ -12,7 +12,6 @@ export interface AddOrderItem {
   id: number
   text: string
   status: AddOrderStatus
-  sentAt?: number // 보낸 시각(ms) — 작업 기록 상태바 위치 (목업 샘플은 없음)
 }
 // component library 텍스트 배지(Palette badge) 색
 export const ADD_ORDER_TONE: Record<AddOrderStatus, string> = { 전송중: 'blue', 미확인: 'orange', 확인: 'green' }

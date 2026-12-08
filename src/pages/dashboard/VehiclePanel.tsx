@@ -76,7 +76,7 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
         onOrder={() => setOrdering(true)}
         onAddOrder={(text) => {
           const id = ++addSeq.current
-          setAddOrders((m) => ({ ...m, [vh.name]: [{ id, text, status: '전송중', sentAt: Date.now() }, ...(m[vh.name] ?? [])] }))
+          setAddOrders((m) => ({ ...m, [vh.name]: [{ id, text, status: '전송중' }, ...(m[vh.name] ?? [])] }))
           // 목업: 상태는 전송중에 머문다 — 실제로는 차량 단말 응답으로 바뀐다
           setToast?.(`${vh.name}에 추가 지시를 보냈습니다 (목업).`)
         }}
