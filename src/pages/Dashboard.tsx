@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties } from 'react'
 import { useLocation, useOutletContext } from 'react-router-dom'
 import Feature from 'ol/Feature.js'
 import type { FeatureLike } from 'ol/Feature.js'
-import type Map from 'ol/Map.js'
 import type MapBrowserEvent from 'ol/MapBrowserEvent.js'
 import type { Coordinate } from 'ol/coordinate.js'
 import type { Pixel } from 'ol/pixel.js'
@@ -27,7 +26,7 @@ import { hazardRowLines } from '../data/hazardRoute'
 import { NO_VEHICLE_DATA } from '../data/demo'
 import {
   CCTV_GEO, COUNT_COLORS, SURFACE_NONE, HAZARD_COLORS, HAZARD_WIDTH, JEJU_CENTER, ROUTES, SURFACE_COLORS,
-  ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
+  ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, pointAlong, regionAtGeo, vehicleTrack,
 } from '../data/geo'
 import type { LonLat } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
@@ -100,6 +99,8 @@ export default function Dashboard() {
   const PANEL_W = isMobile ? 0 : PANEL_DESKTOP // 모바일은 하단 시트라 지도 가로를 가리지 않는다
   const [layerOpen, setLayerOpen] = useState(() => !mq(BP.mobile))
   const [mode, setMode] = useState('status')
+  const modeRef = useRef(mode) // 지도 이벤트(pointermove)에서 현재 레이어를 읽기 위한 사본
+  useEffect(() => { modeRef.current = mode }, [mode])
   const [basemap, setBasemap] = useState('normal')
   const [tab, setTab] = useState('dashboard')
   const [panelOpen, setPanelOpen] = useState(() => !mq(BP.narrow))
@@ -193,6 +194,11 @@ export default function Dashboard() {
     const map = mapRef.current! // useOlMap 의 effect 가 먼저 실행돼 지도가 있다
     const { hazards, traffic, routes } = layerRefs.current
     const hitEdge = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): string | undefined => f.get('code'), { layerFilter: (l) => l === routes, hitTolerance: 6 })
+    // 제설 작업 횟수 레이어 — 지도에 횟수 라벨을 깔지 않고, 구간에 마우스를 올렸을 때만 횟수를 툴팁으로 보여 준다
+    const hitCount = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): string | undefined => {
+      const n = f.get('count') as number
+      return `${f.get('route')} ${(f.get('idx') as number) + 1}구간 · ${n ? `제설 ${n}회` : '미작업'}`
+    }, { layerFilter: (l) => l === routes, hitTolerance: 6 })
     const hit = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): HazardItem | undefined => f.get('hazard'), { layerFilter: (l) => l === hazards, hitTolerance: 4 })
     const hitTraffic = (pixel: Pixel) => map.forEachFeatureAtPixel(pixel, (f): { name: string; tfvl: number } | undefined => ({ name: AXIS_BY_ID[f.get('axis') as string].axis_name, tfvl: f.get('tfvl') as number }), { layerFilter: (l) => l === traffic, hitTolerance: 2 })
     const onClick = (e: MapBrowserEvent) => {
@@ -214,7 +220,7 @@ export default function Dashboard() {
       const edge = !z && !NO_VEHICLE_DATA && hitEdge(e.pixel)
       const r = !edge && !z && hitTraffic(e.pixel)
       map.getTargetElement()!.style.cursor = edge || z || r ? 'pointer' : ''
-      const tip = z ? `${z.road} · ${z.dong} · ${z.type} ${z.grade}` : r ? r.name : null
+      const tip = z ? `${z.road} · ${z.dong} · ${z.type} ${z.grade}` : r ? r.name : modeRef.current === 'count' && !z ? hitCount(e.pixel) ?? null : null
       setRouteTip(tip ? { text: tip, x: e.pixel[0], y: e.pixel[1] } : null)
     }
     map.on('singleclick', onClick)
@@ -408,7 +414,6 @@ export default function Dashboard() {
   }
 
   const island = true // 모든 제설 작업 레이어가 전체 노선 지도 위에서 동작
-  const showEdgeLabels = mode === 'count' && zoomLevelOf(mapRef) >= 11 // 확대 시 구간별 작업 횟수 라벨 (노면 상태는 색상 범례만)
   const showLayer = (l: string) => layers.has(l)
   const legend = LEGENDS[mode]
   const seg = findSegment(segCode)
@@ -460,16 +465,6 @@ export default function Dashboard() {
             </button>
           )
         })}
-        {showEdgeLabels && ROUTES.flatMap((r) => r.edges.map((e, i) => {
-          const p = px(edgeMid(e))
-          const n = r.counts[i]
-          const color = COUNT_COLORS[Math.min(n, 5)]
-          return (
-            <span key={`${r.name}-${i}`} className="count-label" style={{ left: p[0] + 10, top: p[1] - 9, color, borderColor: color }} title={`${r.name} ${i + 1}구간 · 제설 ${n}회`}>
-              {n ? `${n}회` : '미작업'}
-            </span>
-          )
-        }))}
         {selPx && tab === 'vehicles' && island && <span className="veh-ring" style={{ left: selPx[0], top: selPx[1] }} />}
         {vehiclesShown.map((v) => {
           const t = vehicleTrack(v)
@@ -815,7 +810,6 @@ function splitPath(pts: Coordinate[], n: number) {
   })
 }
 
-const zoomLevelOf = (mapRef: RefObject<Map | null>) => mapRef.current?.getView().getZoom() ?? 10
 const fmtLength = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`)
 const fmtArea = (m2: number) => (m2 >= 1e6 ? `${(m2 / 1e6).toFixed(2)} km²` : `${Math.round(m2).toLocaleString()} m²`)
 
