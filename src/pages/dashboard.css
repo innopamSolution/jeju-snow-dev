@@ -142,6 +142,7 @@
 .legend__body span { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #555; white-space: nowrap; }
 .legend__body i { width: 14px; height: 4px; border-radius: 2px; }
 .legend__body img { width: 14px; height: 4px; }
+.legend__body i.legend__thin { height: 2px; border-radius: 1px; }
 .legend__body .legend__traffic i { width: 16px; height: 8px; border-radius: 4px; background: rgba(109,40,217,.4); }
 .legend__body .legend__hazard { gap: 6px; font-size: 10px; color: #222; }
 .legend__body .legend__priority svg { flex: none; }

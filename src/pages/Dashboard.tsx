@@ -52,8 +52,11 @@ const MODES = [
   { key: 'count', label: '제설 작업 횟수' },
   { key: 'surface', label: '노면 상태' },
 ]
+// 기본망(상태 없는 노선)과 같은 회색 얇은 선 — 제설 작업 상태의 「미작업」도 이 선으로 그린다
+const NETWORK_COLOR = 'rgba(142,150,163,0.75)'
+const NETWORK_WIDTH = 1.9
 const LEGENDS: Record<string, { title: string; items: [string | null, string][] }> = {
-  status: { title: '구간', items: [['#dc2638', '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료'], ...(NO_VEHICLE_DATA ? [] : [[null, '재결빙 주의'] as [null, string]])] },
+  status: { title: '구간', items: [[NETWORK_COLOR, '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료'], ...(NO_VEHICLE_DATA ? [] : [[null, '재결빙 주의'] as [null, string]])] },
   count: { title: '제설 횟수', items: [0, 1, 2, 3, 4, 5].map((n) => [COUNT_COLORS[Math.min(n, 5)], n === 5 ? '5회 이상' : n ? `${n}회` : '미작업']) },
   surface: { title: '도로상태', items: NO_VEHICLE_DATA ? [[SURFACE_NONE, '노면 정보 없음']] : Object.entries(SURFACE_COLORS).map(([k, c]) => [c, k]) },
 }
@@ -61,7 +64,7 @@ const HAZARD_LAYER = '적설·결빙 위험구간'
 const TRAFFIC_LAYER = '주요 교통량 축'
 const PRIORITY_LAYER = '제설 우선노선'
 const HAZARD_LEGEND = Object.entries(HAZARD_COLORS)
-const STATE_LINE: Record<string, string> = { 미작업: '#dc2638', '제설 필요': '#df7300', 진행중: '#ffb020', 완료: '#169c55' }
+const STATE_LINE: Record<string, string> = { 미작업: NETWORK_COLOR, '제설 필요': '#df7300', 진행중: '#ffb020', 완료: '#169c55' }
 const PANEL_DESKTOP = 426
 const mq = (q: string) => typeof window !== 'undefined' && window.matchMedia(q).matches
 const segGeo = segAt
@@ -679,7 +682,7 @@ export default function Dashboard() {
             <p>{legend.title}</p>
             {legend.items.map(([c, l]) => (
               <span key={l}>
-                {c ? <i style={{ background: c }} /> : <img src={A.icLegendRefreeze} alt="" />}
+                {c ? <i className={c === NETWORK_COLOR ? 'legend__thin' : undefined} style={{ background: c }} /> : <img src={A.icLegendRefreeze} alt="" />}
                 {l}
               </span>
             ))}
@@ -747,6 +750,8 @@ function routeStyle(f: FeatureLike, { mode, segCode }: LiveState) {
   const color = mode === 'status' ? STATE_LINE[f.get('state')] : mode === 'count' ? COUNT_COLORS[Math.min(f.get('count'), 5)] : SURFACE_COLORS[f.get('surface')] ?? SURFACE_NONE
   // 선택한 구간은 네이비 테두리로 강조
   const sel = f.get('code') === segCode
+  // 미작업은 기본망과 같은 회색 얇은 선 (흰 테두리 없음). 선택하면 다른 구간처럼 강조한다
+  if (mode === 'status' && f.get('state') === '미작업' && !sel) return NETWORK_STYLE
   return [
     new Style({ stroke: new Stroke({ color: sel ? '#07154d' : 'rgba(255,255,255,0.9)', width: sel ? 11 : 8, lineCap: 'round' }), zIndex: sel ? 2 : 0 }),
     new Style({ stroke: new Stroke({ color, width: sel ? 6 : 5, lineCap: 'round' }), zIndex: sel ? 3 : 1 }),
@@ -754,7 +759,7 @@ function routeStyle(f: FeatureLike, { mode, segCode }: LiveState) {
 }
 
 // 실제 노선 링크 기본망 (Figma 'base bg link' · 전체 링크 387)
-const NETWORK_STYLE = new Style({ stroke: new Stroke({ color: 'rgba(142,150,163,0.75)', width: 1.9, lineCap: 'round', lineJoin: 'round' }) })
+const NETWORK_STYLE = new Style({ stroke: new Stroke({ color: NETWORK_COLOR, width: NETWORK_WIDTH, lineCap: 'round', lineJoin: 'round' }) })
 
 // 주요 교통량 축 — 반투명 보라 띠 (다른 레이어 색과 겹치지 않는 색, 노선 위에 겹쳐도 아래 색이 비치게)
 const TRAFFIC_STYLE = new Style({ stroke: new Stroke({ color: 'rgba(109,40,217,0.4)', width: 14, lineCap: 'round', lineJoin: 'round' }) })

@@ -2,7 +2,7 @@
 import { NO_VEHICLE_DATA } from './demo'
 
 export const SNOW_STATUS_KEYS = [
-  { key: '미작업', color: '#d92338' },
+  { key: '미작업', color: '#8e96a3' }, // 지도 기본망(상태 없는 노선)과 같은 회색
   { key: '제설 필요', color: '#dc7200' },
   { key: '진행 중', color: '#f59e0b' },
   { key: '완료', color: '#169c55' },
