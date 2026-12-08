@@ -652,7 +652,12 @@
 .wtl__time { flex: none; color: var(--g500, #667085); font-variant-numeric: tabular-nums; }
 .wtl__text { flex: 1; min-width: 0; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wtl__text--empty { color: var(--text-helper, #777); }
-/* 잘린 내용은 마우스를 올리면 줄바꿈해 전체 표시 */
-.wtl__detail:hover { align-items: flex-start; }
-.wtl__detail:hover .wtl__text { white-space: normal; overflow: visible; word-break: keep-all; overflow-wrap: anywhere; }
-.wtl__detail:hover .wtl__chip, .wtl__detail:hover .wtl__time { margin-top: 1px; }
+/* 도움말 — 마우스를 올리면 전체 내용을 띄움 (영역은 그대로) */
+.wtl__detail { position: relative; }
+.wtl__tip { position: absolute; bottom: calc(100% + 6px); z-index: 20; width: max-content; max-width: 260px; padding: 6px 9px; border-radius: 6px; background: var(--p900); color: #fff; font-size: 11px; font-weight: 400; line-height: 16px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: left; pointer-events: none; opacity: 0; visibility: hidden; }
+.wtl__tip b, .vh__now .wtl__tip b { margin-right: 4px; font-size: 11px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.wtl__tip--center { left: 50%; transform: translateX(-50%); }
+.wtl__tip--start { left: -6px; }
+.wtl__tip--end { right: -6px; }
+.wtl__tip--full { left: 0; right: 0; width: auto; max-width: none; }
+.wtl__mk:hover > .wtl__tip, .wtl__mk:focus-within > .wtl__tip, .wtl__detail:hover > .wtl__tip { opacity: 1; visibility: visible; }

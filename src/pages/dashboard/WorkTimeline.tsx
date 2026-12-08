@@ -4,7 +4,7 @@ import type { AddOrderItem } from './AddOrder'
 // UI-001-04-04-01 진행 중인 작업 > 작업 기록 상태바 (시간축)
 // 그 차량의 진행 중인 작업에 들어온 기록만 표시한다 — 단말 이벤트 신고(PTH·ICE·ROCK·ETC)와 관제의 지시 추가.
 // 노선이 바뀌어도 쓸 수 있도록 노선(km)이 아니라 시간을 기준으로 하며, 축은 지시 시각 ~ 현재.
-// 마커에 마우스를 올리면 아래 줄에 그 기록이 보이고, 아래 줄에 올리면 잘린 내용이 줄바꿈되어 전체가 보인다.
+// 마커·아래 줄에 마우스를 올리면 도움말(툴팁)로 전체 내용을 띄운다 — 영역 크기·위치는 바뀌지 않음.
 
 export type EventCode = 'PTH' | 'ICE' | 'ROCK' | 'ETC'
 const EVENT_LABEL: Record<EventCode, string> = { PTH: '포트홀', ICE: '결빙', ROCK: '낙석', ETC: '기타' }
@@ -38,13 +38,18 @@ type Mark =
   | { id: string; kind: 'event'; at: number; code: EventCode; text: string }
   | { id: string; kind: 'order'; at: number; text: string }
 
+// 도움말 — 마커 위치에 따라 왼쪽·가운데·오른쪽 정렬해 상태바 밖으로 넘치지 않게
+const tipAlign = (sec: number) => { const p = sec / NOW; return p < 0.25 ? 'start' : p > 0.75 ? 'end' : 'center' }
+const Tip = ({ at, text, align }: { at: number; text: string; align: string }) => (
+  <span className={`wtl__tip wtl__tip--${align}`} role="tooltip"><b>{clock(at, true)}</b> {text}</span>
+)
+
 const Flag = ({ size = 10 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18h2v-7h11l-2-4 2-4H7V3z" fill="currentColor" /></svg>
 )
 
 export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; addOrders: AddOrderItem[] }) {
   const [sel, setSel] = useState<string | null>(null)
-  const [hover, setHover] = useState<string | null>(null) // 마커에 마우스를 올린 기록 → 아래 줄에 미리 보기
 
   const all: Mark[] = useMemo(() => {
     const oldestFirst = [...addOrders].reverse()
@@ -69,7 +74,7 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
     const p = (e.at / NOW) * 100
     if (p - prev < LIFT_GAP) { lifted.add(e.id); prev = -99 } else prev = p
   }
-  const picked = all.find((m) => m.id === hover) ?? all.find((m) => m.id === sel) ?? all[all.length - 1]
+  const picked = all.find((m) => m.id === sel) ?? all[all.length - 1]
 
   return (
     <div className="wtl">
@@ -84,9 +89,10 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
       <div className="wtl__events">
         {events.map((e) => (
           <div key={e.id} className="wtl__mk" style={{ left: pct(e.at) }}>
-            <button className={`wtl__chip ev-${e.code}${picked?.id === e.id ? ' on' : ''}`} onClick={() => setSel(e.id)} onMouseEnter={() => setHover(e.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(e.id)} onBlur={() => setHover(null)} aria-label={`${EVENT_LABEL[e.code]} 신고 ${clock(e.at, true)}`}>
+            <button className={`wtl__chip ev-${e.code}${picked?.id === e.id ? ' on' : ''}`} onClick={() => setSel(e.id)} aria-label={`${EVENT_LABEL[e.code]} 신고 ${clock(e.at, true)}`}>
               {e.code}
             </button>
+            <Tip at={e.at} text={e.text} align={tipAlign(e.at)} />
             <span className={`wtl__stem ev-${e.code}`} style={{ height: lifted.has(e.id) ? 18 : 4 }} />
           </div>
         ))}
@@ -100,9 +106,10 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
       <div className="wtl__orders">
         {orders.map((o) => (
           <div key={o.id} className="wtl__mk" style={{ left: pct(o.at) }}>
-            <button className={`wtl__flag${picked?.id === o.id ? ' on' : ''}`} onClick={() => setSel(o.id)} onMouseEnter={() => setHover(o.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(o.id)} onBlur={() => setHover(null)} aria-label={`지시 추가 ${clock(o.at, true)}`}>
+            <button className={`wtl__flag${picked?.id === o.id ? ' on' : ''}`} onClick={() => setSel(o.id)} aria-label={`지시 추가 ${clock(o.at, true)}`}>
               <Flag />
             </button>
+            <Tip at={o.at} text={o.text} align={tipAlign(o.at)} />
           </div>
         ))}
       </div>
@@ -118,7 +125,8 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
           <>
             {picked.kind === 'event' ? <span className={`wtl__chip ev-${picked.code}`}>{picked.code}</span> : <span className="wtl__chip ev-order">지시</span>}
             <span className="wtl__time">{clock(picked.at, true)}</span>
-            <span className="wtl__text" title={picked.text}>{picked.text}</span>
+            <span className="wtl__text">{picked.text}</span>
+            <span className="wtl__tip wtl__tip--full" role="tooltip"><b>{clock(picked.at, true)}</b> {picked.text}</span>
           </>
         ) : (
           <span className="wtl__text wtl__text--empty">이 작업에 이벤트 신고·지시 추가가 없습니다</span>
