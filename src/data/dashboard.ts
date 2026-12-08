@@ -11,28 +11,24 @@ export const SNOW_STATUS_KEYS = [
 // 행정시(관할)별 종합 현황 — 도청·제주시·서귀포시 합계 = 전체
 export const JURISDICTIONS = ['전체', '도청', '제주시', '서귀포시']
 export interface JurData {
-  status: number[]
-  refreeze: number
-  refreezeTop: string
-  missing: number
-  missingTop: string
+  status: number[] // 미작업 · 제설 필요 · 진행 중 · 완료 (위험 알림 카드는 알림 목록으로 계산 → data/warnings.ts)
 }
 export const JUR_DATA: Record<string, JurData> = {
   도청: {
-    status: [1, 2, 3, 8], refreeze: 3, refreezeTop: 'K-12 1100도로 · 10:40 재결빙 예상', missing: 3, missingTop: '5·16도로 교래 · 위험 발생 후 4h 미조치',
+    status: [1, 2, 3, 8],
   },
   제주시: {
-    status: [1, 1, 1, 5], refreeze: 1, refreezeTop: 'B-4 번영로 · 11:10 재결빙 예상', missing: 2, missingTop: '비자림로 송당 · 위험 발생 후 6h 미조치',
+    status: [1, 1, 1, 5],
   },
   서귀포시: {
-    status: [0, 0, 1, 3], refreeze: 1, refreezeTop: 'N-3 남조로 · 11:30 재결빙 예상', missing: 1, missingTop: '남조로 수망 · 위험 발생 후 2h 미조치',
+    status: [0, 0, 1, 3],
   },
 }
 JUR_DATA.전체 = {
-  status: [2, 3, 5, 16], refreeze: 5, refreezeTop: 'K-12 1100도로 · 10:40 재결빙 예상', missing: 6, missingTop: '5·16도로 교래 · 위험 발생 후 4h 미조치',
+  status: [2, 3, 5, 16],
 }
 // /empty: 차량이 없으면 진행 중 0, 재결빙(AI)·작업 누락(차량 궤적) 알림 없음
-if (NO_VEHICLE_DATA) Object.values(JUR_DATA).forEach((d) => Object.assign(d, { status: [d.status[0], d.status[1], 0, d.status[3]], refreeze: 0, refreezeTop: '', missing: 0, missingTop: '' }))
+if (NO_VEHICLE_DATA) Object.values(JUR_DATA).forEach((d) => Object.assign(d, { status: [d.status[0], d.status[1], 0, d.status[3]] }))
 
 // 목업 값 생성용 고정 해시
 const hash = (str: string) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)

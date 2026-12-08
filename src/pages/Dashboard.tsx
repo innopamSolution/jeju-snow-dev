@@ -31,6 +31,9 @@ import {
 import type { LonLat } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
 import { roadSensor } from '../data/roadSensor'
+import { alertStore } from '../data/alerts'
+import { refreezeSegCodes, warnSegCodes } from '../data/warnings'
+import { useStore } from '../store'
 import { AXIS_BY_ID, HEAVY_TFVL, LINK_DISPLAY } from '../data/trafficAxes'
 import { PRIORITY_CHIPS, PRIORITY_ROUTES, PRIORITY_TIER, PRIORITY_TIERS } from '../data/priorityRoutes'
 import type { PriorityTier } from '../data/priorityRoutes'
@@ -108,6 +111,10 @@ export default function Dashboard() {
   const [routeTip, setRouteTip] = useState<{ text: string; x: number; y: number } | null>(null) // 교통량 축·우선노선 툴팁 { text, x, y }
   const [legendOpen, setLegendOpen] = useState(() => !mq(BP.mobile))
   const [segCode, setSegCode] = useState<string | null>(null) // 처음에는 구간 팝업을 열지 않는다
+  // 알림 목록이 기준 — 위험 알림 카드에 나온 구간에만 대표 구간 마크를 찍는다
+  const alerts = useStore(alertStore)
+  const warnSegs = warnSegCodes(alerts)
+  const refreezeSegs = refreezeSegCodes(alerts)
   const [hazardSel, setHazardSel] = useState<string | null>(null) // 위험구간 목록에서 고른 행 (지도 띠 클릭과 공유)
   const [selected, setSelected] = useState<number | null>(null) // VEHICLES index
   const [sensorOpen, setSensorOpen] = useState(false) // 도로센서 정보 팝업
@@ -448,20 +455,22 @@ export default function Dashboard() {
               <img src={A.icCctv} alt="" />
             </button>
           ) })}
-        {/* 대표 구간 마크 — 알림(재결빙·작업 누락)과 연결된 구간. /empty(알림 없음)이면 상습 결빙 구간 표시만 남기고 누를 수 없다 */}
-        {SEGMENTS.filter((s) => !NO_VEHICLE_DATA || (s.habitual && showLayer('상습 결빙 구간'))).map((s) => {
+        {/* 대표 구간 마크 — 위험 알림 카드(재결빙 위험 · 작업 누락 의심)에 나온 구간만. 누르면 구간 팝업(알림 목록은 열지 않는다)
+            상습 결빙 구간 레이어를 켜면 알림 없는 상습 구간도 위치만 표시한다(누를 수 없음) */}
+        {SEGMENTS.filter((s) => warnSegs.has(s.code) || (s.habitual && showLayer('상습 결빙 구간'))).map((s) => {
           const p = px(segGeo(s))
+          const linked = warnSegs.has(s.code)
           return (
             <button
               key={s.code}
               className={`seg-dot${segCode === s.code && tab === 'dashboard' ? ' on' : ''}`}
               style={{ left: p[0], top: p[1], '--c': STATE_COLOR[s.state] } as CSSProperties}
-              disabled={NO_VEHICLE_DATA}
+              disabled={!linked}
               onClick={() => { setSegCode(s.code); setTab('dashboard') }}
               title={`${segName(s)} · ${s.state}`}
               aria-label={segName(s)}
             >
-              {showLayer('재결빙 주의 구간') && s.refreeze && <i className="mk refreeze" />}
+              {showLayer('재결빙 주의 구간') && refreezeSegs.has(s.code) && <i className="mk refreeze" />}
               {showLayer('상습 결빙 구간') && s.habitual && <em className="mk-tag habitual">상습</em>}
             </button>
           )

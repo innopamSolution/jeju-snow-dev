@@ -45,14 +45,14 @@ const INITIAL: AlertItem[] = [
 ]
 
 // 실시간으로 들어올 신규 이벤트 (스마트빌리지 인프라 수신 → 알림 조건 충족, UC-EVT-001 기본 흐름 1)
-export const INCOMING: Pick<AlertItem, 'type' | 'title' | 'desc' | 'seg'>[] = [
-  { type: '긴급', title: '재결빙 위험 발생', desc: '번영로 · 대천 (B-4) · 노면 -1.8℃ 하강', seg: 'B-4' },
+export const INCOMING: Pick<AlertItem, 'type' | 'title' | 'desc' | 'seg' | 'refreeze'>[] = [
+  { type: '긴급', title: '재결빙 위험 발생', desc: '번영로 · 대천 (B-4) · 노면 -1.8℃ 하강', seg: 'B-4', refreeze: true },
   { type: '긴급', title: '노면 결빙 감지', desc: '1100도로 · 성판악 (K-12) · 마찰계수 0.28', seg: 'K-12' },
   { type: '미조치', title: '장기 미조치 3시간 경과', desc: '번영로 · 대천 (B-4) · 제설 미작업', seg: 'B-4' },
 ]
 
 // /empty: 알림 없음 (원래 알림 저장소는 건드리지 않게 따로 둔다)
-export const alertStore = NO_VEHICLE_DATA ? createStore<AlertItem[]>('jeju-snow.alerts.empty', [], 'session') : createStore<AlertItem[]>('jeju-snow.alerts.v5', INITIAL)
+export const alertStore = NO_VEHICLE_DATA ? createStore<AlertItem[]>('jeju-snow.alerts.empty', [], 'session') : createStore<AlertItem[]>('jeju-snow.alerts.v6', INITIAL)
 
 export function pushIncoming(i: number) {
   if (NO_VEHICLE_DATA) return

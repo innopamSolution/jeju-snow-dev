@@ -5,6 +5,9 @@ import type { LayoutContext } from '../../components/Layout'
 import { JURISDICTIONS, JUR_DATA, SNOW_STATUS_KEYS } from '../../data/dashboard'
 import type { HazardItem } from '../../data/dashboard'
 import HazardList from './HazardList'
+import { alertStore } from '../../data/alerts'
+import { warnCards } from '../../data/warnings'
+import { useStore } from '../../store'
 
 // UI-SIRS-001-01 종합 현황 패널 (⑨~⑫)
 export default function DashboardPanel({ hazardSel, onShowPlace }: { hazardSel: string | null; onShowPlace: (row: HazardItem) => void }) {
@@ -13,6 +16,9 @@ export default function DashboardPanel({ hazardSel, onShowPlace }: { hazardSel: 
   const d = JUR_DATA[jur]
   const total = d.status.reduce((s, n) => s + n, 0)
   const done = d.status[3]
+  // 위험 알림 카드 — 알림 목록(재결빙 위험 알림 · 미조치 알림)에서 센다
+  const alerts = useStore(alertStore)
+  const w = warnCards(alerts, jur)
 
   return (
     <div className="dp">
@@ -37,24 +43,29 @@ export default function DashboardPanel({ hazardSel, onShowPlace }: { hazardSel: 
         <b>완료율 {total ? Math.round((done / total) * 100) : 0}%</b>
       </div>
       {/* 재결빙·작업 누락 알림이 없으면(/empty) 영역을 숨긴다 */}
-      {d.refreeze + d.missing > 0 && (
+      {w.refreeze.segs.length + w.missing.segs.length > 0 && (
       <div className="warn-banner">
+        {/* 알림이 없는 카드는 줄째 숨긴다 ('없음' 표기 안 함) */}
+        {w.refreeze.segs.length > 0 && (
         <div>
           <span className="warn-banner__ic">!</span>
           <div className="warn-banner__txt">
-            <p><b>재결빙 위험 {d.refreeze}구간</b><em className="grade grade--danger">조치 필요</em></p>
-            <small>최우선 {d.refreezeTop}</small>
+            <p><b>재결빙 위험 {w.refreeze.segs.length}구간</b><em className="grade grade--danger">조치 필요</em></p>
+            <small>최우선 {w.refreeze.top}</small>
           </div>
           <button data-open-alerts onClick={() => openAlerts('재결빙')}>목록 보기 ›</button>
         </div>
+        )}
+        {w.missing.segs.length > 0 && (
         <div>
           <span className="warn-banner__ic">!</span>
           <div className="warn-banner__txt">
-            <p><b>작업 누락 의심 {d.missing}구간</b><em className="grade grade--warning">미조치</em></p>
-            <small>최장 {d.missingTop}</small>
+            <p><b>작업 누락 의심 {w.missing.segs.length}구간</b><em className="grade grade--warning">미조치</em></p>
+            <small>최장 {w.missing.top}</small>
           </div>
           <button data-open-alerts onClick={() => openAlerts('미조치')}>목록 보기 ›</button>
         </div>
+        )}
       </div>
       )}
 

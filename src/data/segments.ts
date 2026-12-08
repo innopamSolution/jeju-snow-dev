@@ -44,11 +44,11 @@ export interface RouteSegment extends Segment {
 export const SEGMENTS: Segment[] = [
   { code: 'K-12', road: '1100도로', place: '성판악', state: '진행중', risk: '심각', hazard: '결빙', refreeze: true, roadTemp: -2.4, residue: 12, jur: '도청', region: '제주시', wx: { temp: -4.6, sky: '눈', hum: 78, rain: 0.4, snow: 0.5 } },
   { code: 'K-16-2', road: '5·16도로', place: '교래', state: '제설 필요', risk: '심각', hazard: '적설', refreeze: true, roadTemp: -1.8, residue: 18, jur: '도청', region: '조천읍' },
-  { code: 'P-2', road: '평화로', place: '광령', state: '미작업', risk: '경계', hazard: '결빙', jur: '도청', region: '애월읍' },
+  { code: 'P-2', road: '평화로', place: '광령', state: '미작업', risk: '경계', hazard: '결빙', refreeze: true, roadTemp: -2.1, residue: 19, jur: '도청', region: '애월읍' },
   { code: 'B-4', road: '번영로', place: '대천', state: '미작업', risk: '경계', hazard: '결빙', refreeze: true, roadTemp: -0.9, residue: 24, jur: '도청', region: '조천읍' },
   { code: 'V-2', road: '비자림로', place: '송당', state: '미작업', risk: '주의', hazard: '적설', jur: '제주시', region: '구좌읍' },
   { code: 'S-1', road: '산록도로', place: '안덕', state: '완료', risk: '주의', hazard: '적설', habitual: true, jur: '서귀포시', region: '안덕면' },
-  { code: 'N-3', road: '남조로', place: '수망', state: '진행중', risk: '주의', hazard: '결빙', habitual: true, jur: '서귀포시', region: '남원읍' },
+  { code: 'N-3', road: '남조로', place: '수망', state: '진행중', risk: '주의', hazard: '결빙', refreeze: true, roadTemp: -0.6, residue: 26, habitual: true, jur: '서귀포시', region: '남원읍' },
   { code: 'H-1', road: '한창로', place: '한경', state: '완료', risk: '관심', hazard: '습기', habitual: true, jur: '제주시', region: '한경면' },
 ]
 export const segName = (s: Segment) => `${s.road} · ${s.place} (${s.code})`
