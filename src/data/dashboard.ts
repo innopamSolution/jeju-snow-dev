@@ -51,43 +51,43 @@ export interface Vehicle {
   name: string
   info: string
   status: string
-  battery: number
   jur: string
   mapId?: number
   plate?: string
   delayed?: boolean
 }
 type VehicleExtra = Partial<Pick<Vehicle, 'jur' | 'mapId' | 'plate' | 'delayed'>>
-const v = (type: string, name: string, info: string, status: string, battery: number, extra: VehicleExtra = {}): Vehicle => ({ type, name, info, status, battery, jur: extra.jur ?? jurOf(info), ...extra })
+// 차량 단말 연계 항목: 위치(노선)·상태·수신 시각 — 배터리·속도는 연계되지 않아 두지 않는다
+const v = (type: string, name: string, info: string, status: string, extra: VehicleExtra = {}): Vehicle => ({ type, name, info, status, jur: extra.jur ?? jurOf(info), ...extra })
 const ALL_VEHICLES: Vehicle[] = [
-  v('임차', '11호차', '평화로 · 32km/h', 'working', 100, { mapId: 3, plate: '제주 98사 1011' }),
-  v('유니목', '9965', '1100도로 · 28km/h', 'working', 100, { mapId: 1 }),
-  v('유니목', '0693', '5·16도로 · 24km/h', 'working', 92, { mapId: 2 }),
-  v('덤프', '9108', '번영로 · 35km/h', 'working', 88, { mapId: 4 }),
-  v('임차', '3호차', '평화로 · 30km/h', 'working', 76, { mapId: 10 }),
-  v('다목적', '4337', '산록도로 · 22km/h', 'working', 64, { mapId: 6 }),
-  v('임차', '7호차', '5·16도로 · 26km/h', 'working', 81, { mapId: 7 }),
-  v('덤프', '9109', '산록도로 · 18km/h', 'working', 57, { mapId: 8 }),
-  v('임차', '4호차', '번영로 · 3분 전 수신', 'working', 18, { mapId: 5, delayed: true }),
-  v('유니목', '3666', '1100도로 · 20km/h', 'working', 66, { mapId: 9 }),
-  v('임차', '10호차', '노형 차고지 · 42분', 'standby', 100),
-  v('임차', '12호차', '노형 차고지 · 42분', 'standby', 81),
-  v('임차', '13호차', '서귀포 차고지 · 1h', 'standby', 100),
-  v('임차', '14호차', '서귀포 차고지 · 1h', 'standby', 100),
-  v('임차', '2호차', '조천 차고지 · 25분', 'standby', 89),
-  v('임차', '5호차', '조천 차고지 · 25분', 'standby', 100),
-  v('임차', '6호차', '애월 차고지 · 18분', 'standby', 95),
-  v('임차', '8호차', '애월 차고지 · 18분', 'standby', 100),
-  v('임차', '9호차', '한림 차고지 · 10분', 'standby', 72),
-  v('다목적', '4338', '노형 차고지 · 42분', 'standby', 100),
-  v('덤프', '9110', '서귀포 차고지 · 1h', 'standby', 90),
-  v('유니목', '2959', '07:10 종료 · 3h 20m', 'done', 100, { jur: '도청' }),
-  v('유니목', '4600', '06:55 종료 · 2h 05m', 'done', 1),
-  v('임차', '1호차', '06:40 종료 · 2h 50m', 'done', 1, { jur: '제주시' }),
-  v('덤프', '9111', '07:30 종료 · 3h 10m', 'done', 45),
-  v('다목적', '4339', '07:05 종료 · 1h 40m', 'done', 60, { jur: '제주시' }),
-  v('유니목', '5120', '06:20 종료 · 2h 30m', 'done', 33),
-  v('임차', '15호차', '07:45 종료 · 3h 05m', 'done', 70),
+  v('임차', '11호차', '평화로', 'working', { mapId: 3, plate: '제주 98사 1011' }),
+  v('유니목', '9965', '1100도로', 'working', { mapId: 1 }),
+  v('유니목', '0693', '5·16도로', 'working', { mapId: 2 }),
+  v('덤프', '9108', '번영로', 'working', { mapId: 4 }),
+  v('임차', '3호차', '평화로', 'working', { mapId: 10 }),
+  v('다목적', '4337', '산록도로', 'working', { mapId: 6 }),
+  v('임차', '7호차', '5·16도로', 'working', { mapId: 7 }),
+  v('덤프', '9109', '산록도로', 'working', { mapId: 8 }),
+  v('임차', '4호차', '번영로 · 3분 전 수신', 'working', { mapId: 5, delayed: true }),
+  v('유니목', '3666', '1100도로', 'working', { mapId: 9 }),
+  v('임차', '10호차', '노형 차고지 · 42분', 'standby'),
+  v('임차', '12호차', '노형 차고지 · 42분', 'standby'),
+  v('임차', '13호차', '서귀포 차고지 · 1h', 'standby'),
+  v('임차', '14호차', '서귀포 차고지 · 1h', 'standby'),
+  v('임차', '2호차', '조천 차고지 · 25분', 'standby'),
+  v('임차', '5호차', '조천 차고지 · 25분', 'standby'),
+  v('임차', '6호차', '애월 차고지 · 18분', 'standby'),
+  v('임차', '8호차', '애월 차고지 · 18분', 'standby'),
+  v('임차', '9호차', '한림 차고지 · 10분', 'standby'),
+  v('다목적', '4338', '노형 차고지 · 42분', 'standby'),
+  v('덤프', '9110', '서귀포 차고지 · 1h', 'standby'),
+  v('유니목', '2959', '07:10 종료 · 3h 20m', 'done', { jur: '도청' }),
+  v('유니목', '4600', '06:55 종료 · 2h 05m', 'done'),
+  v('임차', '1호차', '06:40 종료 · 2h 50m', 'done', { jur: '제주시' }),
+  v('덤프', '9111', '07:30 종료 · 3h 10m', 'done'),
+  v('다목적', '4339', '07:05 종료 · 1h 40m', 'done', { jur: '제주시' }),
+  v('유니목', '5120', '06:20 종료 · 2h 30m', 'done'),
+  v('임차', '15호차', '07:45 종료 · 3h 05m', 'done'),
 ]
 
 // 데이터 없음(/empty) 시연: 차량 단말 수신 데이터가 없는 상태 — 목록·지도·작업 지시 차량 선택이 모두 빈다

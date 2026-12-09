@@ -249,10 +249,6 @@
 .vrow__info b { font-size: 14px; color: #111; }
 .vrow__info small { font-size: 11px; color: #777; overflow: hidden; text-overflow: ellipsis; }
 .vrow__st { flex: none; }
-.vrow__bat { display: flex; align-items: center; gap: 4px; flex: none; }
-.vrow__bat > i { position: relative; width: 16px; height: 9px; border: 1.2px solid #d0d5dd; border-radius: 2px; }
-.vrow__bat > i > i { position: absolute; left: 0.8px; top: 0.8px; height: 5px; border-radius: 1px; }
-.vrow__bat small { width: 30px; text-align: right; font-size: 11px; font-weight: 500; color: #555; }
 .vlist-head__hist { width: 28px; text-align: center; line-height: 1.3; margin-left: auto; }
 /* 선택한 행에만 작업 이력 버튼 (시안 875:19952) */
 /* 작업 버튼 (component library icon-button · Icon/list) — 상시 표시, 선택 행은 채움 */

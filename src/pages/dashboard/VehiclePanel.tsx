@@ -116,13 +116,11 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
           <span style={{ width: 46, textAlign: 'center' }}>차종</span>
           <span style={{ flex: 1 }}>차량 · 운행 정보</span>
           <span style={{ width: 52, textAlign: 'center' }}>상태</span>
-          <span style={{ width: 50, textAlign: 'center' }}>배터리</span>
           <span className="vlist-head__hist">작업</span>
         </div>
         <div className="vlist">
           {list.map((v) => {
             const st = VEHICLE_STATUS[v.status]
-            const low = v.battery <= 20
             const isSel = selected === v.i
             return (
               <div key={v.i} className={`vrow${isSel ? ' sel' : ''}`} onClick={() => onSelect(v.i)}>
@@ -132,10 +130,6 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
                   <small style={{ color: v.delayed ? '#dc7200' : undefined }}>{v.info}</small>
                 </span>
                 <span className={`grade grade--${st.tone} vrow__st`}><i />{st.label}</span>
-                <span className="vrow__bat" title={low ? '배터리 20% 이하' : undefined}>
-                  <i><i style={{ width: Math.max(1, (v.battery / 100) * 12), background: low ? '#d92338' : '#16a05d' }} /></i>
-                  <small style={{ color: low ? '#d92338' : undefined }}>{v.battery}%</small>
-                </span>
                 {/* 작업 버튼 — 모든 행에 상시 표시 (Figma Icon/car 456:1045), 선택한 행은 채움 */}
                 <button
                   className={`vrow__hist${isSel ? ' on' : ''}`}

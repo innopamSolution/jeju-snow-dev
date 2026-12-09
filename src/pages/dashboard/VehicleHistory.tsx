@@ -16,20 +16,20 @@ import { CLIP_SEC, currentWork, historyClips, removeHistoryClip, useWorkVideo } 
 
 // UI-001-04-02·04·05 차량 현황 조회 — 진행 중인 작업(또는 작업 지시) · 작업 영상 호출·재생·삭제 · 작업 이력(저장 영상) 펼쳐 재생 · 크게 보기
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
-// 시안의 11호차 이력 (일자 · 시작 · 끝 · 길이(초) · 노선 · 운행 상태 · 속도)
-const DESIGN_LOG: [date: string, from: string, to: string, sec: number, road: string, state: string, speed: number][] = [
-  ['2026-11-04', '14:32', '14:47', 912, '평화로', '제설 중', 32],
-  ['2026-11-04', '11:05', '11:38', 1984, '평화로', '제설 중', 28],
-  ['2026-11-04', '07:20', '07:52', 1930, '1100도로', '제설 중', 24],
-  ['2026-11-03', '22:14', '22:41', 1650, '5·16도로', '제설 중', 26],
-  ['2026-11-03', '16:48', '17:02', 862, '평화로', '이동', 45],
-  ['2026-11-03', '09:10', '09:44', 2058, '번영로', '제설 중', 30],
-  ['2026-11-02', '20:30', '21:02', 1925, '산록도로', '제설 중', 22],
-  ['2026-11-02', '13:15', '13:28', 820, '평화로', '이동', 48],
-  ['2026-11-01', '06:05', '06:40', 2102, '1100도로', '제설 중', 25],
-  ['2026-10-31', '23:40', '00:12', 1931, '5·16도로', '제설 중', 27],
-  ['2026-10-31', '18:22', '18:51', 1787, '평화로', '제설 중', 29],
-  ['2026-10-30', '05:50', '06:21', 1886, '번영로', '제설 중', 31],
+// 시안의 11호차 이력 (일자 · 시작 · 끝 · 길이(초) · 노선 · 운행 상태)
+const DESIGN_LOG: [date: string, from: string, to: string, sec: number, road: string, state: string][] = [
+  ['2026-11-04', '14:32', '14:47', 912, '평화로', '제설 중'],
+  ['2026-11-04', '11:05', '11:38', 1984, '평화로', '제설 중'],
+  ['2026-11-04', '07:20', '07:52', 1930, '1100도로', '제설 중'],
+  ['2026-11-03', '22:14', '22:41', 1650, '5·16도로', '제설 중'],
+  ['2026-11-03', '16:48', '17:02', 862, '평화로', '이동'],
+  ['2026-11-03', '09:10', '09:44', 2058, '번영로', '제설 중'],
+  ['2026-11-02', '20:30', '21:02', 1925, '산록도로', '제설 중'],
+  ['2026-11-02', '13:15', '13:28', 820, '평화로', '이동'],
+  ['2026-11-01', '06:05', '06:40', 2102, '1100도로', '제설 중'],
+  ['2026-10-31', '23:40', '00:12', 1931, '5·16도로', '제설 중'],
+  ['2026-10-31', '18:22', '18:51', 1787, '평화로', '제설 중'],
+  ['2026-10-30', '05:50', '06:21', 1886, '번영로', '제설 중'],
 ]
 const ROADS = ['평화로', '1100도로', '5·16도로', '번영로', '산록도로', '비자림로', '남조로']
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
@@ -39,10 +39,10 @@ const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:
 export function historyOf(vehicle: Vehicle) {
   const h = hash(vehicle.name)
   const home = vehicle.info.split(' · ')[0]
-  return DESIGN_LOG.map(([date, from, to, sec, road, state, speed], i) => {
+  return DESIGN_LOG.map(([date, from, to, sec, road, state], i) => {
     const r = i === 0 && ROADS.includes(home) ? home : vehicle.name === '11호차' ? road : ROADS[(ROADS.indexOf(road) + h) % ROADS.length]
     const d = new Date(`${date}T00:00:00`)
-    return { id: i, date: date.replaceAll('-', '.'), day: `${DAY[d.getDay()]}요일`, from, to, sec, road: r, state, speed }
+    return { id: i, date: date.replaceAll('-', '.'), day: `${DAY[d.getDay()]}요일`, from, to, sec, road: r, state }
   })
 }
 
@@ -78,7 +78,7 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
   const videos = useWorkVideo()
   const working = vehicle.status === 'working'
   const st = VEHICLE_STATUS[vehicle.status]
-  const [road, speed] = vehicle.info.split(' · ')
+  const road = vehicle.info.split(' · ')[0]
   const section = vehicle.name === '11호차' ? '1100도로 · 성판악 (K-12)' : (SECTIONS[road]?.[0] ?? road).replace(' ~ ', ' · ')
 
   return (
@@ -99,7 +99,7 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
             <button className="btn btn--sm btn--blue-outline" onClick={() => setAdding(true)}><Icon name="plus" />지시 추가</button>
           </div>
           <strong>{section}</strong>
-          <small>작업자 김제설 · {/km\/h/.test(speed ?? '') ? speed : '수신 지연'} · 진행 2.1 / 4.2km</small>
+          <small>작업자 김제설 · {vehicle.delayed ? '수신 지연 · ' : ''}진행 2.1 / 4.2km</small>
           <Steps steps={[['지시', '14:20:08', 'done'], ['제설 시작', '14:32:05', 'done'], ['제설 종료', '진행 중 · 18분째', 'current']]} />
           <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} />
           <small className="vh__memo">전달 메모 : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>
