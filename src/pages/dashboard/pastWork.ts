@@ -1,0 +1,60 @@
+import { ADD_ORDER_TONE } from './AddOrder'
+import { EVENT_LABEL } from './WorkTimeline'
+import type { EventCode } from './WorkTimeline'
+import type { Item } from './WorkLog'
+import type { Clip } from './workVideoStore'
+
+// 작업 이력 > 펼침 > 작업 진행 (목업) — 지난 작업 한 건에서 일어난 일을 시간순으로 만든다.
+// 지시 / 자체 출동, 이벤트 신고 0~2건, 지시 추가 0~1건(지시 작업만), 녹화 영상(저장된 것), 제설 종료
+// 운영에서는 작업이 끝난 뒤에도 진행 중 기록(단말 이벤트·지시 추가·영상)을 작업에 보관해 그대로 보여 준다
+
+export interface PastWork { id: number; from: string; to: string; sec: number; road: string; state: string }
+const CODES: EventCode[] = ['ICE', 'PTH', 'ROCK', 'ETC']
+const NOTES: Record<EventCode, string> = { ICE: '그늘 구간 노면 결빙', PTH: '1차로 지름 약 30cm', ROCK: '갓길 낙석, 통행 지장 없음', ETC: '갓길 정차 차량' }
+const ADD_TEXT = ['교차로 진입부 제설제 추가 살포 바랍니다.', '재결빙 주의 구간 감속 운행 바랍니다.']
+
+const toMin = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+const fmt = (sec: number) => {
+  const t = ((sec % 86400) + 86400) % 86400
+  return `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
+const dur = (sec: number) => `${Math.floor(sec / 60)}분 ${String(sec % 60).padStart(2, '0')}초`
+
+export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (id: number) => void) {
+  const snow = w.state !== '이동'
+  const ordered = snow && (w.id + seed) % 3 !== 1 // 지시 작업 / 자체 출동
+  const start = toMin(w.from) * 60 + 2
+  const end = start + w.sec
+  const km = Math.max(1, Math.round((w.sec / 60) * 1.2) / 10) // 평균 약 7km/h (목업)
+  const items: Item[] = []
+  if (ordered) {
+    const wait = 300 + ((w.id * 97 + seed) % 420)
+    items.push({ id: 'order', kind: 'base', at: fmt(start - wait), sort: start - wait, title: '작업 지시', note: '관제 → 작업자 김제설' })
+    items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: '제설 시작', note: `출동 대기 ${dur(wait)}` })
+  } else {
+    items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: snow ? '제설 시작 · 자체 출동' : '운행 시작', note: snow ? '지시 없이 작업자가 시작' : '제설 없이 이동' })
+  }
+  const nEv = snow ? (w.id + seed) % 3 : 0
+  for (let k = 0; k < nEv; k++) {
+    const code = CODES[(w.id + seed + k * 2) % CODES.length]
+    const at = start + Math.round(w.sec * (0.22 + k * 0.45))
+    items.push({ id: `e${k}`, kind: 'event', at: fmt(at), sort: at, tag: { label: code, cls: `ev-${code}` }, title: `${EVENT_LABEL[code]} 신고`, note: `${(km * (0.22 + k * 0.45)).toFixed(1)}km 지점 · ${NOTES[code]}` })
+  }
+  if (ordered && (w.id + seed) % 2 === 0) {
+    const at = start + Math.round(w.sec * 0.55)
+    items.push({ id: 'add', kind: 'order', at: fmt(at), sort: at, tag: { label: '지시 추가', cls: 'ev-order' }, title: ADD_TEXT[(w.id + seed) % ADD_TEXT.length], status: { label: '확인', tone: ADD_ORDER_TONE['확인'] } })
+  }
+  for (const c of clips) {
+    const at = toMin(c.at) * 60
+    items.push({ id: `v${c.id}`, kind: 'video', at: fmt(at), sort: at + 0.5, tag: { label: '영상', cls: 'ev-video' }, title: '작업 영상 녹화', action: { label: '재생 ›', onClick: () => onPlay(c.id) } })
+  }
+  items.push({ id: 'end', kind: 'end', at: fmt(end), sort: end, title: snow ? '제설 종료' : '운행 종료', note: `작업 시간 ${dur(w.sec)} · ${km.toFixed(1)}km` })
+  items.sort((a, b) => a.sort - b.sort)
+  return {
+    items,
+    summary: [ordered ? '지시' : snow ? '자체 출동' : '이동', `${km.toFixed(1)}km`, `이벤트 신고 ${nEv}`, ...(items.some((i) => i.id === 'add') ? ['지시 추가 1'] : []), `영상 ${clips.length}`],
+  }
+}

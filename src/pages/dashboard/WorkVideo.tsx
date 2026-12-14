@@ -79,13 +79,14 @@ interface ClipViewerProps {
   title: string // 미니 플레이어 머리글 (차량 · 일자)
   lead?: ReactNode // 썸네일 줄 맨 앞 칩 (수신 중·실패)
   autoPlayId?: number | null
+  playReq?: { id: number; n: number } | null // 바깥(작업 진행 목록)에서 고른 영상 — n 이 바뀔 때마다 그 영상을 연다
   onDelete: (id: number) => void
   onClipView?: OnClipView
   onExpand: (clip: Clip) => void
 }
 // 저장된 영상 썸네일 + 삭제 확인 + 플레이어 — 진행 중인 작업과 작업 이력 펼침에서 함께 쓴다.
 // PC: 썸네일을 누르면 지도 위 미니 플레이어로 재생 · 모바일: 썸네일 위에 바로 재생
-export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, onClipView, onExpand }: ClipViewerProps) {
+export function ClipViewer({ clips, scope, title, lead, autoPlayId, playReq, onDelete, onClipView, onExpand }: ClipViewerProps) {
   const inline = useMedia(BP.mobile)
   const d = useWorkVideo()
   const [sel, setSel] = useState<number | null>(clips[0]?.id ?? null)
@@ -103,6 +104,15 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, on
   useEffect(() => {
     if (autoId != null && !inline) openFloat(scope)
   }, [autoId, inline, scope])
+  const [seenReq, setSeenReq] = useState(playReq?.n ?? 0)
+  if (playReq && playReq.n !== seenReq) {
+    setSeenReq(playReq.n)
+    setSel(playReq.id)
+    setConfirm(null)
+  }
+  useEffect(() => {
+    if (playReq && !inline) openFloat(scope)
+  }, [playReq, inline, scope])
   const clip = clips.find((c) => c.id === sel) ?? clips[0]
   const open = !!clip && (inline || d.float === scope)
   const key = `${scope}:${clip?.id ?? '-'}`

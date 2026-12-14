@@ -9,7 +9,8 @@ import AddOrder from './AddOrder'
 import type { AddOrderItem } from './AddOrder'
 import { SECTIONS } from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
-import WorkLog from './WorkLog'
+import WorkLog, { TimelineList } from './WorkLog'
+import { pastWorkLog } from './pastWork'
 import WorkTimeline from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
@@ -76,6 +77,8 @@ interface VehicleHistoryProps {
 export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack, onOrder, onAddOrder, onClipView }: VehicleHistoryProps) {
   const list = useMemo(() => historyOf(vehicle), [vehicle])
   const [open, setOpen] = useState<number | null>(null)
+  const [playReq, setPlayReq] = useState<{ id: number; n: number } | null>(null) // 작업 진행 목록의 [재생 ›]
+  const seed = useMemo(() => [...vehicle.name].reduce((h, c) => h + c.charCodeAt(0), 0), [vehicle.name])
   const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
   const [big, setBig] = useState<string | null>(null) // 크게 보기 제목
   const videos = useWorkVideo()
@@ -153,26 +156,37 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
             const state = r.state === '제설 중' && !isNow ? '제설 완료' : r.state
             // 진행 중인 작업의 영상은 위 카드에서 보고, 지난 작업은 펼쳐서 본다
             const clips = isNow ? currentWork(videos, vehicle.name).clips : historyClips(videos, vehicle.name, r)
-            const canOpen = !isNow && clips.length > 0
+            const canOpen = !isNow // 영상이 없어도 작업 진행은 펼쳐 본다
+            const log = on && canOpen ? pastWorkLog(seed, r, clips, (id) => setPlayReq((p) => ({ id, n: (p?.n ?? 0) + 1 }))) : null
             return (
               <div key={r.id} className={`vh-item${on ? ' on' : ''}`}>
-                {/* 저장 영상이 없는 작업도 선택(푸른 배경)은 되고, 펼침(플레이어)만 없다 */}
-                <button className="vh-row" onClick={() => setOpen(on ? null : r.id)} aria-expanded={canOpen ? on : undefined} aria-pressed={on}>
+                {/* 펼치면 요약 · 녹화 영상(있을 때) · 작업 진행(시간순) */}
+                <button className="vh-row" onClick={() => { setOpen(on ? null : r.id); setPlayReq(null) }} aria-expanded={canOpen ? on : undefined} aria-pressed={on}>
                   <span className="c-date"><b>{r.date}</b><small>{r.day}</small></span>
                   <span className="c-time"><b>{r.from} ~ {r.to}</b><small>{Math.floor(r.sec / 60)}분 {String(r.sec % 60).padStart(2, '0')}초</small></span>
                   <span className="c-info"><b>{r.road}</b><small>{state} · {clips.length ? `영상 ${clips.length}건` : '영상 없음'}</small></span>
                   {canOpen ? <img className="c-chev" src={on ? A.icChevronUp18 : A.icChevronDown18} alt="" /> : <span className="c-chev" />}
                 </button>
-                {on && canOpen && (
+                {on && log && (
                   <div className="vh-play">
-                    <ClipViewer
-                      clips={clips}
-                      scope={`hist:${vehicle.name}:${r.id}`}
-                      title={`${vehicle.name} · ${r.date}`}
-                      onDelete={(id) => removeHistoryClip(vehicle.name, r, id)}
-                      onClipView={onClipView}
-                      onExpand={(c) => setBig(`${vehicle.name} (${vehicle.type}) · ${r.date} ${c.at} · ${r.road}`)}
-                    />
+                    <div className="vh-sum">
+                      {log.summary.map((t) => <span key={t} className="pbadge tone-etc">{t}</span>)}
+                    </div>
+                    {clips.length > 0 && (
+                      <ClipViewer
+                        clips={clips}
+                        scope={`hist:${vehicle.name}:${r.id}`}
+                        title={`${vehicle.name} · ${r.date}`}
+                        playReq={playReq}
+                        onDelete={(id) => removeHistoryClip(vehicle.name, r, id)}
+                        onClipView={onClipView}
+                        onExpand={(c) => setBig(`${vehicle.name} (${vehicle.type}) · ${r.date} ${c.at} · ${r.road}`)}
+                      />
+                    )}
+                    <div className="vh-prog">
+                      <p className="vh-prog__head"><b>작업 진행</b><span>시간순 · {log.items.length}건</span></p>
+                      <TimelineList items={log.items} compact />
+                    </div>
                   </div>
                 )}
               </div>

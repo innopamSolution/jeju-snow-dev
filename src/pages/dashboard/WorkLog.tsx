@@ -10,8 +10,8 @@ import { currentWork, useWorkVideo } from './workVideoStore'
 // 진행 중인 작업에서 일어난 일 — 현재 위치 · 지시 추가(전달 상태) · 작업 영상 수신 · 단말 이벤트 신고 · 제설 시작 · 작업 지시
 // 칩(component library Chips)으로 종류를 거른다. 이벤트 색은 작업 기록 상태바와 같다
 
-type Kind = 'order' | 'event' | 'video' | 'base'
-interface Item {
+export type Kind = 'order' | 'event' | 'video' | 'base' | 'end'
+export interface Item {
   id: string
   kind: Kind
   at: string // 시각 표기
@@ -21,6 +21,32 @@ interface Item {
   note?: string
   status?: { label: string; tone: string }
   now?: boolean
+  action?: { label: string; onClick: () => void } // 오른쪽 글자 버튼 (예: 재생 ›)
+}
+
+// 타임라인 목록 — 현재 작업의 작업 타임라인과 작업 이력의 작업 진행이 함께 쓴다
+export function TimelineList({ items, compact = false }: { items: Item[]; compact?: boolean }) {
+  return (
+    <ol className={`wlog__list${compact ? ' wlog__list--sm' : ''}`}>
+      {items.map((i) => (
+        <li key={i.id} className={`wlog__item wlog--${i.kind}${i.now ? ' now' : ''}`}>
+          <span className={`wlog__dot ${i.tag?.cls ?? ''}`} aria-hidden />
+          <time>{i.at}</time>
+          <p className="wlog__title">
+            {i.tag && <span className={`wtl__chip ${i.tag.cls}`}>{i.tag.label}</span>}
+            <b>{i.title}</b>
+            {i.status && <span className={`pbadge tone-${i.status.tone}`}>{i.status.label}</span>}
+            {i.action && (
+              <button type="button" className="wlog__act" onClick={i.action.onClick}>
+                {i.action.label}
+              </button>
+            )}
+          </p>
+          {i.note && <small>{i.note}</small>}
+        </li>
+      ))}
+    </ol>
+  )
 }
 const FILTERS: { key: Kind | null; label: string }[] = [
   { key: null, label: '전체' },
@@ -73,20 +99,7 @@ export default function WorkLog({ vehicle, section, addOrders }: { vehicle: Vehi
           </button>
         ))}
       </div>
-      <ol className="wlog__list">
-        {shown.map((i) => (
-          <li key={i.id} className={`wlog__item wlog--${i.kind}${i.now ? ' now' : ''}`}>
-            <span className={`wlog__dot ${i.tag?.cls ?? ''}`} aria-hidden />
-            <time>{i.at}</time>
-            <p className="wlog__title">
-              {i.tag && <span className={`wtl__chip ${i.tag.cls}`}>{i.tag.label}</span>}
-              <b>{i.title}</b>
-              {i.status && <span className={`pbadge tone-${i.status.tone}`}>{i.status.label}</span>}
-            </p>
-            {i.note && <small>{i.note}</small>}
-          </li>
-        ))}
-      </ol>
+      <TimelineList items={shown} />
     </div>
   )
 }
