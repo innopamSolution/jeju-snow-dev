@@ -5,6 +5,7 @@ import type { LayoutContext } from '../../components/Layout'
 import { JURISDICTIONS, JUR_DATA, SNOW_STATUS_KEYS } from '../../data/dashboard'
 import type { HazardItem } from '../../data/dashboard'
 import HazardList from './HazardList'
+import WeatherPanel from './WeatherPanel'
 import { alertStore } from '../../data/alerts'
 import { warnCards } from '../../data/warnings'
 import { useStore } from '../../store'
@@ -69,6 +70,8 @@ export default function DashboardPanel({ hazardSel, onShowPlace }: { hazardSel: 
       </div>
       )}
 
+      <hr />
+      <WeatherPanel />
       <hr />
       <HazardList selected={hazardSel} onShowPlace={onShowPlace} />
     </div>
