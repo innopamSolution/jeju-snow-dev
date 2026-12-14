@@ -328,3 +328,19 @@ export function pointAlong(path: LonLat[], t: number): LonLat {
   }
   return path[path.length - 1]
 }
+
+// 경로 길이 기준 t0~t1(0~1) 구간 — 작업 경로 안의 영상 촬영 구간 등
+export function subPath(path: LonLat[], t0: number, t1: number): LonLat[] {
+  if (path.length < 2) return path
+  const lens = path.slice(1).map((p, i) => distKm(path[i], p))
+  const total = lens.reduce((a, b) => a + b, 0) || 1
+  const out: LonLat[] = [pointAlong(path, t0)]
+  let acc = 0
+  for (let i = 0; i < lens.length - 1; i++) {
+    acc += lens[i]
+    const t = acc / total
+    if (t > t0 && t < t1) out.push(path[i + 1])
+  }
+  out.push(pointAlong(path, t1))
+  return out
+}

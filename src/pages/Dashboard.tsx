@@ -170,7 +170,7 @@ export default function Dashboard() {
       const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('type') as string] ?? HAZARD_PICK_STYLE.결빙 })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
       const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
-      const work = new VectorLayer({ source: new VectorSource(), style: (f) => (f.get('snow') ? WORK_STYLE : WORK_MOVE_STYLE) })
+      const work = new VectorLayer({ source: new VectorSource(), style: (f) => (f.get('clip') ? WORK_CLIP_STYLE : f.get('snow') ? WORK_STYLE : WORK_MOVE_STYLE) })
       const measureLayer = new VectorLayer({
         source: new VectorSource(),
         style: new Style({ stroke: new Stroke({ color: '#312f82', width: 2.5, lineDash: [6, 4] }), fill: new Fill({ color: 'rgba(55,52,143,0.15)' }), image: new CircleStyle({ radius: 4, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: '#312f82', width: 2 }) }) }),
@@ -316,6 +316,12 @@ export default function Dashboard() {
     const line = new Feature(new LineString(workView.path.map((c) => fromLonLat(c))))
     line.set('snow', workView.snow)
     src.addFeature(line)
+    // 녹화 영상 촬영 구간 — 재생 전에도 어디서 찍었는지 보이게
+    workView.clips.forEach((c) => {
+      const f = new Feature(new LineString(c.path.map((p) => fromLonLat(p))))
+      f.set('clip', true)
+      src.addFeature(f)
+    })
     if (!workSaved.current) workSaved.current = { center: view.getCenter()!, zoom: view.getZoom()! }
     fitTo(workView.path, 450, 14)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -536,6 +542,11 @@ export default function Dashboard() {
               <span className="work-tag work-tag--end" style={{ left: e[0], top: e[1] }}><b>종료</b>{workView.end.at}</span>
               <span className="work-start" style={{ left: s[0], top: s[1] }} />
               <span className="work-tag work-tag--start" style={{ left: s[0], top: s[1] }}><b>시작</b>{workView.start.at}</span>
+              {workView.clips.map((c) => { const p = px(pointAlong(c.path, 0.5)); return (
+                <button key={c.id} type="button" className="work-clip" style={{ left: p[0], top: p[1] }} onClick={() => workView.onPlay(c.id)} aria-label={`${c.at} 영상 재생`}>
+                  <img src={A.icPlayWhite} alt="" />영상 {c.at}
+                </button>
+              ) })}
               {workView.marks.map((m) => { const p = px(m.pos); return (
                 <span key={m.id} className={`work-ev ev-${m.code}`} style={{ left: p[0], top: p[1] }} title={`${m.code} 신고 ${m.at}`}>
                   {m.code}<small>{m.at}</small>
@@ -807,6 +818,11 @@ const CLIP_STYLE = [
 const WORK_STYLE = [
   new Style({ stroke: new Stroke({ color: '#fff', width: 11, lineCap: 'round', lineJoin: 'round' }) }),
   new Style({ stroke: new Stroke({ color: STATE_LINE.완료, width: 6, lineCap: 'round', lineJoin: 'round' }) }),
+]
+// 작업 경로 위 녹화 영상 촬영 구간 — 브랜드색 (재생하면 CLIP_STYLE 로 더 강하게 강조)
+const WORK_CLIP_STYLE = [
+  new Style({ stroke: new Stroke({ color: '#fff', width: 12, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: '#6f6bcd', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
 ]
 const WORK_MOVE_STYLE = [
   new Style({ stroke: new Stroke({ color: '#fff', width: 11, lineCap: 'round', lineJoin: 'round' }) }),

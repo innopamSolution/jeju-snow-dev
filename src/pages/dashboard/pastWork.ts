@@ -3,7 +3,7 @@ import { EVENT_LABEL } from './WorkTimeline'
 import type { EventCode } from './WorkTimeline'
 import type { Item } from './WorkLog'
 import type { Clip } from './workVideoStore'
-import { clipPathOnRoad, pointAlong } from '../../data/geo'
+import { clipPathOnRoad, pointAlong, subPath } from '../../data/geo'
 import type { LonLat } from '../../data/geo'
 
 // 작업 이력에서 고른 작업 — 지도에 작업 경로 · 시작 · 종료 · 이벤트 신고 지점을 표시한다
@@ -14,6 +14,8 @@ export interface WorkView {
   start: { at: string; label: string }
   end: { at: string; label: string }
   marks: { id: string; code: EventCode; at: string; pos: LonLat }[]
+  clips: { id: number; at: string; path: LonLat[] }[] // 녹화 영상 촬영 구간 (작업 경로 안)
+  onPlay: (id: number) => void // 지도에서 영상 구간을 누르면 재생
 }
 export type OnWorkView = (v: WorkView | null, key: string) => void
 
@@ -74,6 +76,8 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
     marks,
     ordered,
     snow,
+    startSec: start,
+    sec: w.sec,
     startAt: fmt(start).slice(0, 5),
     endAt: fmt(end).slice(0, 5),
     summary: [ordered ? '지시' : snow ? '자체 출동' : '이동', `${km.toFixed(1)}km`, `이벤트 신고 ${nEv}`, ...(items.some((i) => i.id === 'add') ? ['지시 추가 1'] : []), `영상 ${clips.length}`],
@@ -81,7 +85,7 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
 }
 
 // 지난 작업의 경로 (목업) — 노선 위 seed 지점에서 작업 거리만큼. 이벤트는 거리 비율(t)로 경로 위에 놓는다
-export function workView(key: string, road: string, seed: number, log: ReturnType<typeof pastWorkLog>): WorkView | null {
+export function workView(key: string, road: string, seed: number, log: ReturnType<typeof pastWorkLog>, clips: Clip[], onPlay: (id: number) => void): WorkView | null {
   const path = clipPathOnRoad(road, seed, log.km)
   if (path.length < 2) return null
   return {
@@ -91,5 +95,12 @@ export function workView(key: string, road: string, seed: number, log: ReturnTyp
     start: { at: log.startAt, label: log.snow ? (log.ordered ? '제설 시작' : '제설 시작 · 자체') : '운행 시작' },
     end: { at: log.endAt, label: log.snow ? '제설 종료' : '운행 종료' },
     marks: log.marks.map((m) => ({ id: m.id, code: m.code, at: m.at, pos: pointAlong(path, m.t) })),
+    // 녹화 시각이 작업 시간의 어디쯤인지로 경로 위 약 0.6km 구간을 잡는다 — 재생할 때 지도 강조도 이 구간
+    clips: clips.map((c) => {
+      const len = Math.min(0.5, 0.6 / log.km)
+      const t0 = Math.max(0, Math.min(1 - len, (toMin(c.at) * 60 - log.startSec) / log.sec))
+      return { id: c.id, at: c.at, path: subPath(path, t0, t0 + len) }
+    }),
+    onPlay,
   }
 }

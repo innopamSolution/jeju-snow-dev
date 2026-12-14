@@ -765,3 +765,6 @@
 .work-ev { --ev-PTH: var(--warning, #dc7200); --ev-ICE: #3979ee; --ev-ROCK: #4b43a3; --ev-ETC: #6b6b73; position: absolute; display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; transform: translate(-50%, -50%); border-radius: 4px; border: 2px solid #fff; color: #fff; font-size: 10px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); pointer-events: auto; cursor: default; }
 .work-ev small { font-size: 9px; font-weight: 600; opacity: .9; }
 .work-ev.ev-PTH { background: var(--ev-PTH); } .work-ev.ev-ICE { background: var(--ev-ICE); } .work-ev.ev-ROCK { background: var(--ev-ROCK); } .work-ev.ev-ETC { background: var(--ev-ETC); }
+.work-clip { position: absolute; display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; transform: translate(12px, -50%); border: 2px solid #fff; border-radius: 999px; background: #37348f; color: #fff; font-size: 10px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); cursor: pointer; font-variant-numeric: tabular-nums; }
+.work-clip img { width: 10px; height: 10px; }
+.work-clip:hover { background: #26246b; }

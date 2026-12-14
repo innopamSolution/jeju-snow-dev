@@ -82,18 +82,22 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
   const [playReq, setPlayReq] = useState<{ id: number; n: number } | null>(null) // 작업 진행 목록의 [재생 ›]
   const seed = useMemo(() => [...vehicle.name].reduce((h, c) => h + c.charCodeAt(0), 0), [vehicle.name])
   // 펼친 작업 → 지도에 작업 경로 · 시작 · 종료 · 이벤트 신고 지점 (접거나 화면을 떠나면 지운다)
-  useEffect(() => {
-    if (mode !== 'history' || open == null || !onWorkView) return
-    const r = list.find((w) => w.id === open)
-    if (!r || (vehicle.status === 'working' && r.id === 0)) return
-    const key = `work:${vehicle.name}:${r.id}`
-    const v = workView(key, r.road, r.id * 7 + vehicle.name.length + 3, pastWorkLog(seed, r, [], () => {}))
-    onWorkView(v, key)
-    return () => onWorkView(null, key)
-  }, [mode, open, list, vehicle, seed, onWorkView])
   const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
   const [big, setBig] = useState<string | null>(null) // 크게 보기 제목
   const videos = useWorkVideo()
+  const openRow = mode === 'history' ? list.find((w) => w.id === open && !(vehicle.status === 'working' && w.id === 0)) : undefined
+  const openClips = openRow ? historyClips(videos, vehicle.name, openRow) : []
+  const clipSig = openClips.map((c) => `${c.id}@${c.at}`).join(',') // 영상 목록이 실제로 바뀔 때만 다시 만든다
+  const openView = useMemo(
+    () => (openRow ? workView(`work:${vehicle.name}:${openRow.id}`, openRow.road, openRow.id * 7 + vehicle.name.length + 3, pastWorkLog(seed, openRow, openClips, () => {}), openClips, (id) => setPlayReq((p) => ({ id, n: (p?.n ?? 0) + 1 }))) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [openRow, clipSig, vehicle.name, seed],
+  )
+  useEffect(() => {
+    if (!openView || !onWorkView) return
+    onWorkView(openView, openView.key)
+    return () => onWorkView(null, openView.key)
+  }, [openView, onWorkView])
   const working = vehicle.status === 'working'
   const st = VEHICLE_STATUS[vehicle.status]
   const road = vehicle.info.split(' · ')[0]
@@ -186,7 +190,7 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
                     </div>
                     {clips.length > 0 && (
                       <ClipViewer
-                        clips={clips}
+                        clips={openView ? clips.map((c) => ({ ...c, path: openView.clips.find((x) => x.id === c.id)?.path ?? c.path })) : clips}
                         scope={`hist:${vehicle.name}:${r.id}`}
                         title={`${vehicle.name} · ${r.date}`}
                         playReq={playReq}
