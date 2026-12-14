@@ -753,3 +753,15 @@
 .vh-prog .wlog__title .pbadge { min-height: 18px; padding: 1px 7px; flex: none; margin-left: auto; }
 .wlog__act { margin-left: auto; flex: none; padding: 0; border: 0; background: none; font-size: 11px; font-weight: 700; color: var(--p600); cursor: pointer; white-space: nowrap; }
 .wlog__act:hover { text-decoration: underline; }
+
+/* 지도 — 작업 이력에서 고른 작업: 시작 · 종료 · 이벤트 신고 지점 */
+.work-start, .work-end { position: absolute; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.work-start { background: #ffb020; }
+.work-end { background: #169c55; }
+.work-tag { position: absolute; display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; transform: translate(-50%, calc(-100% - 12px)); border-radius: 6px; background: #fff; border: 1px solid #e4e8ee; box-shadow: 0 2px 8px rgba(16, 24, 40, .12); font-size: 11px; font-weight: 600; color: #333; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.work-tag b { font-weight: 800; }
+.work-tag--start b { color: #b07400; }
+.work-tag--end b { color: #168d4e; }
+.work-ev { --ev-PTH: var(--warning, #dc7200); --ev-ICE: #3979ee; --ev-ROCK: #4b43a3; --ev-ETC: #6b6b73; position: absolute; display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; transform: translate(-50%, -50%); border-radius: 4px; border: 2px solid #fff; color: #fff; font-size: 10px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); pointer-events: auto; cursor: default; }
+.work-ev small { font-size: 9px; font-weight: 600; opacity: .9; }
+.work-ev.ev-PTH { background: var(--ev-PTH); } .work-ev.ev-ICE { background: var(--ev-ICE); } .work-ev.ev-ROCK { background: var(--ev-ROCK); } .work-ev.ev-ETC { background: var(--ev-ETC); }

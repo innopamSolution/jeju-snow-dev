@@ -10,6 +10,7 @@ import type { WorkOrderData } from './WorkOrder'
 import { sampleAddOrders } from './AddOrder'
 import type { AddOrderItem } from './AddOrder'
 import type { OnClipView } from './WorkVideo'
+import type { OnWorkView } from './pastWork'
 
 // UI-SIRS-001-04 대시보드 – 제설 차량 현황
 const TYPES = ['전체', '유니목', '임차', '덤프', '다목적']
@@ -21,7 +22,7 @@ const STATUS_SPLIT: { key: string | null; label: string; color: string }[] = [
 ]
 const STATUS_ORDER: Record<string, number> = { working: 0, standby: 1, done: 2 }
 
-export default function VehiclePanel({ selected, onSelect, onClipView }: { selected: number | null; onSelect: (i: number) => void; onClipView?: OnClipView }) {
+export default function VehiclePanel({ selected, onSelect, onClipView, onWorkView }: { selected: number | null; onSelect: (i: number) => void; onClipView?: OnClipView; onWorkView?: OnWorkView }) {
   const [jur, setJur] = useState('전체')
   const [type, setType] = useState('전체')
   const [status, setStatus] = useState<string | null>(null)
@@ -90,6 +91,7 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
         order={orders[vh.name]}
         addOrders={addOrders[vh.name] ?? []}
         onClipView={onClipView}
+        onWorkView={onWorkView}
         onBack={() => setHistory(null)}
         onOrder={() => setOrdering(true)}
         onAddOrder={(text) => {

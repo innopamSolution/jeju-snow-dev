@@ -10,7 +10,8 @@ import type { AddOrderItem } from './AddOrder'
 import { SECTIONS } from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
 import WorkLog, { TimelineList } from './WorkLog'
-import { pastWorkLog } from './pastWork'
+import { pastWorkLog, workView } from './pastWork'
+import type { OnWorkView } from './pastWork'
 import WorkTimeline from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
@@ -73,12 +74,23 @@ interface VehicleHistoryProps {
   onOrder: () => void
   onAddOrder: (text: string) => void
   onClipView?: OnClipView // 재생 중인 영상의 촬영 구간 → 지도
+  onWorkView?: OnWorkView // 작업 이력에서 고른 작업의 경로·시작·종료·이벤트 → 지도
 }
-export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack, onOrder, onAddOrder, onClipView }: VehicleHistoryProps) {
+export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack, onOrder, onAddOrder, onClipView, onWorkView }: VehicleHistoryProps) {
   const list = useMemo(() => historyOf(vehicle), [vehicle])
   const [open, setOpen] = useState<number | null>(null)
   const [playReq, setPlayReq] = useState<{ id: number; n: number } | null>(null) // 작업 진행 목록의 [재생 ›]
   const seed = useMemo(() => [...vehicle.name].reduce((h, c) => h + c.charCodeAt(0), 0), [vehicle.name])
+  // 펼친 작업 → 지도에 작업 경로 · 시작 · 종료 · 이벤트 신고 지점 (접거나 화면을 떠나면 지운다)
+  useEffect(() => {
+    if (mode !== 'history' || open == null || !onWorkView) return
+    const r = list.find((w) => w.id === open)
+    if (!r || (vehicle.status === 'working' && r.id === 0)) return
+    const key = `work:${vehicle.name}:${r.id}`
+    const v = workView(key, r.road, r.id * 7 + vehicle.name.length + 3, pastWorkLog(seed, r, [], () => {}))
+    onWorkView(v, key)
+    return () => onWorkView(null, key)
+  }, [mode, open, list, vehicle, seed, onWorkView])
   const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
   const [big, setBig] = useState<string | null>(null) // 크게 보기 제목
   const videos = useWorkVideo()

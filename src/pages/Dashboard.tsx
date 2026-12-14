@@ -43,6 +43,7 @@ import DashboardPanel from './dashboard/DashboardPanel'
 import VehiclePanel from './dashboard/VehiclePanel'
 import { CLIP_FLOAT_HOST } from './dashboard/WorkVideo'
 import type { ClipView, OnClipView } from './dashboard/WorkVideo'
+import type { OnWorkView, WorkView } from './dashboard/pastWork'
 import { BP, useMedia } from '../useMedia'
 import './dashboard.css'
 
@@ -91,6 +92,7 @@ interface MapLayers {
   hazardPick: LineLayer // 위험구간 목록에서 고른 도로 구간
   trails: LineLayer
   clip: LineLayer // 재생 중인 작업 영상의 촬영 구간
+  work: LineLayer // 작업 이력에서 고른 작업의 경로
   measureLayer: LineLayer
 }
 
@@ -124,6 +126,8 @@ export default function Dashboard() {
   const [measure, setMeasure] = useState<{ text: string; at: LonLat } | null>(null) // { text, at }
   const [clipView, setClipView] = useState<ClipView | null>(null) // 재생 중인 작업 영상의 촬영 구간
   const onClipView = useCallback<OnClipView>((v, key) => setClipView((cur) => v ?? (cur?.key === key ? null : cur)), [])
+  const [workView, setWorkView] = useState<WorkView | null>(null) // 작업 이력에서 고른 작업 (경로 · 시작 · 종료 · 이벤트)
+  const onWorkView = useCallback<OnWorkView>((v, key) => setWorkView((cur) => v ?? (cur?.key === key ? null : cur)), [])
 
   // 지도 상태를 스타일 함수에서 읽기 위한 ref
   const live = useRef<LiveState>({ mode, selectedMapId: null, tab, segCode: null })
@@ -166,6 +170,7 @@ export default function Dashboard() {
       const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('type') as string] ?? HAZARD_PICK_STYLE.결빙 })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
       const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
+      const work = new VectorLayer({ source: new VectorSource(), style: WORK_STYLE })
       const measureLayer = new VectorLayer({
         source: new VectorSource(),
         style: new Style({ stroke: new Stroke({ color: '#312f82', width: 2.5, lineDash: [6, 4] }), fill: new Fill({ color: 'rgba(55,52,143,0.15)' }), image: new CircleStyle({ radius: 4, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: '#312f82', width: 2 }) }) }),
@@ -192,8 +197,8 @@ export default function Dashboard() {
           trails.getSource()!.addFeature(f)
         })
       })
-      layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, hazardPick, trails, clip, measureLayer }
-      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, routes, priority, traffic, hazards, hazardPick, trails, clip, measureLayer]
+      layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, hazardPick, trails, clip, work, measureLayer }
+      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, routes, priority, traffic, hazards, hazardPick, trails, work, clip, measureLayer]
     },
   })
 
@@ -294,6 +299,25 @@ export default function Dashboard() {
     fitTo(clipView.path, 450, 15)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clipKey])
+
+  // 작업 이력에서 고른 작업 — 작업 경로를 그리고 그 경로로 지도를 옮긴다. 접으면 원래 화면으로 돌아간다
+  const workKey = workView?.key ?? null
+  const workSaved = useRef<{ center: Coordinate; zoom: number } | null>(null)
+  useEffect(() => {
+    const src = layerRefs.current.work?.getSource()
+    const view = mapRef.current?.getView()
+    if (!src || !view) return
+    src.clear()
+    if (!workView) {
+      if (workSaved.current) view.animate({ ...workSaved.current, duration: 450 })
+      workSaved.current = null
+      return
+    }
+    src.addFeature(new Feature(new LineString(workView.path.map((c) => fromLonLat(c)))))
+    if (!workSaved.current) workSaved.current = { center: view.getCenter()!, zoom: view.getZoom()! }
+    fitTo(workView.path, 450, 14)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workKey])
 
   // 알림 선택 → 해당 구간으로 지도 이동 (UC-EVT-001 기본 흐름 4)
   const focus = location.state
@@ -501,6 +525,23 @@ export default function Dashboard() {
             </button>
           )
         })}
+        {workView && (() => {
+          const s = px(workView.path[0])
+          const e = px(workView.path[workView.path.length - 1])
+          return (
+            <>
+              <span className="work-end" style={{ left: e[0], top: e[1] }} />
+              <span className="work-tag work-tag--end" style={{ left: e[0], top: e[1] }}><b>종료</b>{workView.end.at}</span>
+              <span className="work-start" style={{ left: s[0], top: s[1] }} />
+              <span className="work-tag work-tag--start" style={{ left: s[0], top: s[1] }}><b>시작</b>{workView.start.at}</span>
+              {workView.marks.map((m) => { const p = px(m.pos); return (
+                <span key={m.id} className={`work-ev ev-${m.code}`} style={{ left: p[0], top: p[1] }} title={`${m.code} 신고 ${m.at}`}>
+                  {m.code}<small>{m.at}</small>
+                </span>
+              ) })}
+            </>
+          )
+        })()}
         {clipView && clipView.path.length > 1 && (() => {
           const s = px(clipView.path[0])
           const p = px(pointAlong(clipView.path, clipView.pos))
@@ -745,7 +786,7 @@ export default function Dashboard() {
               onShowPlace={showHazardRow}
             />
           ) : (
-            <VehiclePanel selected={selected} onClipView={onClipView} onSelect={(i) => { if (isMobile) setPanelOpen(false); selectVehicle(i) }} />
+            <VehiclePanel selected={selected} onClipView={onClipView} onWorkView={onWorkView} onSelect={(i) => { if (isMobile) setPanelOpen(false); selectVehicle(i) }} />
           )}
         </div>
       </aside>
@@ -758,6 +799,12 @@ const CLIP_STYLE = [
   new Style({ stroke: new Stroke({ color: 'rgba(55,52,143,0.28)', width: 18, lineCap: 'round', lineJoin: 'round' }) }),
   new Style({ stroke: new Stroke({ color: '#fff', width: 10, lineCap: 'round', lineJoin: 'round' }) }),
   new Style({ stroke: new Stroke({ color: '#37348f', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
+]
+
+// 작업 이력에서 고른 작업의 경로 — 제설 중 노랑 (흰 테두리)
+const WORK_STYLE = [
+  new Style({ stroke: new Stroke({ color: '#fff', width: 11, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: '#ffb020', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
 ]
 
 // 노선 스타일 — 제설 작업 상태 / 작업 횟수 / 노면 상태

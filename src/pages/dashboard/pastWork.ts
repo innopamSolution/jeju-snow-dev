@@ -3,6 +3,18 @@ import { EVENT_LABEL } from './WorkTimeline'
 import type { EventCode } from './WorkTimeline'
 import type { Item } from './WorkLog'
 import type { Clip } from './workVideoStore'
+import { clipPathOnRoad, pointAlong } from '../../data/geo'
+import type { LonLat } from '../../data/geo'
+
+// 작업 이력에서 고른 작업 — 지도에 작업 경로 · 시작 · 종료 · 이벤트 신고 지점을 표시한다
+export interface WorkView {
+  key: string
+  path: LonLat[]
+  start: { at: string; label: string }
+  end: { at: string; label: string }
+  marks: { id: string; code: EventCode; at: string; pos: LonLat }[]
+}
+export type OnWorkView = (v: WorkView | null, key: string) => void
 
 // 작업 이력 > 펼침 > 작업 진행 (목업) — 지난 작업 한 건에서 일어난 일을 시간순으로 만든다.
 // 지시 / 자체 출동, 이벤트 신고 0~2건, 지시 추가 0~1건(지시 작업만), 녹화 영상(저장된 것), 제설 종료
@@ -30,6 +42,7 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
   const end = start + w.sec
   const km = Math.max(1, Math.round((w.sec / 60) * 1.2) / 10) // 평균 약 7km/h (목업)
   const items: Item[] = []
+  const marks: { id: string; code: EventCode; at: string; t: number }[] = []
   if (ordered) {
     const wait = 300 + ((w.id * 97 + seed) % 420)
     items.push({ id: 'order', kind: 'base', at: fmt(start - wait), sort: start - wait, title: '작업 지시', note: '관제 → 작업자 김제설' })
@@ -41,6 +54,7 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
   for (let k = 0; k < nEv; k++) {
     const code = CODES[(w.id + seed + k * 2) % CODES.length]
     const at = start + Math.round(w.sec * (0.22 + k * 0.45))
+    marks.push({ id: `e${k}`, code, at: fmt(at).slice(0, 5), t: 0.22 + k * 0.45 })
     items.push({ id: `e${k}`, kind: 'event', at: fmt(at), sort: at, tag: { label: code, cls: `ev-${code}` }, title: `${EVENT_LABEL[code]} 신고`, note: `${(km * (0.22 + k * 0.45)).toFixed(1)}km 지점 · ${NOTES[code]}` })
   }
   if (ordered && (w.id + seed) % 2 === 0) {
@@ -55,6 +69,25 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
   items.sort((a, b) => a.sort - b.sort)
   return {
     items,
+    km,
+    marks,
+    ordered,
+    snow,
+    startAt: fmt(start).slice(0, 5),
+    endAt: fmt(end).slice(0, 5),
     summary: [ordered ? '지시' : snow ? '자체 출동' : '이동', `${km.toFixed(1)}km`, `이벤트 신고 ${nEv}`, ...(items.some((i) => i.id === 'add') ? ['지시 추가 1'] : []), `영상 ${clips.length}`],
+  }
+}
+
+// 지난 작업의 경로 (목업) — 노선 위 seed 지점에서 작업 거리만큼. 이벤트는 거리 비율(t)로 경로 위에 놓는다
+export function workView(key: string, road: string, seed: number, log: ReturnType<typeof pastWorkLog>): WorkView | null {
+  const path = clipPathOnRoad(road, seed, log.km)
+  if (path.length < 2) return null
+  return {
+    key,
+    path,
+    start: { at: log.startAt, label: log.snow ? (log.ordered ? '제설 시작' : '제설 시작 · 자체') : '운행 시작' },
+    end: { at: log.endAt, label: log.snow ? '제설 종료' : '운행 종료' },
+    marks: log.marks.map((m) => ({ id: m.id, code: m.code, at: m.at, pos: pointAlong(path, m.t) })),
   }
 }
