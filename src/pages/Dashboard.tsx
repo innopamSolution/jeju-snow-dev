@@ -617,7 +617,7 @@ export default function Dashboard() {
             <dd><b style={{ color: STATE_COLOR[seg.state] }}>{seg.state === '진행중' ? '진행' : seg.state}</b></dd>
             <dt>재결빙 위험</dt>
             <dd><b style={{ color: RISK_COLOR[seg.risk] }}>{seg.risk}</b></dd>
-            <dt>위험요소</dt>
+            <dt>예측요소</dt>
             <dd><b className="seg-pop__hazard">{seg.hazard}</b></dd>
             {(() => { const w = segWeather(seg); return (
               <>

@@ -6,9 +6,9 @@ import type { HazardItem, HazardRow } from '../../data/dashboard'
 import { HAZARD_COLORS } from '../../data/geo'
 
 const GRADE_OPTIONS = ['등급 전체', ...HAZARD_GRADES]
-const TYPE_OPTIONS = ['위험요소 전체', '결빙', '적설']
+const TYPE_OPTIONS = ['예측요소 전체', '결빙', '적설']
 const JUR_OPTIONS = ['관할 전체', '도청', '제주시', '서귀포시']
-// 위험요소 글자색 (적설은 띠 색보다 진하게)
+// 예측요소 글자색 (적설은 띠 색보다 진하게)
 const TYPE_TEXT: Record<string, string> = { ...HAZARD_COLORS, 적설: '#0284c7' }
 const countBy = (rows: HazardRow[]) => HAZARD_GRADES.map((g) => rows.filter((r) => r.grade === g).length)
 
@@ -16,7 +16,7 @@ const countBy = (rows: HazardRow[]) => HAZARD_GRADES.map((g) => rows.filter((r) 
 // 선택 행은 지도(적설·결빙 위험구간 레이어)와 함께 쓰므로 대시보드가 들고 있다
 export default function HazardList({ selected, onShowPlace }: { selected: string | null; onShowPlace: (row: HazardItem) => void }) {
   const [grade, setGrade] = useState('등급 전체')
-  const [type, setType] = useState('위험요소 전체')
+  const [type, setType] = useState('예측요소 전체')
   const [jur, setJur] = useState('관할 전체')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(() => new Set(HAZARD_LIST.slice(0, 1).map((g) => g.name)))
@@ -41,7 +41,7 @@ export default function HazardList({ selected, onShowPlace }: { selected: string
       rows: g.rows.filter(
         (r) =>
           (grade === '등급 전체' || r.grade === grade) &&
-          (type === '위험요소 전체' || r.type === type) &&
+          (type === '예측요소 전체' || r.type === type) &&
           (!q || r.road.includes(q) || r.dong.includes(q) || g.name.includes(q)),
       ),
     }))
@@ -70,7 +70,7 @@ export default function HazardList({ selected, onShowPlace }: { selected: string
       <SearchField size="sm" value={query} onChange={setQuery} placeholder="도로명·읍면동 검색" />
       <div className="hz-table">
         <div className="hz-row hz-row--th">
-          <span>구간</span><span>위험요소</span><span>노면온도</span><span>제설제</span><span>기상</span><span>등급</span>
+          <span>구간</span><span>예측요소</span><span>노면온도</span><span>제설제</span><span>기상</span><span>등급</span>
         </div>
         <div className="hz-body" ref={bodyRef}>
           {groups.map((g) => {
