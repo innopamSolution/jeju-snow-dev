@@ -1,0 +1,92 @@
+import { useMemo, useState } from 'react'
+import type { Vehicle } from '../../data/dashboard'
+import { ADD_ORDER_TONE } from './AddOrder'
+import type { AddOrderItem } from './AddOrder'
+import { EVENT_LABEL, NOW, START, clock, workMarks } from './WorkTimeline'
+import type { EventCode } from './WorkTimeline'
+import { currentWork, useWorkVideo } from './workVideoStore'
+
+// UI-001-04-04 현재 작업 > 작업 타임라인 (시간순, 최신이 위)
+// 진행 중인 작업에서 일어난 일 — 현재 위치 · 지시 추가(전달 상태) · 작업 영상 수신 · 단말 이벤트 신고 · 제설 시작 · 작업 지시
+// 칩(component library Chips)으로 종류를 거른다. 이벤트 색은 작업 기록 상태바와 같다
+
+type Kind = 'order' | 'event' | 'video' | 'base'
+interface Item {
+  id: string
+  kind: Kind
+  at: string // 시각 표기
+  sort: number // 지시 후 경과 초
+  tag?: { label: string; cls: string }
+  title: string
+  note?: string
+  status?: { label: string; tone: string }
+  now?: boolean
+}
+const FILTERS: { key: Kind | null; label: string }[] = [
+  { key: null, label: '전체' },
+  { key: 'order', label: '지시' },
+  { key: 'event', label: '이벤트 신고' },
+  { key: 'video', label: '작업 영상' },
+]
+// 영상 녹화 시각(HH:MM) → 지시 후 경과 초 (목업 시각 기준, 범위 밖이면 현재)
+const ORDER_MIN = 14 * 60 + 20
+const secOf = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  const sec = (h * 60 + m - ORDER_MIN) * 60
+  return sec >= 0 && sec <= NOW ? sec : NOW
+}
+
+export default function WorkLog({ vehicle, section, addOrders }: { vehicle: Vehicle; section: string; addOrders: AddOrderItem[] }) {
+  const [filter, setFilter] = useState<Kind | null>(null)
+  const videos = useWorkVideo()
+  const clips = currentWork(videos, vehicle.name).clips
+
+  const items = useMemo<Item[]>(() => {
+    const marks: Item[] = workMarks(vehicle.name, addOrders).map((m) =>
+      m.kind === 'event'
+        ? { id: m.id, kind: 'event', at: clock(m.at, true), sort: m.at, tag: { label: m.code, cls: `ev-${m.code as EventCode}` }, title: `${EVENT_LABEL[m.code]} 신고`, note: `${m.km.toFixed(1)}km 지점 · ${m.note}` }
+        : { id: m.id, kind: 'order', at: clock(m.at, true), sort: m.at, tag: { label: '지시 추가', cls: 'ev-order' }, title: m.note, status: { label: m.status, tone: ADD_ORDER_TONE[m.status] } },
+    )
+    const vids: Item[] = clips.map((c) => ({ id: `v${c.id}`, kind: 'video', at: `${c.at}`, sort: secOf(c.at) + 0.5, tag: { label: '영상', cls: 'ev-video' }, title: '작업 영상 수신', note: '진행 중인 작업 > 작업 영상에서 재생' }))
+    const base: Item[] = [
+      { id: 'now', kind: 'base', at: `${clock(NOW)} 현재`, sort: NOW + 1, title: `${section} 주행 중`, note: `${vehicle.delayed ? '단말 수신 지연 · ' : ''}진행 2.1 / 4.2km`, now: true },
+      { id: 'start', kind: 'base', at: clock(START, true), sort: START, title: '제설 시작', note: `출동 대기 ${Math.floor(START / 60)}분 ${String(START % 60).padStart(2, '0')}초` },
+      { id: 'order', kind: 'base', at: clock(0, true), sort: 0, title: '작업 지시', note: '관제 → 작업자 김제설' },
+    ]
+    return [...marks, ...vids, ...base].sort((a, b) => b.sort - a.sort)
+  }, [vehicle, section, addOrders, clips])
+
+  const count = (k: Kind | null) => (k ? items.filter((i) => i.kind === k || (k === 'order' && i.id === 'order')).length : items.length)
+  const shown = filter ? items.filter((i) => i.kind === filter || (filter === 'order' && i.id === 'order') || i.now) : items
+
+  return (
+    <div className="wlog">
+      <div className="wlog__head">
+        <p className="section-title">작업 타임라인</p>
+        <span>최신순 · {items.length}건</span>
+      </div>
+      <div className="chips wlog__chips" role="group" aria-label="타임라인 종류">
+        {FILTERS.map((f) => (
+          <button key={f.label} type="button" className={filter === f.key ? 'on' : ''} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}>
+            <span>{f.label}</span>
+            <strong>{count(f.key)}</strong>
+          </button>
+        ))}
+      </div>
+      <ol className="wlog__list">
+        {shown.map((i) => (
+          <li key={i.id} className={`wlog__item wlog--${i.kind}${i.now ? ' now' : ''}`}>
+            <span className={`wlog__dot ${i.tag?.cls ?? ''}`} aria-hidden />
+            <time>{i.at}</time>
+            <p className="wlog__title">
+              {i.tag && <span className={`wtl__chip ${i.tag.cls}`}>{i.tag.label}</span>}
+              <b>{i.title}</b>
+              {i.status && <span className={`pbadge tone-${i.status.tone}`}>{i.status.label}</span>}
+            </p>
+            {i.note && <small>{i.note}</small>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}

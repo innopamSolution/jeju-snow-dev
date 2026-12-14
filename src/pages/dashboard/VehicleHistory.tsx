@@ -9,6 +9,7 @@ import AddOrder from './AddOrder'
 import type { AddOrderItem } from './AddOrder'
 import { SECTIONS } from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
+import WorkLog from './WorkLog'
 import WorkTimeline from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
@@ -125,6 +126,7 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
             <button className="btn btn--primary" onClick={onOrder}>작업 지시</button>
           </div>
         )}
+          {working && <WorkLog vehicle={vehicle} section={section} addOrders={addOrders} />}
           <small className="vh__note">지난 작업은 차량 목록의 [이력]에서 볼 수 있습니다.</small>
         </>
       )}

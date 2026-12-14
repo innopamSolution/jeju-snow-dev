@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { MouseEvent } from 'react'
-import type { AddOrderItem } from './AddOrder'
+import type { AddOrderItem, AddOrderStatus } from './AddOrder'
 
 // UI-001-04-04-01 진행 중인 작업 > 작업 기록 상태바 (시간축)
 // 그 차량의 진행 중인 작업에 들어온 기록만 표시한다 — 단말 이벤트 신고(PTH·ICE·ROCK·ETC)와 관제의 지시 추가.
@@ -8,15 +8,15 @@ import type { AddOrderItem } from './AddOrder'
 // 아래 기록 줄의 내용이 잘렸을 때만, 마우스를 올리면 도움말(툴팁)로 전체 내용을 띄운다 — 영역은 그대로.
 
 export type EventCode = 'PTH' | 'ICE' | 'ROCK' | 'ETC'
-const EVENT_LABEL: Record<EventCode, string> = { PTH: '포트홀', ICE: '결빙', ROCK: '낙석', ETC: '기타' }
+export const EVENT_LABEL: Record<EventCode, string> = { PTH: '포트홀', ICE: '결빙', ROCK: '낙석', ETC: '기타' }
 
 // 진행 중인 작업 시각 (시안: 지시 14:20:08 · 제설 시작 14:32:05 · 현재 14:52:00) — 지시 후 경과 초
 const ORDER_AT = 14 * 3600 + 20 * 60 + 8
-const START = 11 * 60 + 57
-const NOW = 31 * 60 + 52
+export const START = 11 * 60 + 57
+export const NOW = 31 * 60 + 52
 const LIFT_GAP = 9 // 이 간격(%)보다 가까운 이벤트 칩은 한 단 위로
 
-interface EventReport { code: EventCode; at: number; km: number; text: string }
+export interface EventReport { code: EventCode; at: number; km: number; text: string }
 // 차량 단말 이벤트 신고 (목업) — 진행 중인 작업 중에 신고된 것만. 신고가 없는 차량은 표시하지 않는다.
 const EVENTS: Record<string, EventReport[]> = {
   '11호차': [
@@ -28,16 +28,34 @@ const EVENTS: Record<string, EventReport[]> = {
 // 목업 지시 추가(오래된 순)의 시각 — 화면에서 새로 보낸 지시는 현재 시각에 둔다
 const SAMPLE_ORDER_AT = [21 * 60 + 22, 29 * 60 + 54]
 
-const clock = (sec: number, withSec = false) => {
+export const clock = (sec: number, withSec = false) => {
   const t = ORDER_AT + Math.round(sec)
   const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60
   return `${hh}:${String(mm).padStart(2, '0')}${withSec ? ':' + String(ss).padStart(2, '0') : ''}`
 }
 const pct = (sec: number) => `${(Math.min(sec, NOW) / NOW) * 100}%`
 
-type Mark =
-  | { id: string; kind: 'event'; at: number; code: EventCode; text: string }
-  | { id: string; kind: 'order'; at: number; text: string }
+export type Mark =
+  | { id: string; kind: 'event'; at: number; code: EventCode; text: string; km: number; note: string }
+  | { id: string; kind: 'order'; at: number; text: string; note: string; status: AddOrderStatus }
+
+// 진행 중인 작업의 기록(이벤트 신고 · 지시 추가), 오래된 순 — 상태바와 작업 타임라인이 함께 쓴다
+export function workMarks(vehicle: string, addOrders: AddOrderItem[]): Mark[] {
+  const oldestFirst = [...addOrders].reverse()
+  const samples = oldestFirst.filter((o) => o.id < 0)
+  const orders = oldestFirst.map((o) => ({
+    id: `o${o.id}`,
+    kind: 'order' as const,
+    at: o.id < 0 ? SAMPLE_ORDER_AT[SAMPLE_ORDER_AT.length - samples.length + samples.indexOf(o)] ?? SAMPLE_ORDER_AT[0] : NOW,
+    text: `지시 추가 · ${o.text}`,
+    note: o.text,
+    status: o.status,
+  }))
+  const events = (EVENTS[vehicle] ?? []).map((e, i) => ({
+    id: `e${i}`, kind: 'event' as const, at: e.at, code: e.code, km: e.km, note: e.text, text: `${EVENT_LABEL[e.code]} · ${e.km.toFixed(1)}km · ${e.text}`,
+  }))
+  return [...events, ...orders].sort((a, b) => a.at - b.at)
+}
 
 const Flag = ({ size = 10 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18h2v-7h11l-2-4 2-4H7V3z" fill="currentColor" /></svg>
@@ -51,20 +69,7 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
     setTip(!!t && t.scrollWidth > t.clientWidth)
   }
 
-  const all: Mark[] = useMemo(() => {
-    const oldestFirst = [...addOrders].reverse()
-    const samples = oldestFirst.filter((o) => o.id < 0)
-    const orders = oldestFirst.map((o) => ({
-      id: `o${o.id}`,
-      kind: 'order' as const,
-      at: o.id < 0 ? SAMPLE_ORDER_AT[SAMPLE_ORDER_AT.length - samples.length + samples.indexOf(o)] ?? SAMPLE_ORDER_AT[0] : NOW,
-      text: `지시 추가 · ${o.text}`,
-    }))
-    const events = (EVENTS[vehicle] ?? []).map((e, i) => ({
-      id: `e${i}`, kind: 'event' as const, at: e.at, code: e.code, text: `${EVENT_LABEL[e.code]} · ${e.km.toFixed(1)}km · ${e.text}`,
-    }))
-    return [...events, ...orders].sort((a, b) => a.at - b.at)
-  }, [vehicle, addOrders])
+  const all: Mark[] = useMemo(() => workMarks(vehicle, addOrders), [vehicle, addOrders])
 
   const events = all.filter((m): m is Extract<Mark, { kind: 'event' }> => m.kind === 'event')
   const orders = all.filter((m) => m.kind === 'order')

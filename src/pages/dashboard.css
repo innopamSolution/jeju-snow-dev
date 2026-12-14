@@ -706,3 +706,28 @@
 .wxp__fc li .p { font-size: 10px; color: #3979ee; }
 .wxp__fc li .r { font-size: 10px; color: var(--g500); }
 .wxp__fc li .lgt { position: absolute; top: 2px; right: 3px; font-size: 9px; font-style: normal; }
+
+/* 현재 작업 > 작업 타임라인 (시간순, 최신이 위) — 칩: component library Chips, 태그: 작업 기록 상태바 이벤트 색, 지시 상태: Palette badge */
+.wlog { --ev-PTH: var(--warning, #dc7200); --ev-ICE: #3979ee; --ev-ROCK: #4b43a3; --ev-ETC: #6b6b73; display: flex; flex-direction: column; gap: 10px; flex: none; }
+.wlog__head { display: flex; align-items: center; justify-content: space-between; }
+.wlog__head > span { font-size: 11px; color: #777; }
+.wlog__chips { padding: 2px 0 4px; gap: 6px; }
+.wlog__chips button { min-height: 30px; padding: 3px 11px; font-size: 12px; line-height: 18px; }
+.wlog__list { position: relative; margin: 0; padding: 0 0 0 28px; list-style: none; }
+.wlog__list::before { content: ''; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px; background: #e4e7ec; }
+.wlog__item { position: relative; display: flex; flex-direction: column; gap: 2px; padding-bottom: 14px; }
+.wlog__item:last-child { padding-bottom: 0; }
+.wlog__dot { position: absolute; left: -23px; top: 3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #d0d5dd; background: #c4c9d2; }
+.wlog__dot.ev-PTH { background: var(--ev-PTH); } .wlog__dot.ev-ICE { background: var(--ev-ICE); } .wlog__dot.ev-ROCK { background: var(--ev-ROCK); } .wlog__dot.ev-ETC { background: var(--ev-ETC); }
+.wlog__dot.ev-order { background: var(--p600); } .wlog__dot.ev-video { background: #6b6b73; }
+.wlog--base .wlog__dot { background: #ffb020; }
+.wlog__item.now .wlog__dot { left: -24px; width: 14px; height: 14px; background: #e53935; box-shadow: 0 0 0 4px #fde2e1; }
+.wlog__item time { font-size: 11px; color: #777; font-variant-numeric: tabular-nums; }
+.wlog__item.now time { color: #e53935; font-weight: 700; }
+.wlog__title { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; }
+.wlog__title b { font-size: 13px; font-weight: 700; color: #111; line-height: 1.35; min-width: 0; }
+.wlog__title .wtl__chip { cursor: default; }
+.wlog__title .wtl__chip.ev-PTH { background: var(--ev-PTH); } .wlog__title .wtl__chip.ev-ICE { background: var(--ev-ICE); } .wlog__title .wtl__chip.ev-ROCK { background: var(--ev-ROCK); } .wlog__title .wtl__chip.ev-ETC { background: var(--ev-ETC); }
+.wlog__title .wtl__chip.ev-video { background: #6b6b73; }
+.wlog__title .pbadge { min-height: 20px; padding: 2px 7px; flex: none; margin-left: auto; }
+.wlog__item small { font-size: 11px; color: #666; line-height: 1.4; }
