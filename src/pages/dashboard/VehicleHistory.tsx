@@ -127,7 +127,6 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
           </div>
         )}
           {working && <WorkLog vehicle={vehicle} section={section} addOrders={addOrders} />}
-          <small className="vh__note">지난 작업은 차량 목록의 [이력]에서 볼 수 있습니다.</small>
         </>
       )}
 

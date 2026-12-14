@@ -263,7 +263,6 @@
 .spill:active { filter: brightness(.92); }
 .spill:focus-visible { outline: 2px solid var(--p600); outline-offset: 1px; }
 .vlist-head__st { width: 80px; text-align: center; }
-.vh__note { font-size: 12px; color: #777; }
 .vh__title { display: flex; align-items: baseline; gap: 6px; padding-left: 10px; border-left: 4px solid var(--p600); line-height: 1.2; }
 .vh__title b { font-size: 15px; font-weight: 700; color: #111; }
 .vh__title span { font-size: 13px; font-weight: 500; color: #777; }
@@ -708,7 +707,7 @@
 .wxp__fc li .lgt { position: absolute; top: 2px; right: 3px; font-size: 9px; font-style: normal; }
 
 /* 현재 작업 > 작업 타임라인 (시간순, 최신이 위) — 칩: component library Chips, 태그: 작업 기록 상태바 이벤트 색, 지시 상태: Palette badge */
-.wlog { --ev-PTH: var(--warning, #dc7200); --ev-ICE: #3979ee; --ev-ROCK: #4b43a3; --ev-ETC: #6b6b73; display: flex; flex-direction: column; gap: 10px; flex: none; }
+.wlog { --ev-PTH: var(--warning, #dc7200); --ev-ICE: #3979ee; --ev-ROCK: #4b43a3; --ev-ETC: #6b6b73; display: flex; flex-direction: column; gap: 10px; flex: none; margin-top: 14px; } /* 진행 중인 작업 카드와 간격 24px (.vh gap 10 + 14) */
 .wlog__head { display: flex; align-items: center; justify-content: space-between; }
 .wlog__head > span { font-size: 11px; color: #777; }
 .wlog__chips { padding: 2px 0 4px; gap: 6px; }
