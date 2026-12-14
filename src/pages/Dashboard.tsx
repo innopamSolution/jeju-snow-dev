@@ -170,7 +170,7 @@ export default function Dashboard() {
       const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('type') as string] ?? HAZARD_PICK_STYLE.결빙 })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
       const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
-      const work = new VectorLayer({ source: new VectorSource(), style: WORK_STYLE })
+      const work = new VectorLayer({ source: new VectorSource(), style: (f) => (f.get('snow') ? WORK_STYLE : WORK_MOVE_STYLE) })
       const measureLayer = new VectorLayer({
         source: new VectorSource(),
         style: new Style({ stroke: new Stroke({ color: '#312f82', width: 2.5, lineDash: [6, 4] }), fill: new Fill({ color: 'rgba(55,52,143,0.15)' }), image: new CircleStyle({ radius: 4, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: '#312f82', width: 2 }) }) }),
@@ -313,7 +313,9 @@ export default function Dashboard() {
       workSaved.current = null
       return
     }
-    src.addFeature(new Feature(new LineString(workView.path.map((c) => fromLonLat(c)))))
+    const line = new Feature(new LineString(workView.path.map((c) => fromLonLat(c))))
+    line.set('snow', workView.snow)
+    src.addFeature(line)
     if (!workSaved.current) workSaved.current = { center: view.getCenter()!, zoom: view.getZoom()! }
     fitTo(workView.path, 450, 14)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -801,10 +803,14 @@ const CLIP_STYLE = [
   new Style({ stroke: new Stroke({ color: '#37348f', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
 ]
 
-// 작업 이력에서 고른 작업의 경로 — 제설 중 노랑 (흰 테두리)
+// 작업 이력에서 고른 작업의 경로 — 끝난 제설은 '제설 작업 상태' 레이어의 완료색(초록), 이동만 한 운행은 회색 (흰 테두리)
 const WORK_STYLE = [
   new Style({ stroke: new Stroke({ color: '#fff', width: 11, lineCap: 'round', lineJoin: 'round' }) }),
-  new Style({ stroke: new Stroke({ color: '#ffb020', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: STATE_LINE.완료, width: 6, lineCap: 'round', lineJoin: 'round' }) }),
+]
+const WORK_MOVE_STYLE = [
+  new Style({ stroke: new Stroke({ color: '#fff', width: 11, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: '#8e96a3', width: 6, lineCap: 'round', lineJoin: 'round', lineDash: [10, 8] }) }),
 ]
 
 // 노선 스타일 — 제설 작업 상태 / 작업 횟수 / 노면 상태

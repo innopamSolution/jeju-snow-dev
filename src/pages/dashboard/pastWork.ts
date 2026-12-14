@@ -10,6 +10,7 @@ import type { LonLat } from '../../data/geo'
 export interface WorkView {
   key: string
   path: LonLat[]
+  snow: boolean // 제설 작업(완료) · 이동만 한 운행
   start: { at: string; label: string }
   end: { at: string; label: string }
   marks: { id: string; code: EventCode; at: string; pos: LonLat }[]
@@ -86,6 +87,7 @@ export function workView(key: string, road: string, seed: number, log: ReturnTyp
   return {
     key,
     path,
+    snow: log.snow,
     start: { at: log.startAt, label: log.snow ? (log.ordered ? '제설 시작' : '제설 시작 · 자체') : '운행 시작' },
     end: { at: log.endAt, label: log.snow ? '제설 종료' : '운행 종료' },
     marks: log.marks.map((m) => ({ id: m.id, code: m.code, at: m.at, pos: pointAlong(path, m.t) })),
