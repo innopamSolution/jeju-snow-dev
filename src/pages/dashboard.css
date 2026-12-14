@@ -666,7 +666,6 @@
 .wxp-warn b { font-size: 12px; color: var(--wc); }
 .wxp-warn.tone-neutral b { color: var(--g700); }
 .wxp-warn small { font-size: 11px; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wxp__none { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--g100); font-size: 12px; color: var(--g500); }
 
 .wxp__tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .wxp__tiles > div { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 7px; border-radius: 8px; background: var(--g100); min-width: 0; }
@@ -693,7 +692,3 @@
 .wxp__fc li .p { font-size: 10px; color: #3979ee; }
 .wxp__fc li .r { font-size: 10px; color: var(--g500); }
 .wxp__fc li .lgt { position: absolute; top: 2px; right: 3px; font-size: 9px; font-style: normal; }
-.wxp__legend { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 10px; color: var(--g400); }
-.wxp__legend i { width: 9px; height: 9px; border-radius: 2px; }
-.wxp__legend i.snow { background: #edf4ff; border-top: 2px solid #3979ee; }
-.wxp__legend i.cold { background: #2563eb; margin-left: 4px; }

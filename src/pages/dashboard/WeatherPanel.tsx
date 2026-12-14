@@ -39,9 +39,11 @@ export default function WeatherPanel() {
       </div>
 
       {/* ① 기상특보 — 선택 지점의 특보구역 먼저 */}
-      <div className="wxp__warns">
-        {mine.length ? mine.map((w) => <Warn key={w.WRN + w.TM_FC} w={w} now={WX_NOW} />) : <p className="wxp__none">{spot.label} 구역 발효 특보 없음</p>}
-      </div>
+      {mine.length > 0 && (
+        <div className="wxp__warns">
+          {mine.map((w) => <Warn key={w.WRN + w.TM_FC} w={w} now={WX_NOW} />)}
+        </div>
+      )}
 
       {/* ② 기본 기상 — 초단기실황 4타일 */}
       <div className="wxp__tiles">
@@ -85,7 +87,6 @@ export default function WeatherPanel() {
             </li>
           ))}
         </ol>
-        <p className="wxp__legend"><i className="snow" />눈 예보 <i className="cold" />영하 · 강수확률 · 1시간 강수(mm)</p>
       </div>
     </section>
   )
