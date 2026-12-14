@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Dropdown, EmptyState, SearchField } from '../../components/Controls'
+import Icon from '../../components/Icon'
 import type { LayoutContext } from '../../components/Layout'
 import { JURISDICTIONS, VEHICLES, VEHICLE_STATUS } from '../../data/dashboard'
 import VehicleHistory, { historyOf } from './VehicleHistory'
@@ -25,16 +26,32 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
   const [type, setType] = useState('전체')
   const [status, setStatus] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [history, setHistory] = useState<number | null>(null) // 차량 현황(작업 · 저장 영상)을 보는 차량 번호
+  const [history, setHistory] = useState<number | null>(null) // 현재 작업 또는 작업 이력을 보는 차량 번호
+  const [mode, setMode] = useState<'work' | 'history'>('work') // 상태 버튼 → 현재 작업, 이력 버튼 → 작업 이력
   const [ordering, setOrdering] = useState(false) // 작업 지시 양식
   const [orders, setOrders] = useState<Record<string, WorkOrderData>>({}) // 보낸 작업 지시 (목업)
   const [addOrders, setAddOrders] = useState<Record<string, AddOrderItem[]>>(sampleAddOrders) // 차량별 추가 지시, 최근 순 (목업)
   const addSeq = useRef(0)
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
+  const keepView = useRef(false) // 목록의 상태·이력 버튼으로 고른 차량이면 화면을 유지
   useEffect(() => {
+    if (keepView.current) {
+      keepView.current = false
+      return
+    }
     setHistory(null) // 지도에서 다른 차량을 고르면 목록으로
     setOrdering(false)
   }, [selected])
+  const openView = (i: number, m: 'work' | 'history') => {
+    // onSelect 는 같은 차량을 다시 누르면 선택을 푸는 토글 — 다른 차량일 때만 부른다
+    if (selected !== i) {
+      keepView.current = true
+      onSelect(i)
+    }
+    setMode(m)
+    setOrdering(false)
+    setHistory(i)
+  }
 
   const inJur = useMemo(() => VEHICLES.map((v, i) => ({ ...v, i })).filter((v) => jur === '전체' || v.jur === jur), [jur])
   const list = useMemo(
@@ -69,6 +86,7 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
       <VehicleHistory
         key={vh.name}
         vehicle={vh}
+        mode={mode}
         order={orders[vh.name]}
         addOrders={addOrders[vh.name] ?? []}
         onClipView={onClipView}
@@ -115,8 +133,8 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
         <div className="vlist-head">
           <span style={{ width: 46, textAlign: 'center' }}>차종</span>
           <span style={{ flex: 1 }}>차량 · 운행 정보</span>
-          <span style={{ width: 52, textAlign: 'center' }}>상태</span>
-          <span className="vlist-head__hist">작업</span>
+          <span className="vlist-head__st">상태</span>
+          <span className="vlist-head__hist">이력</span>
         </div>
         <div className="vlist">
           {list.map((v) => {
@@ -129,18 +147,31 @@ export default function VehiclePanel({ selected, onSelect, onClipView }: { selec
                   <b>{v.name}</b>
                   <small style={{ color: v.delayed ? '#dc7200' : undefined }}>{v.info}</small>
                 </span>
-                <span className={`grade grade--${st.tone} vrow__st`}><i />{st.label}</span>
-                {/* 작업 버튼 — 모든 행에 상시 표시 (Figma Icon/car 456:1045), 선택한 행은 채움 */}
+                {/* 상태 버튼 — Figma Button/Status Pill (Text Pill 규격 + Dot Grade 색) → 현재 작업 조회 */}
                 <button
-                  className={`vrow__hist${isSel ? ' on' : ''}`}
-                  title="작업 보기"
+                  type="button"
+                  className={`spill grade--${st.tone}`}
                   onClick={(e) => {
                     e.stopPropagation()
-                    setHistory(v.i)
+                    openView(v.i, 'work')
                   }}
-                  aria-label={`${v.name} 작업 보기`}
+                  aria-label={`${v.name} ${st.label} · 현재 작업 보기`}
                 >
-                  <i className="vrow__car" aria-hidden />
+                  {st.label}
+                  <Icon name="chevron-right" size={12} />
+                </button>
+                {/* 이력 버튼 — 지난 작업 목록만 */}
+                <button
+                  type="button"
+                  className="vrow__hist"
+                  title="작업 이력"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    openView(v.i, 'history')
+                  }}
+                  aria-label={`${v.name} 작업 이력 보기`}
+                >
+                  <Icon name="clock" size={16} />
                 </button>
               </div>
             )
