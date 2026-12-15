@@ -55,45 +55,47 @@ export interface Vehicle {
   mapId?: number
   plate?: string
   delayed?: boolean
+  phone?: string // 차량 단말 전화번호 (하드웨어구성.xlsx 「차량 및 단말기」)
   sensor?: boolean // 노면상태 탐지 센서(IP-MRSS2E) · 염분센서(IP-500-13) 부착 차량
 }
-type VehicleExtra = Partial<Pick<Vehicle, 'jur' | 'mapId' | 'plate' | 'delayed'>>
+type VehicleExtra = Partial<Pick<Vehicle, 'jur' | 'mapId' | 'plate' | 'delayed' | 'phone'>>
 // 차량 단말 연계 항목: 위치(노선)·상태·수신 시각 — 배터리·속도는 연계되지 않아 두지 않는다
 const v = (type: string, name: string, info: string, status: string, extra: VehicleExtra = {}): Vehicle => ({ type, name, info, status, jur: extra.jur ?? jurOf(info), ...extra })
 // 노면·염분 센서 부착 예정 차량 (하드웨어구성.xlsx, 12/15) — 유니목 0693 · 1540 · 3666
 const SENSOR_VEHICLES = new Set(['유니목 0693', '유니목 1540', '유니목 3666'])
+// 차량 목록 = 하드웨어구성.xlsx 「차량 및 단말기」 시트 (12/15) 중 '사용' 27대 (유니목 1540_25 '사용안함' 제외)
+//   차종·명칭·단말 전화번호는 시트 그대로. 위치·상태는 목업 (제설 중 10 · 대기 13 · 종료 4)
+//   시트의 유니목 '693'은 앞자리 0이 빠진 값으로 보고 '0693'으로 둔다
 const ALL_VEHICLES: Vehicle[] = [
-  v('임차', '11호차', '평화로', 'working', { mapId: 3, plate: '제주 98사 1011' }),
-  v('유니목', '9965', '1100도로', 'working', { mapId: 1 }),
-  v('유니목', '0693', '5·16도로', 'working', { mapId: 2 }),
-  v('덤프', '9108', '번영로', 'working', { mapId: 4 }),
-  v('임차', '3호차', '평화로', 'working', { mapId: 10 }),
-  v('다목적', '4337', '산록도로', 'working', { mapId: 6 }),
-  v('임차', '7호차', '5·16도로', 'working', { mapId: 7 }),
-  v('덤프', '9109', '산록도로', 'working', { mapId: 8 }),
-  v('임차', '4호차', '번영로 · 3분 전 수신', 'working', { mapId: 5, delayed: true }),
-  v('유니목', '3666', '1100도로', 'working', { mapId: 9 }),
-  v('임차', '10호차', '노형 차고지 · 42분', 'standby'),
-  v('임차', '12호차', '노형 차고지 · 42분', 'standby'),
-  v('임차', '13호차', '서귀포 차고지 · 1h', 'standby'),
-  v('임차', '14호차', '서귀포 차고지 · 1h', 'standby'),
-  v('임차', '2호차', '조천 차고지 · 25분', 'standby'),
-  v('임차', '5호차', '조천 차고지 · 25분', 'standby'),
-  v('임차', '6호차', '애월 차고지 · 18분', 'standby'),
-  v('임차', '8호차', '애월 차고지 · 18분', 'standby'),
-  v('임차', '9호차', '한림 차고지 · 10분', 'standby'),
-  v('다목적', '4338', '노형 차고지 · 42분', 'standby'),
-  v('덤프', '9110', '서귀포 차고지 · 1h', 'standby'),
-  v('유니목', '2959', '07:10 종료 · 3h 20m', 'done', { jur: '도청' }),
-  v('유니목', '4600', '06:55 종료 · 2h 05m', 'done'),
-  v('임차', '1호차', '06:40 종료 · 2h 50m', 'done', { jur: '제주시' }),
-  v('덤프', '9111', '07:30 종료 · 3h 10m', 'done'),
-  v('다목적', '4339', '07:05 종료 · 1h 40m', 'done', { jur: '제주시' }),
-  v('유니목', '5120', '06:20 종료 · 2h 30m', 'done'),
-  v('임차', '15호차', '07:45 종료 · 3h 05m', 'done'),
+  v('임차', '11호차', '평화로', 'working', { mapId: 3, plate: '제주 98사 1011', phone: '821027053982' }),
+  v('유니목', '9965', '1100도로', 'working', { mapId: 1, phone: '821027053676' }),
+  v('유니목', '0693', '5·16도로', 'working', { mapId: 2, phone: '821027053744' }),
+  v('덤프', '9108', '번영로', 'working', { mapId: 4, phone: '821027053852' }),
+  v('임차', '3호차', '평화로', 'working', { mapId: 10, phone: '821027054133' }),
+  v('다목적', '4337', '산록도로', 'working', { mapId: 6, phone: '821027053850' }),
+  v('임차', '7호차', '5·16도로', 'working', { mapId: 7, phone: '821027053947' }),
+  v('덤프', '9112', '산록도로', 'working', { mapId: 8, phone: '821027052616' }),
+  v('임차', '4호차', '번영로 · 3분 전 수신', 'working', { mapId: 5, delayed: true, phone: '821027054144' }),
+  v('유니목', '3666', '1100도로', 'working', { mapId: 9, phone: '821027053791' }),
+  v('임차', '10호차', '노형 차고지 · 42분', 'standby', { phone: '821027053978' }),
+  v('임차', '12호차', '노형 차고지 · 42분', 'standby', { phone: '821027054034' }),
+  v('임차', '13호차', '서귀포 차고지 · 1h', 'standby', { phone: '821027054039' }),
+  v('임차', '14호차', '서귀포 차고지 · 1h', 'standby', { phone: '821027054046' }),
+  v('임차', '2호차', '조천 차고지 · 25분', 'standby', { phone: '821027054089' }),
+  v('임차', '5호차', '조천 차고지 · 25분', 'standby', { phone: '821027054163' }),
+  v('임차', '6호차', '애월 차고지 · 18분', 'standby', { phone: '821027054176' }),
+  v('임차', '8호차', '애월 차고지 · 18분', 'standby', { phone: '821027053964' }),
+  v('임차', '9호차', '한림 차고지 · 10분', 'standby', { phone: '821027053968' }),
+  v('유니목', '1540', '노형 차고지 · 42분', 'standby', { phone: '821027053886' }),
+  v('덤프', '9110', '서귀포 차고지 · 1h', 'standby', { phone: '821027053898' }),
+  v('덤프', '9115', '조천 차고지 · 25분', 'standby', { phone: '821027052794' }),
+  v('덤프', '9116', '한림 차고지 · 10분', 'standby', { phone: '821027054066' }),
+  v('유니목', '2959', '07:10 종료 · 3h 20m', 'done', { jur: '도청', phone: '821027053701' }),
+  v('유니목', '4600', '06:55 종료 · 2h 05m', 'done', { phone: '821027053793' }),
+  v('임차', '1호차', '06:40 종료 · 2h 50m', 'done', { jur: '제주시', phone: '821027054091' }),
+  v('덤프', '9114', '07:30 종료 · 3h 10m', 'done', { phone: '821027052638' }),
 ]
 
-// 데이터 없음(/empty) 시연: 차량 단말 수신 데이터가 없는 상태 — 목록·지도·작업 지시 차량 선택이 모두 빈다
 ALL_VEHICLES.forEach((x) => { if (SENSOR_VEHICLES.has(`${x.type} ${x.name}`)) x.sensor = true })
 export const VEHICLES: Vehicle[] = NO_VEHICLE_DATA ? [] : ALL_VEHICLES
 

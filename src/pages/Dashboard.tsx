@@ -62,7 +62,7 @@ const NETWORK_WIDTH = 1.9
 const LEGENDS: Record<string, { title: string; items: [string | null, string][] }> = {
   status: { title: '구간', items: [[NETWORK_COLOR, '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료']] }, // 재결빙 주의는 「구간 정보」 묶음으로 이동
   count: { title: '제설 횟수', items: [0, 1, 2, 3, 4, 5].map((n) => [n ? COUNT_COLORS[Math.min(n, 5)] : NETWORK_COLOR, n === 5 ? '5회 이상' : n ? `${n}회` : '미작업']) }, // 0회 = 미작업은 작업 상태의 미작업과 같은 회색 얇은 선
-  surface: { title: '도로상태', items: NO_VEHICLE_DATA ? [[SURFACE_NONE, '노면 정보 없음']] : Object.entries(SURFACE_COLORS).map(([k, c]) => [c, k]) },
+  surface: { title: '노면 상태', items: NO_VEHICLE_DATA ? [[SURFACE_NONE, '노면 정보 없음']] : Object.entries(SURFACE_COLORS).map(([k, c]) => [c, k]) },
 }
 const HAZARD_LAYER = '적설·결빙 위험구간'
 const TRAFFIC_LAYER = '주요 교통량 축'
@@ -755,8 +755,9 @@ export default function Dashboard() {
               onPointerCancel={() => { sensorDragStart.current = null }}
             >
               <div>
-                <b>도로센서 정보</b>
-                <p>제설 {selGeo.id}호차 · {r.device}</p>
+                {/* 타이틀 = 차량 정보 (차종 + 명칭·차량번호) */}
+                <b>{selectedVehicle ? vehicleLabel(selectedVehicle) : `제설 ${selGeo.id}호차`}</b>
+                <p>노면센서 · {r.device}</p>
               </div>
               <button className="sensor-pop__close" onClick={() => setSensorOpen(false)} aria-label="닫기"><Icon name="close" /></button>
             </div>
@@ -792,14 +793,10 @@ export default function Dashboard() {
                 {l}
               </span>
             ))}
-            {showRefreeze && (
-              <>
-                <p>구간 정보</p>
-                <span className="legend__refreeze"><i style={{ '--c': REFREEZE_COLOR } as CSSProperties} />재결빙 주의 구간</span>
-              </>
-            )}
-            {showLayer(TRAFFIC_LAYER) && <p>주요 교통량 축</p>}
-            {showLayer(TRAFFIC_LAYER) && <span className="legend__traffic"><i />교통량 많은 구간</span>}
+            {/* 구간 정보 묶음 — 재결빙 주의 구간 · 주요 교통량 축 (레이어 이름 그대로) */}
+            {(showRefreeze || showLayer(TRAFFIC_LAYER)) && <p>구간 정보</p>}
+            {showRefreeze && <span className="legend__refreeze"><i style={{ '--c': REFREEZE_COLOR } as CSSProperties} />재결빙 주의 구간</span>}
+            {showLayer(TRAFFIC_LAYER) && <span className="legend__traffic"><i />주요 교통량 축</span>}
             {showLayer(PRIORITY_LAYER) && (
               <>
                 <p>제설 우선노선</p>
