@@ -94,7 +94,7 @@ export default function Layout() {
             <a key={l.href} className="lnb__item" href={l.href} target="_blank" rel="noopener noreferrer" title={`${l.label} · ${l.org} (새 창)`} onClick={() => setDrawer(false)}>
               <img src={A.icMenuCctv} alt="" />
               <span className="lnb__label">{l.label}</span>
-              <svg className="lnb__label lnb__ext" viewBox="0 0 24 24" aria-label="새 창"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <svg className="lnb__label lnb__ext" viewBox="0 0 24 24" aria-label="새 창"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </a>
           ))}
         </nav>
