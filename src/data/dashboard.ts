@@ -55,10 +55,13 @@ export interface Vehicle {
   mapId?: number
   plate?: string
   delayed?: boolean
+  sensor?: boolean // 노면상태 탐지 센서(IP-MRSS2E) · 염분센서(IP-500-13) 부착 차량
 }
 type VehicleExtra = Partial<Pick<Vehicle, 'jur' | 'mapId' | 'plate' | 'delayed'>>
 // 차량 단말 연계 항목: 위치(노선)·상태·수신 시각 — 배터리·속도는 연계되지 않아 두지 않는다
 const v = (type: string, name: string, info: string, status: string, extra: VehicleExtra = {}): Vehicle => ({ type, name, info, status, jur: extra.jur ?? jurOf(info), ...extra })
+// 노면·염분 센서 부착 예정 차량 (하드웨어구성.xlsx, 12/15) — 유니목 0693 · 1540 · 3666
+const SENSOR_VEHICLES = new Set(['유니목 0693', '유니목 1540', '유니목 3666'])
 const ALL_VEHICLES: Vehicle[] = [
   v('임차', '11호차', '평화로', 'working', { mapId: 3, plate: '제주 98사 1011' }),
   v('유니목', '9965', '1100도로', 'working', { mapId: 1 }),
@@ -91,6 +94,7 @@ const ALL_VEHICLES: Vehicle[] = [
 ]
 
 // 데이터 없음(/empty) 시연: 차량 단말 수신 데이터가 없는 상태 — 목록·지도·작업 지시 차량 선택이 모두 빈다
+ALL_VEHICLES.forEach((x) => { if (SENSOR_VEHICLES.has(`${x.type} ${x.name}`)) x.sensor = true })
 export const VEHICLES: Vehicle[] = NO_VEHICLE_DATA ? [] : ALL_VEHICLES
 
 // 지도에는 제설 중인 차량만 표시한다 (VEHICLES_GEO id = mapId)
