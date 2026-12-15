@@ -90,6 +90,8 @@ img { display: block; }
 .lnb__item img { width: 22px; height: 22px; flex: none; }
 .lnb__item.active { background: var(--p600); color: #fff; }
 .lnb__item:hover:not(.active) { background: #2a2a2a; }
+.lnb__ext { width: 14px; height: 14px; flex: none; margin-left: auto; color: rgba(255, 255, 255, .45); } /* 외부 링크 메뉴 — 새 창 아이콘 */
+button.lnb__item { border: 0; width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .lnb__bottom { margin-top: auto; border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .lnb__sub {
   display: flex; align-items: center; gap: 9px; padding: 10px 11px; color: rgba(255, 255, 255, .7); font-size: 14px;

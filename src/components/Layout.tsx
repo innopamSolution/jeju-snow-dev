@@ -24,6 +24,12 @@ export interface LayoutContext {
   openAlerts: (filter?: string) => void
 }
 
+// LNB 추가 메뉴 (Figma LNB 510:2630) — 제설 장비 관리는 준비중 안내, CCTV 두 개는 외부 사이트를 새 창으로
+const CCTV_LINKS = [
+  { label: '적설감시 CCTV', org: '제주재난안전대책본부', href: 'http://bangjae.jeju.go.kr/realtimeinfor/cctv/snow.htm' },
+  { label: '도로 CCTV', org: '제주특별자치도 교통정보센터', href: 'https://www.jejuits.go.kr/jido/mainView.do?DEVICE_KIND=CCTV' },
+]
+
 export default function Layout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -79,6 +85,17 @@ export default function Layout() {
               <img src={m.icon} alt="" />
               <span className="lnb__label">{m.label}</span>
             </NavLink>
+          ))}
+          <button type="button" className="lnb__item" title="제설 장비 관리" onClick={() => window.alert('페이지 준비중입니다.')}>
+            <img src={A.icMenuEquip} alt="" />
+            <span className="lnb__label">제설 장비 관리</span>
+          </button>
+          {CCTV_LINKS.map((l) => (
+            <a key={l.href} className="lnb__item" href={l.href} target="_blank" rel="noopener noreferrer" title={`${l.label} · ${l.org} (새 창)`} onClick={() => setDrawer(false)}>
+              <img src={A.icMenuCctv} alt="" />
+              <span className="lnb__label">{l.label}</span>
+              <svg className="lnb__label lnb__ext" viewBox="0 0 24 24" aria-label="새 창"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </a>
           ))}
         </nav>
         <div className="lnb__bottom">

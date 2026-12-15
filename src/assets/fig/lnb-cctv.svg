@@ -1,0 +1,10 @@
+<svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<use xlink:href="#stroke0_1236_594" fill="#AAAAAA"/>
+<mask id="stroke1_1236_594" fill="white">
+<use xlink:href="#stroke0_1236_594"/>
+</mask>
+<path d="M1.97998 6.47961L13.32 3.59961V11.8796L1.97998 8.99961V6.47961ZM13.32 7.46961L16.2 6.11961V10.5296L13.32 9.08961V7.46961ZM5.57998 10.9796H7.55998V14.3996H5.57998V10.9796Z" stroke-width="3.6" stroke="#AAAAAA" mask="url(#stroke1_1236_594)"/>
+<defs>
+<path id="stroke0_1236_594" d="M1.97998 6.47961L13.32 3.59961V11.8796L1.97998 8.99961V6.47961ZM13.32 7.46961L16.2 6.11961V10.5296L13.32 9.08961V7.46961ZM5.57998 10.9796H7.55998V14.3996H5.57998V10.9796Z"/>
+</defs>
+</svg>

@@ -5,6 +5,8 @@ import logoFull from './assets/lib/jeju-logo-dark-sirs.png'
 import icMenuDashboard from './assets/fig/408aa.svg'
 import icMenuChart from './assets/fig/6077e.svg'
 import icMenuFusion from './assets/fig/5dea1.svg'
+import icMenuEquip from './assets/fig/lnb-car.svg' // Figma LNB 「제설 장비 관리」 아이콘
+import icMenuCctv from './assets/fig/lnb-cctv.svg' // Figma LNB 「적설감시 CCTV」 아이콘
 import icCollapse from './assets/fig/a574d.svg'
 import icMonitor from './assets/fig/69e50.svg'
 import icLogout from './assets/fig/6d5c1.svg'
@@ -80,7 +82,7 @@ import icChevronUp18 from './assets/fig/72f5c.svg'
 import icExpandWhite from './assets/fig/322d6.svg'
 
 export const A = {
-  logo, logoFull, icMenuDashboard, icMenuChart, icMenuFusion, icCollapse, icMonitor, icLogout, icSettings,
+  logo, logoFull, icMenuDashboard, icMenuChart, icMenuFusion, icMenuEquip, icMenuCctv, icCollapse, icMonitor, icLogout, icSettings,
   icBell, icChevronDown, icPanelLeft, icPanelRight, icRadioOn, icCheck, icSearch, icSearch18,
   icSearchWhite, icDivider, icLayerMap, icUp18, icPin, icChevronRight, icChevronUp, icZoomIn,
   icZoomOut, icTooltipTip, icDistance, icArea, icCctv, icObserve, icLegendRefreeze, icVideo,
