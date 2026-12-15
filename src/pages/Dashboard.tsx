@@ -61,7 +61,7 @@ const NETWORK_COLOR = 'rgba(142,150,163,0.75)'
 const NETWORK_WIDTH = 1.9
 const LEGENDS: Record<string, { title: string; items: [string | null, string][] }> = {
   status: { title: '구간', items: [[NETWORK_COLOR, '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료']] }, // 재결빙 주의는 「구간 정보」 묶음으로 이동
-  count: { title: '제설 횟수', items: [0, 1, 2, 3, 4, 5].map((n) => [COUNT_COLORS[Math.min(n, 5)], n === 5 ? '5회 이상' : n ? `${n}회` : '미작업']) },
+  count: { title: '제설 횟수', items: [0, 1, 2, 3, 4, 5].map((n) => [n ? COUNT_COLORS[Math.min(n, 5)] : NETWORK_COLOR, n === 5 ? '5회 이상' : n ? `${n}회` : '미작업']) }, // 0회 = 미작업은 작업 상태의 미작업과 같은 회색 얇은 선
   surface: { title: '도로상태', items: NO_VEHICLE_DATA ? [[SURFACE_NONE, '노면 정보 없음']] : Object.entries(SURFACE_COLORS).map(([k, c]) => [c, k]) },
 }
 const HAZARD_LAYER = '적설·결빙 위험구간'
@@ -547,7 +547,7 @@ export default function Dashboard() {
         {showEdgeLabels && ROUTES.filter((r) => r.name === hoverRoute).flatMap((r) => r.edges.map((e, i) => {
           const p = px(edgeMid(e))
           const n = r.counts[i]
-          const color = COUNT_COLORS[Math.min(n, 5)]
+          const color = n ? COUNT_COLORS[Math.min(n, 5)] : '#8e96a3'
           return (
             <span key={`${r.name}-${i}`} className="count-label" style={{ left: p[0] + 10, top: p[1] - 9, color, borderColor: color }} title={`${r.name} ${i + 1}구간 · 제설 ${n}회`}>
               {n ? `${n}회` : '미작업'}
@@ -874,11 +874,11 @@ const WORK_MOVE_STYLE = [
 
 // 노선 스타일 — 제설 작업 상태 / 작업 횟수 / 노면 상태
 function routeStyle(f: FeatureLike, { mode, segCode }: LiveState) {
-  const color = mode === 'status' ? STATE_LINE[f.get('state')] : mode === 'count' ? COUNT_COLORS[Math.min(f.get('count'), 5)] : SURFACE_COLORS[f.get('surface')] ?? SURFACE_NONE
+  const color = mode === 'status' ? STATE_LINE[f.get('state')] : mode === 'count' ? (f.get('count') ? COUNT_COLORS[Math.min(f.get('count'), 5)] : NETWORK_COLOR) : SURFACE_COLORS[f.get('surface')] ?? SURFACE_NONE
   // 선택한 구간은 네이비 테두리로 강조
   const sel = f.get('code') === segCode
-  // 미작업은 기본망과 같은 회색 얇은 선 (흰 테두리 없음). 선택하면 다른 구간처럼 강조한다
-  if (mode === 'status' && f.get('state') === '미작업' && !sel) return NETWORK_STYLE
+  // 미작업(작업 상태 「미작업」 · 작업 횟수 0회)은 기본망과 같은 회색 얇은 선 (흰 테두리 없음). 선택하면 다른 구간처럼 강조한다
+  if (!sel && ((mode === 'status' && f.get('state') === '미작업') || (mode === 'count' && !f.get('count')))) return NETWORK_STYLE
   return [
     new Style({ stroke: new Stroke({ color: sel ? '#07154d' : 'rgba(255,255,255,0.9)', width: sel ? 11 : 8, lineCap: 'round' }), zIndex: sel ? 2 : 0 }),
     new Style({ stroke: new Stroke({ color, width: sel ? 6 : 5, lineCap: 'round' }), zIndex: sel ? 3 : 1 }),
