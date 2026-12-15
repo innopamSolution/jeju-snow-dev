@@ -147,6 +147,9 @@
 .legend__body .legend__hazard { gap: 6px; font-size: 10px; color: #222; }
 .legend__body .legend__priority svg { flex: none; }
 .legend__body .legend__hazard i { width: 16px; height: 8px; border-radius: 4px; opacity: .6; }
+.legend__body .legend__refreeze { gap: 6px; font-size: 10px; color: #222; }
+.legend__body .legend__refreeze i { position: relative; width: 16px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--c) 38%, transparent); }
+.legend__body .legend__refreeze i::after { content: ''; position: absolute; left: 1px; right: 1px; top: 3px; border-top: 2px dashed var(--c); }
 
 /* 우측 패널 */
 .side-panel {
@@ -397,12 +400,6 @@
   border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); z-index: 1;
 }
 .seg-dot:hover, .seg-dot.on { transform: scale(1.35); box-shadow: 0 0 0 3px rgba(55, 52, 143, .35); }
-.seg-dot .mk.refreeze {
-  position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
-  border: 2px dashed #dc2638; animation: spin 6s linear infinite, pulse 1.6s ease-in-out infinite; pointer-events: none;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes pulse { 50% { opacity: .45; } }
 .seg-dot .mk-tag { position: absolute; left: 14px; top: -16px; font-style: normal; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
 .seg-dot .mk-tag.habitual { background: #fff4d9; color: #dc7200; border: 1px solid #ffb020; top: 10px; }
 

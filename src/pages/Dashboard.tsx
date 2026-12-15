@@ -8,6 +8,7 @@ import type { Coordinate } from 'ol/coordinate.js'
 import type { Pixel } from 'ol/pixel.js'
 import type Polygon from 'ol/geom/Polygon.js'
 import LineString from 'ol/geom/LineString.js'
+import Point from 'ol/geom/Point.js'
 import Draw from 'ol/interaction/Draw.js'
 import type { DrawEvent } from 'ol/interaction/Draw.js'
 import VectorLayer from 'ol/layer/Vector.js'
@@ -32,7 +33,7 @@ import type { LonLat } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
 import { roadSensor } from '../data/roadSensor'
 import { alertStore } from '../data/alerts'
-import { refreezeSegCodes, warnSegCodes } from '../data/warnings'
+import { REFREEZE_COLOR, refreezeMarks, warnSegCodes } from '../data/warnings'
 import { useStore } from '../store'
 import { AXIS_BY_ID, HEAVY_TFVL, LINK_DISPLAY } from '../data/trafficAxes'
 import { PRIORITY_CHIPS, PRIORITY_ROUTES, PRIORITY_TIER, PRIORITY_TIERS } from '../data/priorityRoutes'
@@ -59,7 +60,7 @@ const MODES = [
 const NETWORK_COLOR = 'rgba(142,150,163,0.75)'
 const NETWORK_WIDTH = 1.9
 const LEGENDS: Record<string, { title: string; items: [string | null, string][] }> = {
-  status: { title: '구간', items: [[NETWORK_COLOR, '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료'], ...(NO_VEHICLE_DATA ? [] : [[null, '재결빙 주의'] as [null, string]])] },
+  status: { title: '구간', items: [[NETWORK_COLOR, '미작업'], ['#df7300', '제설 필요'], ['#ffb020', '진행'], ['#169c55', '완료']] }, // 재결빙 주의는 「구간 정보」 묶음으로 이동
   count: { title: '제설 횟수', items: [0, 1, 2, 3, 4, 5].map((n) => [COUNT_COLORS[Math.min(n, 5)], n === 5 ? '5회 이상' : n ? `${n}회` : '미작업']) },
   surface: { title: '도로상태', items: NO_VEHICLE_DATA ? [[SURFACE_NONE, '노면 정보 없음']] : Object.entries(SURFACE_COLORS).map(([k, c]) => [c, k]) },
 }
@@ -90,6 +91,8 @@ interface MapLayers {
   priority: LineLayer
   hazards: LineLayer
   hazardPick: LineLayer // 위험구간 목록에서 고른 도로 구간
+  refreezeHalo: LineLayer // 재결빙 주의 구간 — 등급색 헤일로 (본선 아래)
+  refreezeLine: LineLayer // 재결빙 주의 구간 — 점선 중심선 · 양끝 흰 점 (본선 위)
   trails: LineLayer
   clip: LineLayer // 재생 중인 작업 영상의 촬영 구간
   work: LineLayer // 작업 이력에서 고른 작업의 경로
@@ -116,7 +119,8 @@ export default function Dashboard() {
   // 알림 목록이 기준 — 위험 알림 카드에 나온 구간에만 대표 구간 마크를 찍는다
   const alerts = useStore(alertStore)
   const warnSegs = warnSegCodes(alerts)
-  const refreezeSegs = refreezeSegCodes(alerts)
+  const rfMarks = refreezeMarks(alerts)
+  const rfKey = [...rfMarks].map(([k, m]) => `${k}:${m.at}`).join('|')
   const [hazardSel, setHazardSel] = useState<string | null>(null) // 위험구간 목록에서 고른 행 (지도 띠 클릭과 공유)
   const [selected, setSelected] = useState<number | null>(null) // VEHICLES index
   const [sensorOpen, setSensorOpen] = useState(false) // 도로센서 정보 팝업
@@ -169,6 +173,8 @@ export default function Dashboard() {
       // 레이어를 켜지 않아도 위험 유형 색으로 강조 (켰을 때와 같은 선택 표기)
       const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('type') as string] ?? HAZARD_PICK_STYLE.결빙 })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
+      const refreezeHalo = new VectorLayer({ source: new VectorSource(), style: refreezeHaloStyle, visible: false, updateWhileAnimating: true, updateWhileInteracting: true })
+      const refreezeLine = new VectorLayer({ source: new VectorSource(), style: refreezeLineStyle, visible: false, updateWhileAnimating: true, updateWhileInteracting: true })
       const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
       const work = new VectorLayer({ source: new VectorSource(), style: (f) => (f.get('clip') ? WORK_CLIP_STYLE : f.get('snow') ? WORK_STYLE : WORK_MOVE_STYLE) })
       const measureLayer = new VectorLayer({
@@ -197,8 +203,9 @@ export default function Dashboard() {
           trails.getSource()!.addFeature(f)
         })
       })
-      layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, hazardPick, trails, clip, work, measureLayer }
-      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, routes, priority, traffic, hazards, hazardPick, trails, work, clip, measureLayer]
+      layerRefs.current = { base, cadastral, network, traffic, routes, priority, hazards, hazardPick, refreezeHalo, refreezeLine, trails, clip, work, measureLayer }
+      // 재결빙 헤일로는 본선(routes) 아래 → 작업 상태 색을 가리지 않는다. 점선 중심선·끝점은 위험구간 띠 위
+      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, refreezeHalo, routes, priority, traffic, hazards, hazardPick, refreezeLine, trails, work, clip, measureLayer]
     },
   })
 
@@ -252,6 +259,36 @@ export default function Dashboard() {
     routes.changed()
     trails.changed()
   }, [basemap, layers, tab, mode, selectedMapId, segCode])
+
+  // 재결빙 주의 구간 — 알림이 바뀌면 구간 선을 다시 만든다. 위험구간 띠와 겹치면 헤일로를 22px로 넓힌다
+  useEffect(() => {
+    const { refreezeHalo, refreezeLine, hazards } = layerRefs.current
+    const on = layers.has('재결빙 주의 구간') && !NO_VEHICLE_DATA
+    const hazOn = layers.has(HAZARD_LAYER)
+    refreezeHalo.setVisible(on)
+    refreezeLine.setVisible(on)
+    const hs = refreezeHalo.getSource()!
+    const ls = refreezeLine.getSource()!
+    hs.clear()
+    ls.clear()
+    if (!on) return
+    const hazGeoms = hazOn ? hazards.getSource()!.getFeatures().map((f) => f.getGeometry()!) : []
+    rfMarks.forEach((_m, code) => {
+      const e = refreezeEdge(code)
+      if (!e) return
+      const coords = e.map((c) => fromLonLat(c))
+      const line = new LineString(coords)
+      const overlap = hazGeoms.some((g) => coords.some((c) => { const q = g.getClosestPoint(c); return Math.hypot(q[0] - c[0], q[1] - c[1]) < 40 }))
+      const halo = new Feature(line)
+      halo.set('wide', overlap)
+      hs.addFeature(halo)
+      const center = new Feature(line.clone())
+      center.set('rf', true)
+      ls.addFeature(center)
+      ;[coords[0], coords[coords.length - 1]].forEach((c) => { const d = new Feature(new Point(c)); d.set('end', true); ls.addFeature(d) })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layers, rfKey])
 
   // 지도 가운데(우측 패널 제외) 좌표 → 행정구역 경로
   const size = mapRef.current?.getSize() ?? [1246, 919]
@@ -455,6 +492,7 @@ export default function Dashboard() {
   const island = true // 모든 제설 작업 레이어가 전체 노선 지도 위에서 동작
   const showEdgeLabels = mode === 'count' && !!hoverRoute // 노선에 마우스를 올렸을 때만 그 노선의 구간별 작업 횟수 라벨 (노면 상태는 색상 범례만)
   const showLayer = (l: string) => layers.has(l)
+  const showRefreeze = showLayer('재결빙 주의 구간') && !NO_VEHICLE_DATA
   const legend = LEGENDS[mode]
   const seg = findSegment(segCode)
   const vehiclesShown = VEHICLES_GEO.filter((v) => WORKING_MAP_IDS.has(v.id)) // 제설 중인 차량만
@@ -489,7 +527,7 @@ export default function Dashboard() {
           ) })}
         {/* 대표 구간 마크 — 위험 알림 카드(재결빙 위험 · 작업 누락 의심)에 나온 구간만. 누르면 구간 팝업(알림 목록은 열지 않는다)
             상습 결빙 구간 레이어를 켜면 알림 없는 상습 구간도 위치만 표시한다(누를 수 없음) */}
-        {SEGMENTS.filter((s) => warnSegs.has(s.code) || (s.habitual && showLayer('상습 결빙 구간'))).map((s) => {
+        {SEGMENTS.filter((s) => (warnSegs.has(s.code) || (s.habitual && showLayer('상습 결빙 구간')))).map((s) => {
           const p = px(segGeo(s))
           const linked = warnSegs.has(s.code)
           return (
@@ -502,7 +540,6 @@ export default function Dashboard() {
               title={`${segName(s)} · ${s.state}`}
               aria-label={segName(s)}
             >
-              {showLayer('재결빙 주의 구간') && refreezeSegs.has(s.code) && <i className="mk refreeze" />}
               {showLayer('상습 결빙 구간') && s.habitual && <em className="mk-tag habitual">상습</em>}
             </button>
           )
@@ -755,6 +792,12 @@ export default function Dashboard() {
                 {l}
               </span>
             ))}
+            {showRefreeze && (
+              <>
+                <p>구간 정보</p>
+                <span className="legend__refreeze"><i style={{ '--c': REFREEZE_COLOR } as CSSProperties} />재결빙 주의 구간</span>
+              </>
+            )}
             {showLayer(TRAFFIC_LAYER) && <p>주요 교통량 축</p>}
             {showLayer(TRAFFIC_LAYER) && <span className="legend__traffic"><i />교통량 많은 구간</span>}
             {showLayer(PRIORITY_LAYER) && (
@@ -870,6 +913,20 @@ function hazardStyle(f: FeatureLike) {
   const z: HazardItem = f.get('hazard')
   return HAZARD_STYLE[`${z.type}${z.grade}`]
 }
+
+// 재결빙 주의 구간 (GIS-009 확정안 + 12/15 보완)
+//   헤일로: 등급색 38% · 18px, 본선 아래. 위험구간 띠와 겹치면 22px로 넓혀 바깥 글로우처럼
+//   중심선: 등급색 2px 점선, 양끝 흰 점
+function refreezeEdge(code: string): LonLat[] | null {
+  const e = ROUTE_SEGMENTS.find((x) => x.code === code)
+  return (e && ROUTES.find((r) => r.name === e.route)?.edges[e.idx]) ?? null
+}
+const rfHalo = (w: number) => new Style({ stroke: new Stroke({ color: hexA(REFREEZE_COLOR, 0.38), width: w, lineCap: 'round', lineJoin: 'round' }) })
+const RF_HALO = { normal: rfHalo(18), wide: rfHalo(22) }
+const RF_LINE = new Style({ stroke: new Stroke({ color: REFREEZE_COLOR, width: 2, lineCap: 'butt', lineDash: [5, 4] }) })
+const RF_END = new Style({ image: new CircleStyle({ radius: 3.5, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: REFREEZE_COLOR, width: 1.5 }) }) })
+const refreezeHaloStyle = (f: FeatureLike) => (f.get('wide') ? RF_HALO.wide : RF_HALO.normal)
+const refreezeLineStyle = (f: FeatureLike) => (f.get('end') ? RF_END : RF_LINE)
 
 // 차량 진행 궤적 — 차량 쪽으로 갈수록 진한 꼬리선, 선택 차량은 브랜드색으로 강조 (UI-SIRS-001-01·04)
 function trailStyle(f: FeatureLike, { selectedMapId }: LiveState) {

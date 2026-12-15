@@ -46,3 +46,22 @@ export function warnCards(alerts: AlertItem[], jur = '전체'): WarnCards {
 // 지도 대표 구간 마크를 찍을 구간 — 위험 알림 카드에 나온 구간만
 export const warnSegCodes = (alerts: AlertItem[]) => new Set(alerts.filter(isWarnAlert).map((a) => a.seg))
 export const refreezeSegCodes = (alerts: AlertItem[]) => new Set(alerts.filter(isRefreezeAlert).map((a) => a.seg))
+
+// 재결빙 주의 구간 레이어 (Figma 912:18766) — 구간별 예상 재결빙 시각 · 남은 분. 등급 구분 없이 한 색
+//   기준 시각은 목업 고정값 (Figma 시안 K-12 10:40 → 65분)
+export const REFREEZE_NOW = '09:35'
+export const REFREEZE_COLOR = '#F93C65'
+export interface RefreezeMark { at: string | null; min: number | null }
+const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m }
+export function refreezeMarks(alerts: AlertItem[]): Map<string, RefreezeMark> {
+  const out = new Map<string, RefreezeMark>()
+  alerts.filter(isRefreezeAlert).forEach((a) => {
+    const at = predictAt(a) ?? null
+    const min = at ? Math.max(0, toMin(at) - toMin(REFREEZE_NOW)) : null // 시각 없음 = 이미 발생
+    const cur = out.get(a.seg)
+    // 같은 구간 알림이 여럿이면 더 급한 쪽 (발생 > 이른 시각)
+    if (cur && (cur.min === null || (min !== null && min >= cur.min))) return
+    out.set(a.seg, { at, min })
+  })
+  return out
+}
