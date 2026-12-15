@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -b",
-    "build": "tsc -b && vite build && cp dist/index.html dist/404.html",
+    "check:library": "node scripts/check-library.mjs",
+    "build": "npm run check:library && tsc -b && vite build && cp dist/index.html dist/404.html",
     "lint": "oxlint",
     "preview": "vite preview"
   },

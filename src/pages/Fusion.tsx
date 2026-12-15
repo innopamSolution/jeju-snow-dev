@@ -187,7 +187,7 @@ export default function Fusion() {
             <button
               key={r.id}
               className="fpin"
-              style={{ left: p[0] - r.pin.size / 2, top: p[1] - r.pin.size / 2, width: r.pin.size, height: r.pin.size, background: r.pin.color, fontSize: r.pin.size > 20 ? 11 : 9.5 }}
+              style={{ left: p[0] - r.pin.size / 2, top: p[1] - r.pin.size / 2, width: r.pin.size, height: r.pin.size, background: r.pin.color, fontSize: r.pin.size > 20 ? 11 : 10 }}
               onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
               aria-label={r.name}
             >

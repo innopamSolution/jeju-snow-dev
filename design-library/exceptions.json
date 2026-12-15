@@ -1,0 +1,106 @@
+{
+  "설명": "라이브러리 밖의 색을 일부러 쓰는 곳. 지도 데이터 범주색만 올린다. 화면 UI 색은 올리지 말고 라이브러리 색으로 바꾼다.",
+  "colors": [
+    {
+      "file": "src/data/geo.ts",
+      "colors": [
+        "#334155",
+        "#f97316",
+        "#0d9488",
+        "#7e22ce",
+        "#9aa3ae",
+        "#22c55e",
+        "#ec4899",
+        "#0ea5e9",
+        "#1447e6"
+      ],
+      "reason": "노면 상태·작업 횟수·위험 유형 지도 범주색"
+    },
+    {
+      "file": "src/data/priorityRoutes.ts",
+      "colors": [
+        "#1d2b7a",
+        "#5b6fe8"
+      ],
+      "reason": "제설 우선노선 노선색"
+    },
+    {
+      "file": "src/data/trafficAxes.ts",
+      "colors": [
+        "#e11d48",
+        "#9aa3ae"
+      ],
+      "reason": "교통량 축 소통 상태 색"
+    },
+    {
+      "file": "src/data/warnings.ts",
+      "colors": [
+        "#f93c65"
+      ],
+      "reason": "재결빙 주의 구간 레이어 확정안(Figma 912:18766)"
+    },
+    {
+      "file": "src/data/segments.ts",
+      "colors": [
+        "#8e96a3"
+      ],
+      "reason": "미작업 노선: 지도 기본망과 같은 회색"
+    },
+    {
+      "file": "src/data/dashboard.ts",
+      "colors": [
+        "#8e96a3"
+      ],
+      "reason": "미작업 노선: 지도 기본망과 같은 회색"
+    },
+    {
+      "file": "src/pages/Dashboard.tsx",
+      "colors": [
+        "#8e96a3"
+      ],
+      "reason": "상태 없는 노선(지도 선)"
+    },
+    {
+      "file": "src/pages/Fusion.tsx",
+      "colors": [
+        "#ec4899",
+        "#f97316"
+      ],
+      "reason": "노면 상태 지도 범주색(적설·슬러시)"
+    },
+    {
+      "file": "src/pages/dashboard/HazardList.tsx",
+      "colors": [
+        "#0284c7"
+      ],
+      "reason": "적설 범주색의 글자용 짙은 색"
+    },
+    {
+      "file": "src/components/VehicleIcon.tsx",
+      "colors": [
+        "#202224",
+        "#1447e6",
+        "#7e22ce",
+        "#00c2e0",
+        "#c6f135",
+        "#ff2db4"
+      ],
+      "reason": "차량 관할·차종 구분색(마커 아이콘 스펙 v3.1)"
+    },
+    {
+      "file": "src/pages/dashboard.css",
+      "colors": [
+        "#aad3df",
+        "#1d2b7a"
+      ],
+      "reason": "지도 바다 배경, 제설 우선노선 노선명 칩"
+    },
+    {
+      "file": "src/pages/fusion.css",
+      "colors": [
+        "#aad3df"
+      ],
+      "reason": "지도 바다 배경"
+    }
+  ]
+}

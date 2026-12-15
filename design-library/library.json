@@ -1,0 +1,723 @@
+{
+  "name": "제주 관리자 디자인 라이브러리",
+  "updated": "2026-12-15",
+  "source": "제주도_가이드 및 정적 퍼블리싱 (component.html/css 우선, designGuide_admin 보완)",
+  "figma": "https://www.figma.com/design/CcgpXBLfiH5OCuqcw6hTOD/?node-id=4-2",
+  "library": "https://claude.ai/artifact/ACPdfnnM1VeFXCaa5CFc2D",
+  "colors": {
+    "p50": "#f2f2fa",
+    "p100": "#e2e2f5",
+    "p200": "#c2c1eb",
+    "p300": "#9b98dc",
+    "p400": "#6f6bcd",
+    "p500": "#4d48b4",
+    "primary": "#37348f",
+    "p600": "#312f82",
+    "p700": "#26246b",
+    "p800": "#1c1a52",
+    "p900": "#111038",
+    "blue-50": "#eff6ff",
+    "blue-100": "#dbeafe",
+    "blue-200": "#bfdbfe",
+    "blue-300": "#93c5fd",
+    "blue-400": "#60a5fa",
+    "blue-500": "#3b82f6",
+    "blue-600": "#2563eb",
+    "blue-700": "#1d4ed8",
+    "blue-800": "#1e40af",
+    "blue-900": "#1e3a8a",
+    "g25": "#fcfcfd",
+    "g50": "#f8f8f8",
+    "g100": "#f2f4f7",
+    "g200": "#e4e7ec",
+    "g300": "#d0d5dd",
+    "g400": "#98a2b3",
+    "g500": "#667085",
+    "g700": "#344054",
+    "g900": "#101828",
+    "navy": "#07154d",
+    "lib-blue": "#2878ee",
+    "page": "#f4f4f4",
+    "risk-severe": "#dc2638",
+    "risk-severe-text": "#d92332",
+    "risk-alert": "#df7300",
+    "risk-alert-text": "#d97800",
+    "risk-caution": "#ffb020",
+    "risk-caution-text": "#8c6b00",
+    "risk-done": "#169c55",
+    "bg-surface": "#ffffff",
+    "bg-canvas": "#f5f5f5",
+    "bg-subtle": "#f2f4f7",
+    "bg-brand": "#312f82",
+    "bg-brand-pressed": "#26246b",
+    "bg-brand-dark": "#111038",
+    "bg-brand-subtle": "#f2f2fa",
+    "bg-secondary": "#2878ee",
+    "bg-secondary-pressed": "#236ad1",
+    "bg-accent-subtle": "#eff6ff",
+    "bg-disabled": "#d5d5d5",
+    "bg-input-disabled": "#f1f1f1",
+    "bg-input-readonly": "#f8f8f8",
+    "bg-field-disabled": "#eeeeee",
+    "bg-inverse": "#050505",
+    "bg-overlay-button": "#808080",
+    "bg-table-header": "#f0f1f4",
+    "bg-row-even": "#f8f8f8",
+    "bg-row-selected": "#e7f1ff",
+    "bg-row-hover": "#f7f7f7",
+    "bg-tooltip": "#111038",
+    "bg-notification": "#ef4444",
+    "bg-control-off": "#dddddf",
+    "bg-control-on": "#3b82f6",
+    "bg-control-on-hover": "#2457d6",
+    "bg-control-off-hover": "#a9aaad",
+    "bg-control-disabled": "#d0d0d0",
+    "bg-chip-default": "#f2f4f7",
+    "bg-chip-disabled": "#e4e7ec",
+    "bg-gray": "#e2e3e8",
+    "bg-gray-pressed": "#cfd1d8",
+    "bg-navy": "#07154d",
+    "bg-navy-pressed": "#040d33",
+    "bg-label-hover": "#f6f6f8",
+    "bg-label-disabled": "#e8e8ee",
+    "bg-round-disabled": "#dddddd",
+    "bg-lnb-toggle": "#151515",
+    "bg-paste-zone": "#f2f2fa",
+    "text-primary": "#101828",
+    "text-strong": "#111111",
+    "text-default": "#222222",
+    "text-secondary": "#555555",
+    "text-helper": "#777777",
+    "text-placeholder": "#999999",
+    "text-disabled": "#8a8a8a",
+    "text-muted": "#667085",
+    "text-on-brand": "#ffffff",
+    "text-brand": "#312f82",
+    "text-accent": "#2563eb",
+    "text-accent-pressed": "#1d4ed8",
+    "text-error": "#ef3d45",
+    "text-success": "#1684d6",
+    "text-gray-button": "#333333",
+    "text-count": "#ff5a16",
+    "text-tab-hover": "#666666",
+    "text-breadcrumb": "#3a3a3a",
+    "text-nav-mobile": "#070c4b",
+    "text-button-disabled": "#929292",
+    "text-button-accent": "#2878ee",
+    "border-default": "#d0d5dd",
+    "border-input": "#b8b8b8",
+    "border-focus": "#111111",
+    "border-error": "#ff4d55",
+    "border-success": "#3589ff",
+    "border-accent": "#3b82f6",
+    "border-accent-pressed": "#2563eb",
+    "border-disabled": "#9e9e9e",
+    "border-divider": "#e4e7ec",
+    "border-brand": "#312f82",
+    "border-hover": "#667085",
+    "border-brand-dark": "#111038",
+    "border-navy": "#07154d",
+    "border-selected": "#4d48b4",
+    "border-gis-focus": "#7c92ff",
+    "border-breadcrumb-select": "#999999",
+    "border-paste-zone": "#9b98dc",
+    "border-control": "#bfc3c9",
+    "border-control-hover": "#92969d",
+    "border-button-disabled": "#c8c8c8",
+    "border-button-outline": "#c9ccd6",
+    "border-button-accent": "#2878ee",
+    "status-minor": "#16a05d",
+    "status-minor-subtle": "#e5faed",
+    "status-minor-border": "#48d987",
+    "status-warning": "#dc7200",
+    "status-warning-subtle": "#fff4d9",
+    "status-warning-border": "#ffb020",
+    "status-danger": "#d92338",
+    "status-danger-subtle": "#ffe7e8",
+    "status-danger-border": "#ff8a91",
+    "status-info": "#3b82f6",
+    "status-brand": "#312f82",
+    "status-neutral": "#9198a5",
+    "status-complete": "#5064cf",
+    "badge-danger-bg": "#ffe8e9",
+    "badge-danger-fg": "#d92332",
+    "badge-warning-bg": "#fff1d7",
+    "badge-warning-fg": "#d97800",
+    "badge-caution-bg": "#fff5ce",
+    "badge-caution-fg": "#8c6b00",
+    "badge-mild-bg": "#e9f8ef",
+    "badge-mild-fg": "#169c55",
+    "badge-vehicle-bg": "#edf4ff",
+    "badge-vehicle-fg": "#3979ee",
+    "badge-complete-bg": "#f0edff",
+    "badge-complete-fg": "#4b43a3",
+    "badge-neutral-bg": "#ededf0",
+    "badge-neutral-fg": "#6b6b73",
+    "badge-blue": "#e7f1ff",
+    "badge-blue-fg": "#2878ee",
+    "badge-green": "#e8f8ee",
+    "badge-green-fg": "#168d4e",
+    "badge-orange": "#ffead8",
+    "badge-orange-fg": "#c65d00",
+    "badge-red": "#ffe4e7",
+    "badge-red-fg": "#c92031",
+    "badge-magenta": "#f8e7f4",
+    "badge-magenta-fg": "#ac3c8e",
+    "badge-purple": "#eee9ff",
+    "badge-purple-fg": "#6546c7",
+    "badge-yellow": "#fff5ce",
+    "badge-yellow-fg": "#8c6b00",
+    "badge-etc": "#ededf0",
+    "badge-etc-fg": "#6b6b73",
+    "badge-counter-bg": "#7a7a7a",
+    "badge-desc-bg": "#f4f4f6",
+    "badge-desc-fg": "#344054",
+    "pin-default": "#37348f",
+    "pin-danger": "#ef233c",
+    "pin-warning": "#e88800",
+    "pin-minor": "#16a05d",
+    "lnb-bg": "#111111",
+    "lnb-item": "#202020",
+    "lnb-item-active": "#312f82",
+    "lnb-text": "#dddddd",
+    "lnb-icon": "#aaaaaa",
+    "lnb-dot": "#6f6bcd",
+    "lnb-border": "#555555",
+    "legend-good": "#17a259",
+    "legend-normal": "#17a259",
+    "legend-inspect": "#e18100",
+    "legend-replace": "#d92332",
+    "step-bg": "#f4f5f7",
+    "step-upcoming": "#a6a6a6",
+    "table-th-bg": "#f0f1f4",
+    "table-total-bg": "#f0effa",
+    "tooltip-compact-bg": "#111038",
+    "progress-track": "#f2f4f7",
+    "progress-fill": "#312f82",
+    "feedback-bg": "#f8f8f8",
+    "feedback-border": "#e4e7ec",
+    "segment-bg": "#f6f6f8",
+    "sheet-handle": "#d0d3df"
+  },
+  "sourceColors": [
+    "#000000",
+    "#16a34a",
+    "#18a95b",
+    "#225b9d",
+    "#292929",
+    "#2a2a2a",
+    "#39348d",
+    "#444444",
+    "#4a4a4a",
+    "#6258c6",
+    "#888888",
+    "#8b8b8b",
+    "#9d2932",
+    "#9dc5ff",
+    "#a7a7a7",
+    "#b8b4e6",
+    "#b8bec9",
+    "#bfc0c3",
+    "#c8ccd4",
+    "#c9c9c9",
+    "#cfe5ff",
+    "#d47a00",
+    "#d62233",
+    "#e53935",
+    "#e5e7eb",
+    "#e9f2ff",
+    "#eeeeef",
+    "#f1f1f2",
+    "#f4a000",
+    "#f59e0b",
+    "#f6f7f9",
+    "#f7f7f8",
+    "#fafafa",
+    "#fef3f2",
+    "#ff5b00",
+    "#ff7a00",
+    "#ffd7da"
+  ],
+  "fontSizes": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    18,
+    20,
+    22,
+    24,
+    32,
+    44
+  ],
+  "components": [
+    {
+      "name": "버튼 공통",
+      "selector": ".btn",
+      "rules": {
+        "min-height": "38px",
+        "min-width": "100px",
+        "padding": "8px 12px",
+        "border-radius": "6px",
+        "font-size": "12px",
+        "font-weight": "800"
+      }
+    },
+    {
+      "name": "버튼 Large",
+      "selector": ".btn--lg",
+      "rules": {
+        "min-height": "46px",
+        "min-width": "128px",
+        "font-size": "13px"
+      }
+    },
+    {
+      "name": "버튼 Small",
+      "selector": ".btn--sm",
+      "rules": {
+        "min-height": "32px",
+        "min-width": "92px",
+        "padding": "6px 9px",
+        "font-size": "10px"
+      }
+    },
+    {
+      "name": "버튼 Primary",
+      "selector": ".btn--primary",
+      "rules": {
+        "background": "{p600}",
+        "color": "{bg-surface}"
+      }
+    },
+    {
+      "name": "버튼 Gray",
+      "selector": ".btn--gray",
+      "rules": {
+        "background": "{bg-gray}",
+        "color": "{text-gray-button}"
+      }
+    },
+    {
+      "name": "버튼 Navy",
+      "selector": ".btn--navy",
+      "rules": {
+        "background": "{navy}",
+        "color": "{bg-surface}"
+      }
+    },
+    {
+      "name": "버튼 Outline",
+      "selector": ".btn--outline",
+      "rules": {
+        "border-color": "{border-button-outline}",
+        "background": "{bg-surface}",
+        "color": "{text-default}"
+      }
+    },
+    {
+      "name": "버튼 Blue",
+      "selector": ".btn--blue",
+      "rules": {
+        "background": "{lib-blue}"
+      }
+    },
+    {
+      "name": "버튼 Blue Outline",
+      "selector": ".btn--blue-outline",
+      "rules": {
+        "border-color": "{lib-blue}",
+        "color": "{lib-blue}"
+      }
+    },
+    {
+      "name": "버튼 비활성",
+      "selector": ".btn:disabled",
+      "rules": {
+        "border-color": "{border-button-disabled}",
+        "background": "{bg-disabled}",
+        "color": "{text-button-disabled}"
+      }
+    },
+    {
+      "name": "선택 상자",
+      "selector": ".dropdown",
+      "rules": {
+        "height": "42px",
+        "border": "1px solid {border-input}",
+        "border-radius": "7px",
+        "font-size": "13px"
+      }
+    },
+    {
+      "name": "선택 상자 Small",
+      "selector": ".dropdown--sm",
+      "rules": {
+        "height": "34px",
+        "font-size": "12px"
+      }
+    },
+    {
+      "name": "검색",
+      "selector": ".search",
+      "rules": {
+        "height": "42px",
+        "border": "1px solid {border-input}",
+        "border-radius": "7px"
+      }
+    },
+    {
+      "name": "검색 Small",
+      "selector": ".search--sm",
+      "rules": {
+        "height": "34px"
+      }
+    },
+    {
+      "name": "날짜",
+      "selector": ".calendar",
+      "rules": {
+        "height": "42px",
+        "border": "1px solid {border-input}",
+        "border-radius": "7px",
+        "font-size": "13px"
+      }
+    },
+    {
+      "name": "체크박스·라디오",
+      "selector": ".check",
+      "rules": {
+        "width": "20px",
+        "height": "20px",
+        "border": "1px solid {border-control}"
+      }
+    },
+    {
+      "name": "체크박스 선택",
+      "selector": ".check.on",
+      "rules": {
+        "background": "{bg-control-on}"
+      }
+    },
+    {
+      "name": "라디오 선택",
+      "selector": ".radio.on",
+      "rules": {
+        "border": "5px solid {bg-control-on}"
+      }
+    },
+    {
+      "name": "토글",
+      "selector": ".switch",
+      "rules": {
+        "width": "42px",
+        "height": "23px",
+        "background": "{bg-control-off}"
+      }
+    },
+    {
+      "name": "토글 켜짐",
+      "selector": ".switch.on",
+      "rules": {
+        "background": "{bg-control-on}"
+      }
+    },
+    {
+      "name": "등급 배지",
+      "selector": ".grade",
+      "rules": {
+        "min-height": "21px",
+        "padding": "3px 7px",
+        "border-radius": "4px",
+        "font-size": "10px",
+        "font-weight": "800"
+      }
+    },
+    {
+      "name": "등급 배지 심각",
+      "selector": ".grade--danger",
+      "rules": {
+        "background": "{badge-danger-bg}",
+        "color": "{badge-danger-fg}"
+      }
+    },
+    {
+      "name": "등급 배지 경계",
+      "selector": ".grade--warning",
+      "rules": {
+        "background": "{badge-warning-bg}",
+        "color": "{badge-warning-fg}"
+      }
+    },
+    {
+      "name": "등급 배지 주의",
+      "selector": ".grade--caution",
+      "rules": {
+        "background": "{badge-caution-bg}",
+        "color": "{badge-caution-fg}"
+      }
+    },
+    {
+      "name": "등급 배지 완료",
+      "selector": ".grade--mild",
+      "rules": {
+        "background": "{badge-mild-bg}",
+        "color": "{badge-mild-fg}"
+      }
+    },
+    {
+      "name": "등급 배지 대기",
+      "selector": ".grade--vehicle",
+      "rules": {
+        "background": "{badge-vehicle-bg}",
+        "color": "{badge-vehicle-fg}"
+      }
+    },
+    {
+      "name": "등급 배지 확인",
+      "selector": ".grade--complete",
+      "rules": {
+        "background": "{badge-complete-bg}",
+        "color": "{badge-complete-fg}"
+      }
+    },
+    {
+      "name": "등급 배지 종료",
+      "selector": ".grade--neutral",
+      "rules": {
+        "background": "{badge-neutral-bg}",
+        "color": "{badge-neutral-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지",
+      "selector": ".pbadge",
+      "rules": {
+        "min-height": "24px",
+        "padding": "4px 9px",
+        "border-radius": "999px",
+        "font-size": "10px"
+      }
+    },
+    {
+      "name": "컬러 배지 red",
+      "selector": ".tone-red",
+      "rules": {
+        "background": "{badge-red}",
+        "color": "{badge-red-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지 orange",
+      "selector": ".tone-orange",
+      "rules": {
+        "background": "{badge-orange}",
+        "color": "{badge-orange-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지 yellow",
+      "selector": ".tone-yellow",
+      "rules": {
+        "background": "{badge-yellow}",
+        "color": "{badge-yellow-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지 green",
+      "selector": ".tone-green",
+      "rules": {
+        "background": "{badge-green}",
+        "color": "{badge-green-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지 blue",
+      "selector": ".tone-blue",
+      "rules": {
+        "background": "{badge-blue}",
+        "color": "{badge-blue-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지 magenta",
+      "selector": ".tone-magenta",
+      "rules": {
+        "background": "{badge-magenta}",
+        "color": "{badge-magenta-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지 purple",
+      "selector": ".tone-purple",
+      "rules": {
+        "background": "{badge-purple}",
+        "color": "{badge-purple-fg}"
+      }
+    },
+    {
+      "name": "컬러 배지 etc",
+      "selector": ".tone-etc",
+      "rules": {
+        "background": "{badge-etc}",
+        "color": "{badge-etc-fg}"
+      }
+    },
+    {
+      "name": "밑줄 탭",
+      "selector": ".tabs-line button",
+      "rules": {
+        "font-size": "14px",
+        "color": "{g500}"
+      }
+    },
+    {
+      "name": "상태 칩",
+      "selector": ".chips button",
+      "rules": {
+        "min-height": "38px",
+        "padding": "5px 13px",
+        "border-radius": "999px",
+        "font-size": "13px"
+      }
+    },
+    {
+      "name": "상태 칩 선택",
+      "selector": ".chips button.on",
+      "rules": {
+        "border-color": "{p600}"
+      }
+    },
+    {
+      "name": "건수 탭",
+      "selector": ".count-tabs button",
+      "rules": {
+        "padding": "9px 16px",
+        "border-radius": "10px",
+        "font-size": "14px"
+      }
+    },
+    {
+      "name": "알약 탭",
+      "selector": ".pill",
+      "rules": {
+        "padding": "7px 16px",
+        "border-radius": "999px",
+        "font-size": "14px"
+      }
+    },
+    {
+      "name": "알약 탭 선택",
+      "selector": ".pill.on",
+      "rules": {
+        "background": "{navy}",
+        "color": "{bg-surface}"
+      }
+    },
+    {
+      "name": "페이지 번호",
+      "selector": ".pager button",
+      "rules": {
+        "min-width": "34px",
+        "height": "34px",
+        "border-radius": "5px",
+        "font-size": "14px"
+      }
+    },
+    {
+      "name": "표 셀",
+      "selector": ".ltable td",
+      "rules": {
+        "height": "48px",
+        "padding": "10px 12px"
+      }
+    },
+    {
+      "name": "표 머리",
+      "selector": ".ltable thead th",
+      "rules": {
+        "height": "56px",
+        "background": "{bg-table-header}"
+      }
+    },
+    {
+      "name": "표 선택 행",
+      "selector": ".ltable tbody tr.selected > *",
+      "rules": {
+        "background": "{bg-row-selected}"
+      }
+    },
+    {
+      "name": "툴팁",
+      "selector": ".ltip",
+      "rules": {
+        "border-radius": "6px",
+        "background": "{p900}",
+        "font-size": "12px"
+      }
+    },
+    {
+      "name": "왼쪽 메뉴",
+      "selector": ".lnb",
+      "rules": {
+        "width": "240px",
+        "background": "{lnb-bg}"
+      }
+    },
+    {
+      "name": "왼쪽 메뉴 항목",
+      "selector": ".lnb__item",
+      "rules": {
+        "min-height": "44px",
+        "padding": "9px 13px",
+        "border-radius": "999px",
+        "background": "{lnb-item}",
+        "color": "{lnb-text}",
+        "font-size": "14px"
+      }
+    },
+    {
+      "name": "왼쪽 메뉴 선택",
+      "selector": ".lnb__item.active",
+      "rules": {
+        "background": "{lnb-item-active}",
+        "color": "{bg-surface}"
+      }
+    },
+    {
+      "name": "상단 영역",
+      "selector": ".topbar",
+      "rules": {
+        "height": "52px"
+      }
+    },
+    {
+      "name": "알림 건수",
+      "selector": ".bell__count",
+      "rules": {
+        "background": "{bg-notification}",
+        "font-size": "9px"
+      }
+    },
+    {
+      "name": "지도 도구 버튼",
+      "selector": ".tool",
+      "rules": {
+        "width": "38px",
+        "height": "38px",
+        "border-radius": "8px"
+      }
+    },
+    {
+      "name": "팝업",
+      "selector": ".lmodal",
+      "rules": {
+        "border-radius": "15px"
+      }
+    }
+  ]
+}
