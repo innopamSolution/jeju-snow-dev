@@ -132,7 +132,9 @@ export const SURFACE_COLORS: Record<string, string> = { 오류: '#334155', 건�
 // 적설·결빙 위험구간 (UI-SIRS-001-006) — 도로 라인 위 반투명 띠: 색 = 위험 유형, 굵기 = 위험 등급
 // from·to 는 via 구간 번호로 적고, 아래에서 실제 링크 구간(edges) 번호 범위로 바꾼다
 export const HAZARD_COLORS: Record<string, string> = { 적설: '#0ea5e9', 결빙: '#1447e6' }
-export const HAZARD_WIDTH: Record<string, number> = { 심각: 16, 경계: 12, 주의: 8 }
+// 위험구간 선 굵기 — 등급과 무관하게 동일. 기본 노선(흰 테두리 포함 8px)보다 1px 굵게. 색(적설/결빙 유형)은 그대로
+export const HAZARD_LINE_WIDTH = 9
+export const HAZARD_WIDTH: Record<string, number> = { 심각: HAZARD_LINE_WIDTH, 경계: HAZARD_LINE_WIDTH, 주의: HAZARD_LINE_WIDTH }
 export interface HazardZone {
   route: string
   from: number
