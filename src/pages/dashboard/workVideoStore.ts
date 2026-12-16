@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { VEHICLES_GEO, clipPathBehind, clipPathOnRoad } from '../../data/geo'
+import { clipPathOnRoad } from '../../data/geo'
+import { vehicleTrail } from '../../data/vehicleMotion'
 import type { LonLat } from '../../data/geo'
 import type { Vehicle } from '../../data/dashboard'
 import snowplow01 from '../../assets/video/snowplow-01.mp4'
@@ -78,9 +79,8 @@ export function requestClip(vehicle: Vehicle) {
       timers.delete(name)
       if (Math.random() < 0.25) return patchCur(name, { req: 'fail' })
       const { clips } = currentWork(db, name)
-      const geo = VEHICLES_GEO.find((g) => g.id === vehicle.mapId)
-      // 먼저 받은 영상일수록 차량 뒤쪽 구간 (차량이 앞으로 진행했다고 보고)
-      const path = geo ? clipPathBehind(geo.road, geo.at, Math.max(0, 2.4 - clips.length * 0.8)) : []
+      // 촬영 구간 = 영상을 받은 때 차량이 방금 지나온 약 0.6km
+      const path = vehicle.mapId != null ? vehicleTrail(vehicle.mapId, 0.6) : []
       const id = ++seq
       const clip: Clip = { id, at: hhmm(14 * 60 + 41 + clips.length * 5), path, video: CLIP_VIDEOS[(id - 1) % CLIP_VIDEOS.length] }
       patchCur(name, { clips: [clip, ...clips], req: null, fresh: clip.id })

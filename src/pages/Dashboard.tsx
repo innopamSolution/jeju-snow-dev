@@ -22,12 +22,13 @@ import VehicleIcon, { JUR_COLORS, vehicleLabel, vehicleTypeColor } from '../comp
 import { Checkbox, Radio } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
 import { HAZARD_GRADES, HAZARD_LIST, VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
+import { advanceVehicles, vehicleAt, vehicleFlip, vehicleHeading, vehicleTrail } from '../data/vehicleMotion'
 import type { HazardItem } from '../data/dashboard'
 import { hazardRowLines } from '../data/hazardRoute'
 import { NO_VEHICLE_DATA } from '../data/demo'
 import {
   CCTV_GEO, COUNT_COLORS, SURFACE_NONE, HAZARD_COLORS, HAZARD_WIDTH, JEJU_CENTER, ROUTES, SURFACE_COLORS,
-  ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
+  ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo,
 } from '../data/geo'
 import type { LonLat } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
@@ -197,9 +198,9 @@ export default function Dashboard() {
       })))
       // 차량 진행 궤적: 지나온 경로를 잘게 나눠 차량 쪽으로 갈수록 진해지게 그린다
       VEHICLES_GEO.filter((v) => WORKING_MAP_IDS.has(v.id)).forEach((v) => {
-        splitPath(vehicleTrack(v).trail.map((c) => fromLonLat(c)), 12).forEach((seg, i, all) => {
+        splitPath(vehicleTrail(v.id).map((c) => fromLonLat(c)), TRAIL_PARTS).forEach((seg, i, all) => {
           const f = new Feature(new LineString(seg))
-          f.setProperties({ vehicle: v.id, fade: (i + 1) / all.length })
+          f.setProperties({ vehicle: v.id, part: i, fade: (i + 1) / all.length })
           trails.getSource()!.addFeature(f)
         })
       })
@@ -479,7 +480,7 @@ export default function Dashboard() {
     setMode('surface')
     setSensorOpen(true)
     setSensorDrag({ x: 0, y: 0 })
-    flyTo(g.at, Math.max(mapRef.current?.getView().getZoom() ?? 11, 11.5))
+    flyTo(vehicleAt(g.id), Math.max(mapRef.current?.getView().getZoom() ?? 11, 11.5))
   }
   const selectMapVehicle = (mapId: number) => {
     const idx = VEHICLES.findIndex((v) => v.mapId === mapId)
@@ -496,13 +497,62 @@ export default function Dashboard() {
   const legend = LEGENDS[mode]
   const seg = findSegment(segCode)
   const vehiclesShown = VEHICLES_GEO.filter((v) => WORKING_MAP_IDS.has(v.id)) // 제설 중인 차량만
-  const zoomLevel = mapRef.current?.getView().getZoom() ?? 10.3
   void tick // 지도 이동 시 다시 그리기
 
   const px = (lonlat: LonLat): Pixel => pixelOf(lonlat) ?? [-999, -999]
   const segPx = seg && px(segGeo(seg))
   const selGeo = vehiclesShown.find((v) => v.id === selectedMapId)
-  const selPx = selGeo && px(selGeo.at)
+  const selPx = selGeo && px(vehicleAt(selGeo.id))
+
+  // 차량 마커 위치·방향 — 지금 이동 위치 기준. 화면을 그릴 때와 아래 이동 루프가 함께 쓴다
+  // left/top 은 픽셀 단위로 끊겨 보여 transform 으로 옮긴다
+  const vehicleTransform = (id: number) => {
+    const view = mapRef.current?.getView()
+    const p = px(vehicleAt(id))
+    const [from, to] = vehicleHeading(id, HEADING_PX * kmPerPx(view?.getResolution()))
+    const a = px(from)
+    const b = px(to)
+    const rot = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
+    const scale = Math.min(1.4, Math.max(0.75, 0.75 + ((view?.getZoom() ?? 10.3) - 10) * 0.12))
+    // 왼쪽으로 향하면 위아래를 뒤집어 차량이 거꾸로 보이지 않게 (Figma 측면뷰 마커)
+    return `translate(${p[0]}px, ${p[1]}px) translate(-50%, -50%) rotate(${rot}deg) scale(${scale}, ${scale * vehicleFlip(id, rot)})`
+  }
+  const selTransform = selPx ? `translate(${selPx[0]}px, ${selPx[1]}px)` : undefined
+
+  // 제설 중인 차량 이동 — 마커는 매 프레임 DOM 만 옮기고(화면 전체를 다시 그리지 않는다), 궤적은 0.5초마다 따라온다
+  const vehEls = useRef(new Map<number, HTMLButtonElement>())
+  const ringEl = useRef<HTMLSpanElement>(null)
+  const labelEl = useRef<HTMLSpanElement>(null)
+  const moveVehicles = () => {
+    vehEls.current.forEach((el, id) => { el.style.transform = vehicleTransform(id) })
+    if (selectedMapId == null) return
+    const p = px(vehicleAt(selectedMapId))
+    ;[ringEl.current, labelEl.current].forEach((el) => { if (el) el.style.transform = `translate(${p[0]}px, ${p[1]}px)` })
+  }
+  const moveRef = useRef(moveVehicles)
+  moveRef.current = moveVehicles
+  useEffect(() => {
+    if (!WORKING_MAP_IDS.size) return
+    // '동작 줄이기'를 켠 사용자에게는 부드러운 이동 대신 1초마다 위치만 갱신한다
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let raf = 0
+    let last = performance.now()
+    let trailAt = last
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop)
+      if (calm.matches && now - last < 1000) return
+      // 다른 창에 있다 돌아와도 차량이 건너뛰지 않게 한 번에 가는 시간을 제한
+      advanceVehicles(Math.min((now - last) / 1000, calm.matches ? 1 : 0.1), kmPerPx(mapRef.current?.getView().getResolution()))
+      last = now
+      moveRef.current()
+      if (now - trailAt < 500) return
+      trailAt = now
+      const parts = new Map([...WORKING_MAP_IDS].map((id) => [id, splitPath(vehicleTrail(id).map((c) => fromLonLat(c)), TRAIL_PARTS)]))
+      layerRefs.current.trails.getSource()!.getFeatures().forEach((f) => (f.getGeometry() as LineString).setCoordinates(parts.get(f.get('vehicle'))![f.get('part')]))
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [mapRef])
 
   return (
     <div className={`dash${panelOpen ? '' : ' panel-closed'}${tool ? ' measuring' : ''}`}>
@@ -554,22 +604,19 @@ export default function Dashboard() {
             </span>
           )
         }))}
-        {selPx && tab === 'vehicles' && island && <span className="veh-ring" style={{ left: selPx[0], top: selPx[1] }} />}
-        {vehiclesShown.map((v) => {
-          const t = vehicleTrack(v)
-          const p = px(v.at)
-          const a = px(t.from)
-          const b = px(t.to)
-          const rot = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
-          const scale = Math.min(1.4, Math.max(0.75, 0.75 + (zoomLevel - 10) * 0.12))
-          // 왼쪽으로 향하면 위아래를 뒤집어 차량이 거꾸로 보이지 않게 (Figma 측면뷰 마커)
-          const flip = Math.abs(rot) > 90 ? -1 : 1
-          return (
-            <button key={v.id} className="veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${scale}, ${scale * flip})` }} onClick={() => selectMapVehicle(v.id)} title={`${v.id}호 · ${v.type} · ${v.road}`}>
-              <VehicleIcon type={v.type} color={vehicleTypeColor(v.type)} />
-            </button>
-          )
-        })}
+        {selPx && tab === 'vehicles' && island && <span className="veh-ring" ref={ringEl} style={{ transform: selTransform }} />}
+        {vehiclesShown.map((v) => (
+          <button
+            key={v.id}
+            ref={(el) => { if (el) vehEls.current.set(v.id, el); else vehEls.current.delete(v.id) }}
+            className="veh"
+            style={{ transform: vehicleTransform(v.id) }}
+            onClick={() => selectMapVehicle(v.id)}
+            title={`${v.id}호 · ${v.type} · ${v.road}`}
+          >
+            <VehicleIcon type={v.type} color={vehicleTypeColor(v.type)} />
+          </button>
+        ))}
         {workView && (() => {
           const s = px(workView.path[0])
           const e = px(workView.path[workView.path.length - 1])
@@ -604,7 +651,7 @@ export default function Dashboard() {
           )
         })()}
         {selPx && tab === 'vehicles' && island && (
-          <span className="veh-label" style={{ left: selPx[0] + 20, top: selPx[1] - 15 }}>
+          <span className="veh-label" ref={labelEl} style={{ transform: selTransform }}>
             <i style={{ background: JUR_COLORS[selectedVehicle!.jur] ?? JUR_COLORS.도청 }} />
             {vehicleLabel(selectedVehicle!)}
           </span>
@@ -735,7 +782,7 @@ export default function Dashboard() {
 
       {/* 도로센서 정보 팝업 — 선택 차량의 노면센서 측정값 (UI-001-03-01). 제설 작업·노면 레이어를 바꿔도 닫기 전까지 유지 */}
       {sensorOpen && selGeo && tab === 'vehicles' && (() => {
-        const r = roadSensor(selGeo)
+        const r = roadSensor({ ...selGeo, at: vehicleAt(selGeo.id) }) // 이동 중인 지금 위치 기준
         const sc = SURFACE_COLORS[r.surface]
         // 우측 패널 바로 옆에 띄우고, 머리글을 끌어 옮길 수 있다
         return (
@@ -924,6 +971,12 @@ const RF_LINE = new Style({ stroke: new Stroke({ color: REFREEZE_COLOR, width: 2
 const RF_END = new Style({ image: new CircleStyle({ radius: 3.5, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: REFREEZE_COLOR, width: 1.5 }) }) })
 const refreezeHaloStyle = (f: FeatureLike) => (f.get('wide') ? RF_HALO.wide : RF_HALO.normal)
 const refreezeLineStyle = (f: FeatureLike) => (f.get('end') ? RF_END : RF_LINE)
+
+// 차량 이동 표시
+const TRAIL_PARTS = 12 // 궤적을 나눠 점점 진하게 그리는 조각 수
+const HEADING_PX = 14 // 진행 방향을 재는 앞뒤 거리(화면 픽셀)
+// 웹 메르카토르 해상도(m/px) → 제주 위도의 실제 km/px
+const kmPerPx = (resolution = 124) => (resolution * Math.cos((JEJU_CENTER[1] * Math.PI) / 180)) / 1000
 
 // 차량 진행 궤적 — 차량 쪽으로 갈수록 진한 꼬리선, 선택 차량은 브랜드색으로 강조 (UI-SIRS-001-01·04)
 function trailStyle(f: FeatureLike, { selectedMapId }: LiveState) {

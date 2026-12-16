@@ -306,12 +306,6 @@ function cutBack(path: LonLat[], end: number, skipKm: number, km: number): LonLa
   }
   return out.reverse()
 }
-// 진행 중인 작업 영상 — 차량 위치에서 skipKm 뒤까지 촬영된 약 0.6km 구간
-export function clipPathBehind(road: string, at: LonLat, skipKm: number, km = 0.6): LonLat[] {
-  const path = ROUTES.find((r) => r.name === road)?.coords
-  if (!path) return []
-  return cutBack(path, nearestVertex(path, at), skipKm, km)
-}
 // 지난 작업 영상 — 노선 위 임의(seed) 지점의 약 0.6km 구간
 export function clipPathOnRoad(road: string, seed: number, km = 0.6): LonLat[] {
   const path = ROUTES.find((r) => r.name === road)?.coords
