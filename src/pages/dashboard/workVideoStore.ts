@@ -2,6 +2,10 @@ import { useSyncExternalStore } from 'react'
 import { VEHICLES_GEO, clipPathBehind, clipPathOnRoad } from '../../data/geo'
 import type { LonLat } from '../../data/geo'
 import type { Vehicle } from '../../data/dashboard'
+import snowplow01 from '../../assets/video/snowplow-01.mp4'
+import snowplow01Poster from '../../assets/video/snowplow-01.jpg'
+import snowplow02 from '../../assets/video/snowplow-02.mp4'
+import snowplow02Poster from '../../assets/video/snowplow-02.jpg'
 
 // 작업 영상 (목업) — 진행 중인 작업에서 [작업 영상 호출]로 차량 단말의 영상을 받아 작업에 저장한다.
 // · 수신은 오래 걸리거나 실패할 수 있다 → 받는 동안에는 추가 요청 불가, [수신 중지]로 취소
@@ -9,10 +13,21 @@ import type { Vehicle } from '../../data/dashboard'
 // · 패널·탭을 옮겨도 수신이 이어지도록 상태와 타이머를 모듈에 둔다 (새로고침하면 초기화)
 
 export const CLIP_SEC = 60
+export interface ClipVideo {
+  src: string
+  poster: string // 영상을 불러오는 동안 보이는 첫 장면
+}
+// 작업 영상 (목업) — 제설차 전방 영상 2종을 진행 중인 작업·작업 이력이 번갈아 함께 쓴다. 길이는 CLIP_SEC(60초)에 맞춰 둔 파일
+// 파일은 재생을 시도할 때만 불러온다 (VideoPlayer)
+const CLIP_VIDEOS: ClipVideo[] = [
+  { src: snowplow01, poster: snowplow01Poster },
+  { src: snowplow02, poster: snowplow02Poster },
+]
 export interface Clip {
   id: number
   at: string // 녹화 시각 HH:MM
   path: LonLat[] // 촬영 구간 (지도 표시용)
+  video?: ClipVideo // 없으면 플레이어는 화면 그라데이션만 보여 준다
 }
 export type ClipReq = 'loading' | 'fail' | null
 interface CurrentWork {
@@ -66,7 +81,8 @@ export function requestClip(vehicle: Vehicle) {
       const geo = VEHICLES_GEO.find((g) => g.id === vehicle.mapId)
       // 먼저 받은 영상일수록 차량 뒤쪽 구간 (차량이 앞으로 진행했다고 보고)
       const path = geo ? clipPathBehind(geo.road, geo.at, Math.max(0, 2.4 - clips.length * 0.8)) : []
-      const clip = { id: ++seq, at: hhmm(14 * 60 + 41 + clips.length * 5), path }
+      const id = ++seq
+      const clip: Clip = { id, at: hhmm(14 * 60 + 41 + clips.length * 5), path, video: CLIP_VIDEOS[(id - 1) % CLIP_VIDEOS.length] }
       patchCur(name, { clips: [clip, ...clips], req: null, fresh: clip.id })
     }, 4000 + Math.random() * 3000),
   )
@@ -97,6 +113,7 @@ export function historyClips(d: Db, name: string, work: { id: number; from: stri
     id: -(work.id * 10 + i + 1),
     at: hhmm(h * 60 + m + 7 + i * 11),
     path: clipPathOnRoad(work.road, work.id * 7 + i * 3 + name.length),
+    video: CLIP_VIDEOS[(work.id + i) % CLIP_VIDEOS.length],
   })).reverse() // 최신순
 }
 export function removeHistoryClip(name: string, work: { id: number; from: string; road: string }, id: number) {

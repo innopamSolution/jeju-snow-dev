@@ -16,6 +16,7 @@ import WorkTimeline from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
 import { CLIP_SEC, currentWork, historyClips, removeHistoryClip, useWorkVideo } from './workVideoStore'
+import type { ClipVideo } from './workVideoStore'
 
 // UI-001-04-02·04·05 차량 현황 조회 — 목록의 상태 버튼 → 현재 작업(진행 중인 작업 또는 작업 지시 · 작업 영상 호출·재생·삭제),
 // 이력 버튼 → 작업 이력(종료된 작업만, 저장 영상 펼쳐 재생 · 크게 보기). 두 화면은 섞지 않는다
@@ -83,7 +84,7 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
   const seed = useMemo(() => [...vehicle.name].reduce((h, c) => h + c.charCodeAt(0), 0), [vehicle.name])
   // 펼친 작업 → 지도에 작업 경로 · 시작 · 종료 · 이벤트 신고 지점 (접거나 화면을 떠나면 지운다)
   const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
-  const [big, setBig] = useState<string | null>(null) // 크게 보기 제목
+  const [big, setBig] = useState<{ title: string; video?: ClipVideo } | null>(null) // 크게 보기 제목 · 영상
   const videos = useWorkVideo()
   const openRow = mode === 'history' ? list.find((w) => w.id === open && !(vehicle.status === 'working' && w.id === 0)) : undefined
   const openClips = openRow ? historyClips(videos, vehicle.name, openRow) : []
@@ -127,7 +128,7 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
             <Steps steps={[['지시', '14:20:08', 'done'], ['제설 시작', '14:32:05', 'done'], ['제설 종료', '진행 중 · 18분째', 'current']]} />
             <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} />
             <small className="vh__memo">전달 메모 : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>
-            <WorkVideo vehicle={vehicle} onClipView={onClipView} onExpand={(c) => setBig(`${vehicle.name} (${vehicle.type}) · 진행 중인 작업 · ${c.at} 작업 영상`)} />
+            <WorkVideo vehicle={vehicle} onClipView={onClipView} onExpand={(c) => setBig({ title: `${vehicle.name} (${vehicle.type}) · 진행 중인 작업 · ${c.at} 작업 영상`, video: c.video })} />
           </div>
         ) : order ? (
           <div className="vh__now vh__now--work">
@@ -196,7 +197,7 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
                         playReq={playReq}
                         onDelete={(id) => removeHistoryClip(vehicle.name, r, id)}
                         onClipView={onClipView}
-                        onExpand={(c) => setBig(`${vehicle.name} (${vehicle.type}) · ${r.date} ${c.at} · ${r.road}`)}
+                        onExpand={(c) => setBig({ title: `${vehicle.name} (${vehicle.type}) · ${r.date} ${c.at} · ${r.road}`, video: c.video })}
                       />
                     )}
                     <div className="vh-prog">
@@ -214,8 +215,9 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
       {adding && <AddOrder onClose={() => setAdding(false)} onSend={(t) => { onAddOrder(t); setAdding(false) }} />}
       {big && (
         <VideoModal
-          title={big}
+          title={big.title}
           duration={CLIP_SEC}
+          video={big.video}
           onClose={() => setBig(null)}
         />
       )}
@@ -223,16 +225,21 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
   )
 }
 
-// 영상 플레이어 — 진행 중인 작업에 실시간 영상이 있으면 vplayer__screen 에 표출(연동 미정), 저장 영상은 일시정지 상태로 열리고, 재생하면 진행 막대가 움직인다 (목업: 영상 대신 화면 그라데이션)
+// 영상 플레이어 — 진행 중인 작업에 실시간 영상이 있으면 vplayer__screen 에 표출(연동 미정), 저장 영상은 일시정지 상태로 열리고, 재생하면 진행 막대가 움직인다 (영상 파일이 없으면 화면 그라데이션)
 interface VideoPlayerProps {
   duration: number
+  video?: ClipVideo // 있으면 재생 위치는 실제 영상 시각을 따른다
   onExpand?: () => void
   autoPlay?: boolean // 열자마자 재생 (방금 받은 작업 영상)
   onState?: (pos: number, playing: boolean) => void // 재생 위치(초)·재생 여부
 }
-export function VideoPlayer({ duration, onExpand, autoPlay = false, onState }: VideoPlayerProps) {
+export function VideoPlayer({ duration, video, onExpand, autoPlay = false, onState }: VideoPlayerProps) {
   const [playing, setPlaying] = useState(autoPlay)
   const [pos, setPos] = useState(0)
+  // 영상 파일은 처음 재생을 시도할 때 불러온다 — 열어만 두면 내려받지 않음
+  const [called, setCalled] = useState(autoPlay)
+  if (playing && !called) setCalled(true)
+  const el = useRef<HTMLVideoElement>(null)
   const report = useRef(onState)
   useEffect(() => {
     report.current = onState
@@ -241,19 +248,41 @@ export function VideoPlayer({ duration, onExpand, autoPlay = false, onState }: V
     report.current?.(pos, playing)
   }, [pos, playing])
   useEffect(() => {
-    if (!playing) return
+    const v = el.current
+    if (!v) return
+    if (!playing) return v.pause()
+    // 브라우저가 재생을 막거나 파일을 못 읽으면 일시정지 상태로 되돌린다 (재생 직후 멈춘 경우의 AbortError 는 무시)
+    v.play().catch((e: DOMException) => e.name !== 'AbortError' && setPlaying(false))
+  }, [playing])
+  useEffect(() => {
+    if (!playing || video) return
     const t = setInterval(() => setPos((p) => (p + 1 >= duration ? (setPlaying(false), duration) : p + 1)), 1000)
     return () => clearInterval(t)
-  }, [playing, duration])
+  }, [playing, duration, video])
   const pct = (pos / duration) * 100
   const seek = (e: MouseEvent<HTMLSpanElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
-    setPos(Math.round(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * duration))
+    const to = Math.round(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * duration)
+    setPos(to)
+    if (el.current) el.current.currentTime = to
   }
 
   return (
     <div className={`vplayer${playing ? ' playing' : ''}`}>
       <div className="vplayer__screen" onClick={() => setPlaying((p) => !p)}>
+        {video && called && (
+          <video
+            ref={el}
+            src={video.src}
+            poster={video.poster}
+            muted
+            playsInline
+            preload="auto"
+            onLoadedMetadata={(e) => { if (pos > 0 && pos < duration) e.currentTarget.currentTime = pos }} // 재생 전에 옮겨 둔 위치부터
+            onTimeUpdate={(e) => setPos(Math.min(duration, Math.floor(e.currentTarget.currentTime)))}
+            onEnded={() => { setPlaying(false); setPos(duration) }}
+          />
+        )}
         {!playing && (
           <span className="vplayer__big" aria-hidden>
             <img src={A.icPlayBrand} alt="" />
@@ -281,7 +310,7 @@ export function VideoPlayer({ duration, onExpand, autoPlay = false, onState }: V
 }
 
 // 팝업 · 영상 크게 보기 (UI-001-04-03) — 닫기(✕) 또는 ESC 시 목록으로 복귀
-export function VideoModal({ title, duration, onClose }: { title: string; duration: number; onClose: () => void }) {
+export function VideoModal({ title, duration, video, onClose }: { title: string; duration: number; video?: ClipVideo; onClose: () => void }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', esc)
@@ -295,7 +324,7 @@ export function VideoModal({ title, duration, onClose }: { title: string; durati
           <button onClick={onClose} aria-label="닫기"><Icon name="close" /></button>
         </div>
         <div className="vmodal__body">
-          <VideoPlayer duration={duration} />
+          <VideoPlayer duration={duration} video={video} />
         </div>
       </div>
     </div>,

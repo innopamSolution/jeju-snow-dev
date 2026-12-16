@@ -132,6 +132,7 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, playReq, onD
     <VideoPlayer
       key={clip.id}
       duration={CLIP_SEC}
+      video={clip.video}
       autoPlay={clip.id === autoId}
       onExpand={() => onExpand(clip)}
       onState={(pos, playing) => {
