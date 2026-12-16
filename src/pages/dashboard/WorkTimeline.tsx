@@ -19,7 +19,7 @@ const LIFT_GAP = 9 // 이 간격(%)보다 가까운 이벤트 칩은 한 단 위
 export interface EventReport { code: EventCode; at: number; km: number; text: string }
 // 차량 단말 이벤트 신고 (목업) — 진행 중인 작업 중에 신고된 것만. 신고가 없는 차량은 표시하지 않는다.
 const EVENTS: Record<string, EventReport[]> = {
-  '11호차': [
+  '9965': [
     { code: 'ICE', at: 16 * 60 + 4, km: 0.8, text: '그늘 구간 노면 결빙' },
     { code: 'PTH', at: 24 * 60 + 43, km: 1.6, text: '1차로 지름 약 40cm' },
     { code: 'ROCK', at: 27 * 60 + 12, km: 2.0, text: '갓길 낙석, 통행 지장 없음' },
