@@ -519,7 +519,7 @@ export default function Dashboard() {
   }
   const selTransform = selPx ? `translate(${selPx[0]}px, ${selPx[1]}px)` : undefined
 
-  // 제설 중인 차량 이동 — 마커는 매 프레임 DOM 만 옮기고(화면 전체를 다시 그리지 않는다), 궤적은 0.5초마다 따라온다
+  // 진행중 구간의 차량 이동 (vehicleMotion) — 마커는 매 프레임 DOM 만 옮기고(화면 전체를 다시 그리지 않는다), 궤적은 0.5초마다 따라온다
   const vehEls = useRef(new Map<number, HTMLButtonElement>())
   const ringEl = useRef<HTMLSpanElement>(null)
   const labelEl = useRef<HTMLSpanElement>(null)
