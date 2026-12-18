@@ -27,34 +27,35 @@
 .fcard__line b.tag { font-size: 10px; }
 .fcard__line span { font-size: 10px; color: #999; }
 
-.rank__list { flex: none; width: 339px; height: 360px; overflow-y: auto; scrollbar-width: thin; }
-.rank-row { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 10px; border-bottom: 1px solid var(--g200); background: #fff; position: relative; }
+.rank__legend { display: flex; align-items: center; justify-content: space-between; margin-top: -10px; }
+.rank__legend small { font-size: 11px; color: #777; }
+.rank__legend i.goal { width: 2px; height: 10px; border-radius: 0; background: #ff4d55; }
+.rank__list { display: flex; flex-direction: column; border-top: 1px solid var(--g200); }
+.rank-row { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px 8px 10px; border-bottom: 1px solid var(--g200); background: #fff; position: relative; }
 .rank-row.top { background: var(--g100); }
 .rank-row.top::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--p600); }
-.rank-row > small { width: 11px; text-align: center; font-size: 10px; color: var(--g400); }
-.rank-row__info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.rank-row__info p { display: flex; align-items: center; gap: 6px; }
-.rank-row__info b { font-size: 11px; color: #222; }
-
-.rank-row__info small { font-size: 10px; color: #999; }
-.rank-row__bar { position: relative; display: flex; width: 180px; height: 6px; border-radius: 3px; background: #f1f1f1; }
+.rank-row > small { width: 14px; flex: none; text-align: center; font-size: 11px; font-weight: 600; color: var(--g500); }
+.rank-row__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.rank-row__info p { margin: 0; display: flex; align-items: center; gap: 6px; }
+.rank-row__info b { font-size: 12px; color: #222; white-space: nowrap; }
+.rank-row__info small { font-size: 10px; color: #777; }
+.rank-row__bar { position: relative; display: flex; width: 100%; height: 6px; border-radius: 3px; background: #f1f1f1; }
 .rank-row__bar i:first-child { border-radius: 3px 0 0 3px; }
 .rank-row__bar i:nth-child(2) { border-radius: 0 3px 3px 0; }
-.rank-row__bar i.goal { position: absolute; left: 135px; top: -2px; width: 1.5px; height: 10px; background: #ff4d55; }
-.rank-row__val { display: flex; align-items: baseline; gap: 2px; white-space: nowrap; }
+.rank-row__bar i.goal { position: absolute; top: -2px; width: 2px; height: 10px; margin-left: -1px; background: #ff4d55; border-radius: 0; }
+.rank-row__val { margin: 0 0 0 auto; display: flex; align-items: baseline; gap: 2px; white-space: nowrap; flex: none; }
 .rank-row__val b { font-size: 18px; }
 .rank-row__val small { font-size: 10px; }
 
-.weak__rows { flex: none; display: flex; flex-direction: column; height: 254px; }
-.weak-row { flex: 1; display: flex; align-items: center; gap: 15px; padding: 2px 8px; border-radius: 8px; text-align: left; background: #f4f5f7; border-bottom: 1px solid #fff; }
-.weak-row:last-child { border-bottom: 0; }
-.weak-row.on { background: var(--p50); box-shadow: inset 0 0 0 1.5px #312f82; }
-.weak-row:hover:not(.on) { background: rgba(0, 0, 0, .03); }
-.weak-row > small { font-size: 11px; color: #222; }
-.weak-row__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.weak__rows { display: flex; flex-direction: column; gap: 6px; }
+.weak-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 8px; text-align: left; background: #f4f5f7; border: 1px solid transparent; }
+.weak-row.on { background: var(--p50); border-color: #312f82; }
+.weak-row:hover:not(.on) { background: #eceef2; }
+.weak-row > i { width: 18px; height: 18px; flex: none; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
+.weak-row__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .weak-row__main .pbadge { flex: none; }
-.weak-row__main b { font-size: 12px; color: #222; white-space: nowrap; }
-.weak-row strong { font-size: 18px; margin-left: auto; white-space: nowrap; }
+.weak-row__main b { font-size: 12px; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.weak-row strong { flex: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
 @keyframes halo { 50% { opacity: .55; } }
 
 /* ── 교차 분석 지도 (OpenLayers) ─────────────── */
@@ -175,7 +176,6 @@
 @media (max-width: 1279px) {
   .fcond { position: relative; left: auto; top: auto; right: auto; flex-wrap: wrap; order: -1; }
   .fside { position: relative; right: auto; top: auto; bottom: auto; width: auto; overflow: visible; border: 1px solid var(--border-divider); border-radius: 8px; box-shadow: none; }
-  .fside .rank__list { width: 100%; }
 }
 @media (max-width: 767px) {
   .fcond__field, .fcond__field .dropdown { width: 100% !important; }

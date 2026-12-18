@@ -84,7 +84,7 @@ const gradeOf = (min: number) => (min <= 45 ? '우수' : min <= 60 ? '양호' : 
 const RESPONSE: [name: string, go: number, spray: number][] = [
   ['1100도로', 9, 25], ['평화로', 12, 29], ['5·16도로', 15, 37], ['번영로', 14, 41], ['비자림로', 22, 41], ['일주동로', 26, 44], ['남조로', 31, 52],
 ]
-const PX_PER_MIN = 2.25 // 목표 60분 = 135px
+const RANK_SCALE = 90 // 막대 전체 폭 = 90분 (목표 60분은 2/3 지점)
 type FusionRoad = (typeof ROADS)[number]
 
 export default function Fusion() {
@@ -363,48 +363,62 @@ export default function Fusion() {
           </>
         ) : (
           <>
-            <div className="fside__head fside__head--sm">
+            <p className="fside__basis">2025.12.01 ~ 2026.02.28 · 주요 노선 {RESPONSE.length}개 · 총 대응시간 = 출동 + 살포 · 목표 60분</p>
+            <div className="fside__head">
               <p className="fside__title">제설 대응시간 분석</p>
               <button className="fside__sort" onClick={() => setSort((x) => (x === 'asc' ? 'desc' : 'asc'))}>{sort === 'asc' ? '빠른 순 ↑' : '느린 순 ↓'}</button>
             </div>
+            <div className="rank__legend">
+              <span className="fside__legend">
+                <span><i style={{ background: '#9b98dc' }} />출동</span>
+                <span><i style={{ background: '#312f82' }} />살포</span>
+                <span><i className="goal" />목표 60분</span>
+              </span>
+              <small>단위: 분</small>
+            </div>
             <div className="rank__list">
               {response.map(([name, go, spray], i) => {
-                const grade = gradeOf(go + spray)
+                const total = go + spray
+                const grade = gradeOf(total)
                 return (
-                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} · 총 ${go + spray}분 (${grade}) · 목표 60분`}>
+                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} · 총 ${total}분 (${grade}) · 목표 60분`}>
                     <small>{i + 1}</small>
                     <div className="rank-row__info">
                       <p><b>{name}</b><em className={`pbadge ${GRADE[grade][0]}`}>{grade}</em></p>
-                      <small>출동 {go}분 + 살포 {spray}분</small>
                       <span className="rank-row__bar">
-                        <i style={{ width: go * PX_PER_MIN, background: '#9b98dc' }} />
-                        <i style={{ width: spray * PX_PER_MIN, background: '#312f82' }} />
-                        <i className="goal" />
+                        <i style={{ width: `${(go / RANK_SCALE) * 100}%`, background: '#9b98dc' }} />
+                        <i style={{ width: `${(spray / RANK_SCALE) * 100}%`, background: '#312f82' }} />
+                        <i className="goal" style={{ left: `${(60 / RANK_SCALE) * 100}%` }} />
                       </span>
+                      <small>출동 {go}분 + 살포 {spray}분</small>
                     </div>
                     <p className="rank-row__val" style={{ color: GRADE[grade][1] }}>
-                      <b>{go + spray}</b>
+                      <b>{total}</b>
                       <small>분</small>
                     </p>
                   </div>
                 )
               })}
             </div>
-            <div className="fside__head fside__head--sm">
+            <p className="fside__note">판정 · 우수 45분 이하 · 양호 60분 이하(목표) · 주의 75분 이하 · 미흡 75분 초과</p>
+            <hr className="fside__hr" />
+            <div className="fside__head">
               <p className="fside__title">미제설 취약 구간 교차 분석</p>
+              <small>미조치 시간 순</small>
             </div>
             <div className="weak__rows">
               {weak.map((r) => (
                 <button key={r.id} className={`weak-row${sel === r.id ? ' on' : ''}`} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))} aria-pressed={sel === r.id}>
-                  <small>{r.id}</small>
+                  <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
                   <span className="weak-row__main">
-                    <em className={`pbadge ${ISSUE_BADGE[r.issue]}`}>{r.issue}</em>
                     <b>{r.name}</b>
+                    <em className={`pbadge ${ISSUE_BADGE[r.issue]}`}>{r.issue}</em>
                   </span>
                   <strong style={{ color: r.hot ? '#d92332' : '#8c6b00' }}>{r.pending}</strong>
                 </button>
               ))}
             </div>
+            <p className="fside__note">번호 = 지도 마커 번호 · 행을 누르면 지도에서 해당 구간 카드를 강조합니다</p>
           </>
         )}
       </aside>
