@@ -123,6 +123,8 @@ export default function Dashboard() {
   const rfMarks = refreezeMarks(alerts)
   const rfKey = [...rfMarks].map(([k, m]) => `${k}:${m.at}`).join('|')
   const [hazardSel, setHazardSel] = useState<string | null>(null) // 위험구간 목록에서 고른 행 (지도 띠 클릭과 공유)
+  // 고른 위험구간의 구간 카드 위치 · 그 자리 노선 구간 코드 (제설 상태·위험요소·강수량을 가져온다)
+  const [hazardAt, setHazardAt] = useState<{ at: LonLat; code: string | null } | null>(null)
   const [selected, setSelected] = useState<number | null>(null) // VEHICLES index
   const [sensorOpen, setSensorOpen] = useState(false) // 도로센서 정보 팝업
   const [sensorDrag, setSensorDrag] = useState({ x: 0, y: 0 }) // 팝업을 끌어 옮긴 거리
@@ -223,7 +225,7 @@ export default function Dashboard() {
       // 노선 구간 하나를 고르면 그 구간 정보 팝업
       // 위험구간 띠가 노선 위에 겹쳐 있으므로 띠를 먼저 본다
       const z = layerRefs.current.hazards.getVisible() && hit(e.pixel)
-      if (z) { setTab('dashboard'); hazardRowRef.current(z, false); return }
+      if (z) { setTab('dashboard'); hazardRowRef.current(z, false, toLonLat(e.coordinate) as LonLat); return }
       if (NO_VEHICLE_DATA) return // 알림 없음 — 구간 정보 팝업도 없다
       const code = hitEdge(e.pixel)
       if (code) { setSegCode(code); setTab('dashboard'); return }
@@ -382,7 +384,7 @@ export default function Dashboard() {
 
   // 위험구간 목록 행(또는 지도의 띠) 선택 → 해당 도로 구간을 강조하며 그 구간으로 이동 (레이어는 켜지 않는다)
   // 지도에서 띠를 누른 경우(move=false)는 지도를 움직이지 않고 목록에서 그 행만 선택한다. 목록에서 같은 행을 다시 누르면 해제
-  const showHazardRow = (row: HazardItem, move = true) => {
+  const showHazardRow = (row: HazardItem, move = true, clickAt?: LonLat) => {
     const src = layerRefs.current.hazardPick.getSource()!
     src.clear()
     // 목록에서 이미 고른 행을 한 번 더 누르면 선택 해제
@@ -391,6 +393,11 @@ export default function Dashboard() {
     setHazardSel(row.id)
     setSegCode(null)
     lines.forEach((l) => { const f = new Feature(new LineString(l.map((c) => fromLonLat(c)))); f.set('grade', row.grade); src.addFeature(f) })
+    // 구간 카드(Figma 760:17147) 자리 — 지도에서 누른 곳, 목록에서 골랐으면 가장 긴 링크의 가운데
+    const longest = lines.reduce<LonLat[] | null>((b, l) => (!b || l.length > b.length ? l : b), null)
+    const at = clickAt ?? (longest ? longest[Math.floor(longest.length / 2)] : admDongCenter(row.dong))
+    const near = at && layerRefs.current.routes.getSource()!.getClosestFeatureToCoordinate(fromLonLat(at))
+    setHazardAt(at ? { at, code: (near?.get('code') as string | undefined) ?? null } : null)
     if (!move) return
     if (isMobile) setPanelOpen(false)
     if (!lines.length) {
@@ -402,6 +409,12 @@ export default function Dashboard() {
   }
   const hazardRowRef = useRef(showHazardRow)
   hazardRowRef.current = showHazardRow
+  // 노선 구간 팝업을 열면 위험구간 선택(강조·구간 카드)은 닫는다 — 카드는 한 번에 하나
+  useEffect(() => {
+    if (!segCode) return
+    layerRefs.current.hazardPick.getSource()!.clear()
+    setHazardSel(null)
+  }, [segCode])
   // 대시보드 탭을 벗어나면 목록이 사라지므로 선택·강조를 지운다
   useEffect(() => {
     if (tab === 'dashboard') return
@@ -496,11 +509,14 @@ export default function Dashboard() {
   const showRefreeze = showLayer('재결빙 주의 구간') && !NO_VEHICLE_DATA
   const legend = LEGENDS[mode]
   const seg = findSegment(segCode)
+  const hazardRow = hazardSel ? HAZARD_LIST.flatMap((g) => g.rows).find((r) => r.id === hazardSel) ?? null : null
+  const hazardSeg = hazardAt && findSegment(hazardAt.code)
   const vehiclesShown = VEHICLES_GEO.filter((v) => WORKING_MAP_IDS.has(v.id)) // 제설 중인 차량만
   void tick // 지도 이동 시 다시 그리기
 
   const px = (lonlat: LonLat): Pixel => pixelOf(lonlat) ?? [-999, -999]
   const segPx = seg && px(segGeo(seg))
+  const hazardPx = hazardRow && hazardAt && !seg ? px(hazardAt.at) : null
   const selGeo = vehiclesShown.find((v) => v.id === selectedMapId)
   const selPx = selGeo && px(vehicleAt(selGeo.id))
 
@@ -779,6 +795,46 @@ export default function Dashboard() {
           )}
         </div>
       )}
+
+      {/* 위험구간 구간 카드 (Figma 760:17147) — 위험구간 목록 행이나 지도 띠를 고르면 그 자리에 연다
+          판정 근거인 노면온도 · 제설제 잔류는 아래 상자, 기온·습도는 기상현황 줄에 */}
+      {hazardRow && hazardPx && tab === 'dashboard' && (() => {
+        const w = hazardSeg ? segWeather(hazardSeg) : null
+        const state = hazardSeg?.state
+        return (
+          <div className="seg-pop" style={{ left: hazardPx[0], top: hazardPx[1] }}>
+            <span className="seg-pop__icon">
+              <img src={A.icObserve} alt="" />
+            </span>
+            <dl>
+              <dt>구간</dt>
+              <dd><b>{hazardRow.road} · {hazardRow.dong}</b></dd>
+              <dt>제설 상태</dt>
+              <dd>{state ? <b style={{ color: STATE_COLOR[state] }}>{state === '진행중' ? '진행' : state}</b> : '-'}</dd>
+              <dt>재결빙 위험</dt>
+              <dd><b style={{ color: RISK_COLOR[hazardRow.grade] }}>{hazardRow.grade}</b></dd>
+              <dt>위험요소</dt>
+              <dd><b className="seg-pop__hazard">{hazardSeg?.hazard ?? '-'}</b></dd>
+              <dt>기상현황</dt>
+              <dd className="seg-pop__wx">{hazardRow.air.toFixed(1)}℃ · {hazardRow.sky}{w ? ` · 습도 ${w.hum}%` : ''}</dd>
+              {w && (
+                <>
+                  <dt>강수·적설량</dt>
+                  <dd className="seg-pop__wx">강수량 {w.rain}mm<br />신적설 {w.snow}cm</dd>
+                </>
+              )}
+            </dl>
+            <button className="seg-pop__close" onClick={() => { layerRefs.current.hazardPick.getSource()!.clear(); setHazardSel(null) }} aria-label="닫기"><Icon name="close" /></button>
+            <div className="seg-pop__refreeze">
+              <b>재결빙 위험 구간</b>
+              <p>
+                <span>노면온도 <em className="cold">{hazardRow.surface.toFixed(1)}</em> ℃</span>
+                <span>제설제 잔류 <em className="hot">{hazardRow.salt}</em> %</span>
+              </p>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* 도로센서 정보 팝업 — 선택 차량의 노면센서 측정값 (UI-001-03-01). 제설 작업·노면 레이어를 바꿔도 닫기 전까지 유지 */}
       {sensorOpen && selGeo && tab === 'vehicles' && (() => {
