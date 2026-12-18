@@ -208,7 +208,7 @@
 .hz-tools { display: flex; gap: 6px; }
 .hz-tools .dropdown { flex: 1 1 0; min-width: 0; padding: 0 6px 0 10px; }
 .hz-table { border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #fff; }
-.hz-row { position: relative; display: grid; grid-template-columns: minmax(0, 76px) 52px 42px 32px 53px 32px; gap: 4px; align-items: center; width: 100%; padding: 6px 10px; border-top: 1px solid var(--g200); font-size: 12px; text-align: left; border-radius: 0; }
+.hz-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 54px 44px 52px; gap: 4px; align-items: center; width: 100%; padding: 6px 10px; border-top: 1px solid var(--g200); font-size: 12px; text-align: left; border-radius: 0; }
 .hz-row:hover { background: rgba(0, 0, 0, .03); }
 .hz-row.sel { background: rgba(56, 103, 232, 0.08); }
 .hz-row.sel::before { content: ''; position: absolute; left: 0; top: -1px; bottom: 0; width: 3px; background: var(--accent); }
@@ -217,12 +217,11 @@
 .hz-row > b { font-weight: 700; color: #222; }
 .hz-row > b.hz-temp { color: #2563eb; }
 .hz-row > b.hz-low { color: #d92332; }
-.hz-row:not(.hz-row--th) > span:nth-child(5) { font-size: 11px; color: #444; white-space: nowrap; }
-.hz-row > .hz-type { font-size: 11px; font-weight: 500; white-space: nowrap; }
 .hz-seg { display: flex; flex-direction: column; gap: 1px; padding-left: 8px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .hz-seg > span { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .hz-seg > span > i { position: relative; width: 12px; height: 10px; flex: none; display: grid; align-items: center; }
-.hz-seg > span > i > i { width: 12px; border-radius: 4px; }
+.hz-seg > span > i > i { width: 12px; height: 5px; border-radius: 4px; } /* 굵기는 등급과 무관하게 같다 · 색 = 대응등급 */
+.hz-seg > span > .hz-snow { width: 20px; height: 20px; flex: none; margin: -3px 0 -3px -2px; } /* 라이브러리 Weather/snow · 지도 칩 크기 */
 .hz-seg b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #222; }
 .hz-seg small { padding-left: 16px; font-size: 11px; color: #999; overflow: hidden; text-overflow: ellipsis; }
 .hz-body { flex: 1 1 0; min-height: 374px; overflow-y: auto; scrollbar-width: none; }

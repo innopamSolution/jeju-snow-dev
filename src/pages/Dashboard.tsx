@@ -21,13 +21,13 @@ import { A } from '../assets'
 import VehicleIcon, { JUR_COLORS, vehicleLabel, vehicleTypeColor } from '../components/VehicleIcon'
 import { Checkbox, Radio } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
-import { HAZARD_GRADES, HAZARD_LIST, VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
+import { HAZARD_GRADE_STYLE, HAZARD_GRADES, HAZARD_LIST, VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
 import { advanceVehicles, vehicleAt, vehicleFlip, vehicleHeading, vehicleTrail } from '../data/vehicleMotion'
 import type { HazardItem } from '../data/dashboard'
 import { hazardRowLines } from '../data/hazardRoute'
 import { NO_VEHICLE_DATA } from '../data/demo'
 import {
-  CCTV_GEO, COUNT_COLORS, SURFACE_NONE, HAZARD_COLORS, HAZARD_WIDTH, JEJU_CENTER, ROUTES, SURFACE_COLORS,
+  CCTV_GEO, COUNT_COLORS, SURFACE_NONE, HAZARD_WIDTH, JEJU_CENTER, ROUTES, SURFACE_COLORS,
   ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo,
 } from '../data/geo'
 import type { LonLat } from '../data/geo'
@@ -68,7 +68,7 @@ const LEGENDS: Record<string, { title: string; items: [string | null, string][] 
 const HAZARD_LAYER = '적설·결빙 위험구간'
 const TRAFFIC_LAYER = '주요 교통량 축'
 const PRIORITY_LAYER = '제설 우선노선'
-const HAZARD_LEGEND = Object.entries(HAZARD_COLORS)
+const HAZARD_LEGEND = HAZARD_GRADES.map((g) => [g, HAZARD_GRADE_STYLE[g].line] as const)
 const STATE_LINE: Record<string, string> = { 미작업: NETWORK_COLOR, '제설 필요': '#df7300', 진행중: '#ffb020', 완료: '#169c55' }
 const PANEL_DESKTOP = 426
 const mq = (q: string) => typeof window !== 'undefined' && window.matchMedia(q).matches
@@ -171,8 +171,8 @@ export default function Dashboard() {
         updateWhileInteracting: true,
       })
       const hazards = new VectorLayer({ source: new VectorSource(), style: hazardStyle, updateWhileAnimating: true, updateWhileInteracting: true })
-      // 레이어를 켜지 않아도 위험 유형 색으로 강조 (켰을 때와 같은 선택 표기)
-      const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('type') as string] ?? HAZARD_PICK_STYLE.결빙 })
+      // 레이어를 켜지 않아도 대응등급 색으로 강조 (켰을 때와 같은 선택 표기)
+      const hazardPick = new VectorLayer({ source: new VectorSource(), style: (f) => HAZARD_PICK_STYLE[f.get('grade') as string] ?? HAZARD_PICK_STYLE.심각 })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
       const refreezeHalo = new VectorLayer({ source: new VectorSource(), style: refreezeHaloStyle, visible: false, updateWhileAnimating: true, updateWhileInteracting: true })
       const refreezeLine = new VectorLayer({ source: new VectorSource(), style: refreezeLineStyle, visible: false, updateWhileAnimating: true, updateWhileInteracting: true })
@@ -237,7 +237,7 @@ export default function Dashboard() {
       const edge = !z && !NO_VEHICLE_DATA && hitEdge(e.pixel)
       const r = !edge && !z && hitTraffic(e.pixel)
       map.getTargetElement()!.style.cursor = edge || z || r ? 'pointer' : ''
-      const tip = z ? `${z.road} · ${z.dong} · ${z.type} ${z.grade}` : r ? r.name : null
+      const tip = z ? `${z.road} · ${z.dong} · ${z.grade}` : r ? r.name : null
       setRouteTip(tip ? { text: tip, x: e.pixel[0], y: e.pixel[1] } : null)
       // 제설 작업 횟수 레이어 — 노선에 마우스를 올린 동안만 그 노선의 구간별 횟수 라벨을 보인다
       const rn = modeRef.current === 'count' && !z ? hitRoute(e.pixel) ?? null : null
@@ -390,7 +390,7 @@ export default function Dashboard() {
     const lines = hazardRowLines(row.road, row.dong)
     setHazardSel(row.id)
     setSegCode(null)
-    lines.forEach((l) => { const f = new Feature(new LineString(l.map((c) => fromLonLat(c)))); f.set('type', row.type); src.addFeature(f) })
+    lines.forEach((l) => { const f = new Feature(new LineString(l.map((c) => fromLonLat(c)))); f.set('grade', row.grade); src.addFeature(f) })
     if (!move) return
     if (isMobile) setPanelOpen(false)
     if (!lines.length) {
@@ -942,20 +942,20 @@ const PRIORITY_STYLE = Object.fromEntries(PRIORITY_TIERS.map((t) => [t.key, [
 ]])) as Record<PriorityTier, Style[]>
 
 const hexA = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`
-// 위험구간 목록에서 고른 도로 — 위험 유형 색 후광 + 흰 테두리 + 진한 선
-const HAZARD_PICK_STYLE = Object.fromEntries(Object.entries(HAZARD_COLORS).map(([k, c]) => [k, [
+// 위험구간 목록에서 고른 도로 — 대응등급 색 후광 + 흰 테두리 + 진한 선
+const HAZARD_PICK_STYLE = Object.fromEntries(HAZARD_GRADES.map((k) => [k, HAZARD_GRADE_STYLE[k].line] as const).map(([k, c]) => [k, [
   new Style({ stroke: new Stroke({ color: hexA(c, 0.28), width: 20, lineCap: 'round', lineJoin: 'round' }) }),
   new Style({ stroke: new Stroke({ color: '#fff', width: 9, lineCap: 'round', lineJoin: 'round' }) }),
   new Style({ stroke: new Stroke({ color: c, width: 5, lineCap: 'round', lineJoin: 'round' }) }),
 ]])) as Record<string, Style[]>
 
-// 적설·결빙 위험구간 — 색 = 위험 유형, 굵기 = 위험 등급, 60% 투명도로 도로 라인 위에 겹침
+// 적설·결빙 위험구간 — 색 = 제설 대응등급(심각·경계·주의), 굵기는 등급과 무관하게 같다, 60% 투명도로 도로 라인 위에 겹침
 // 같은 도로에 여러 행이 겹치면 높은 등급이 위로 오게 zIndex
-const HAZARD_STYLE: Record<string, Style> = Object.fromEntries(Object.keys(HAZARD_COLORS).flatMap((t) => HAZARD_GRADES.map((g, i) => [`${t}${g}`,
-  new Style({ stroke: new Stroke({ color: hexA(HAZARD_COLORS[t], 0.6), width: HAZARD_WIDTH[g], lineCap: 'round', lineJoin: 'round' }), zIndex: HAZARD_GRADES.length - i })])))
+const HAZARD_STYLE: Record<string, Style> = Object.fromEntries(HAZARD_GRADES.map((g, i) => [g,
+  new Style({ stroke: new Stroke({ color: hexA(HAZARD_GRADE_STYLE[g].line, 0.6), width: HAZARD_WIDTH[g], lineCap: 'round', lineJoin: 'round' }), zIndex: HAZARD_GRADES.length - i })]))
 function hazardStyle(f: FeatureLike) {
   const z: HazardItem = f.get('hazard')
-  return HAZARD_STYLE[`${z.type}${z.grade}`]
+  return HAZARD_STYLE[z.grade]
 }
 
 // 재결빙 주의 구간 (GIS-009 확정안 + 12/15 보완)

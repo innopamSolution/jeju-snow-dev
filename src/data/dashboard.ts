@@ -102,13 +102,15 @@ export const VEHICLES: Vehicle[] = NO_VEHICLE_DATA ? [] : ALL_VEHICLES
 // 지도에는 제설 중인 차량만 표시한다 (VEHICLES_GEO id = mapId)
 export const WORKING_MAP_IDS = new Set(VEHICLES.filter((x) => x.status === 'working' && x.mapId != null).map((x) => x.mapId!))
 
-// 위험구간 목록 (GIS-003) — 읍면동 묶음 · 노면온도 순. 색 = 위험 유형(HAZARD_COLORS), 굵기 = 등급
+// 위험구간 목록 (GIS-003) — 읍면동 묶음 · 노면온도 순. 색 = 제설 대응등급(line), 굵기는 등급과 무관하게 같다
+// (v1.7: 적설·결빙 구분(예측요소)은 판단 데이터가 없어 삭제하고 대응등급으로 통합)
 export const HAZARD_GRADES = ['심각', '경계', '주의']
-export const HAZARD_GRADE_STYLE: Record<string, { tone: string; text: string; bar: number }> = {
+export const HAZARD_GRADE_STYLE: Record<string, { tone: string; text: string; line: string }> = {
   // 배지 = component library Grade badge (심각 danger · 경계 warning · 주의 tone-yellow)
-  심각: { tone: 'danger', text: '#d92332', bar: 7 },
-  경계: { tone: 'warning', text: '#d97800', bar: 5 },
-  주의: { tone: 'caution', text: '#8c6b00', bar: 3 },
+  // line = 디자인 라이브러리 risk-severe · risk-alert · risk-caution (지도 선 · 목록 스와치 · 범례)
+  심각: { tone: 'danger', text: '#d92332', line: '#dc2638' },
+  경계: { tone: 'warning', text: '#d97800', line: '#df7300' },
+  주의: { tone: 'caution', text: '#8c6b00', line: '#ffb020' },
 }
 export interface HazardRow {
   road: string
@@ -119,9 +121,10 @@ export interface HazardRow {
   salt: number
   air: number
   sky: string
+  snow: boolean // 노면센서 눈 감지 (obsrvn.roadSttsCd = 6) — 목업은 기상 「눈」 구간을 눈 감지로 둔다
 }
 const row = (road: string, dong: string, type: string, grade: string, surface: number, salt: number, air: number, sky: string): HazardRow =>
-  ({ road, dong, type, grade, surface, salt, air, sky })
+  ({ road, dong, type, grade, surface, salt, air, sky, snow: sky === '눈' })
 // 읍면동 묶음: [이름, 관할, 행정동, 도로, 등급별 건수(심각·경계·주의)] — 연동·노형은 시안 값 그대로
 const GROUPS: [name: string, jur: string, dongs: string[], roads: string[], counts: number[]][] = [
   ['연동·노형', '제주시', ['노형동', '연동'], [], [4, 4, 4]],
