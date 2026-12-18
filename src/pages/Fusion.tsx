@@ -81,10 +81,14 @@ const FILTERS: [label: string, options: string[]][] = [
 // 판정: 총 대응시간 기준 우수(≤45분) · 양호(≤60분, 목표) · 주의(≤75분) · 미흡(>75분)
 const GRADE: Record<string, [tone: string, color: string]> = { 우수: ['tone-green', '#168d4e'], 양호: ['tone-blue', '#2878ee'], 주의: ['tone-yellow', '#c65d00'], 미흡: ['tone-red', '#c92031'] }
 const gradeOf = (min: number) => (min <= 45 ? '우수' : min <= 60 ? '양호' : min <= 75 ? '주의' : '미흡')
-const RESPONSE: [name: string, go: number, spray: number][] = [
+// 제설 대응시간 = 적설·결빙 발생(대설특보 등 제설 필요 판단) → 제설차 시동(출동) → 제설 완료
+// [노선, 출동 대기(제설 필요 → 시동, 분), 제설 작업(시동 → 제설 완료, 분)]
+const RESPONSE: [name: string, wait: number, work: number][] = [
   ['1100도로', 9, 25], ['평화로', 12, 29], ['5·16도로', 15, 37], ['번영로', 14, 41], ['비자림로', 22, 41], ['일주동로', 26, 44], ['남조로', 31, 52],
 ]
 const RANK_SCALE = 90 // 막대 전체 폭 = 90분 (목표 60분은 2/3 지점)
+const WAIT_COLOR = '#b9b7e6' // 출동 대기 (제설 필요 → 시동)
+const WORK_COLOR = '#312f82' // 제설 작업 (시동 → 제설 완료)
 type FusionRoad = (typeof ROADS)[number]
 
 export default function Fusion() {
@@ -363,48 +367,48 @@ export default function Fusion() {
           </>
         ) : (
           <>
-            <p className="fside__basis">2025.12.01 ~ 2026.02.28 · 주요 노선 {RESPONSE.length}개 · 총 대응시간 = 출동 + 살포 · 목표 60분</p>
             <div className="fside__head">
               <p className="fside__title">제설 대응시간 분석</p>
               <button className="fside__sort" onClick={() => setSort((x) => (x === 'asc' ? 'desc' : 'asc'))}>{sort === 'asc' ? '빠른 순 ↑' : '느린 순 ↓'}</button>
             </div>
             <div className="rank__legend">
-              <span className="fside__legend">
-                <span><i style={{ background: '#9b98dc' }} />출동</span>
-                <span><i style={{ background: '#312f82' }} />살포</span>
-                <span><i className="goal" />목표 60분</span>
-              </span>
-              <small>단위: 분</small>
+              <span><i style={{ background: WAIT_COLOR }} />출동 대기 <em>제설 필요 → 제설차 시동</em></span>
+              <span><i style={{ background: WORK_COLOR }} />제설 작업 <em>시동 → 제설 완료</em></span>
             </div>
-            <div className="rank__list">
-              {response.map(([name, go, spray], i) => {
-                const total = go + spray
+            <div className="rank">
+              <div className="rank__axis" aria-hidden>
+                <span />
+                <span className="rank__ticks">
+                  {[0, 30, 60, 90].map((m) => (
+                    <i key={m} className={m === 60 ? 'goal' : ''} style={{ left: `${(m / RANK_SCALE) * 100}%` }}>{m === 60 ? '목표 60' : m}</i>
+                  ))}
+                </span>
+                <span>분</span>
+              </div>
+              {response.map(([name, wait, work], i) => {
+                const total = wait + work
                 const grade = gradeOf(total)
+                const pct = (m: number) => `${(m / RANK_SCALE) * 100}%`
                 return (
-                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} · 총 ${total}분 (${grade}) · 목표 60분`}>
-                    <small>{i + 1}</small>
-                    <div className="rank-row__info">
-                      <p><b>{name}</b><em className={`pbadge ${GRADE[grade][0]}`}>{grade}</em></p>
-                      <span className="rank-row__bar">
-                        <i style={{ width: `${(go / RANK_SCALE) * 100}%`, background: '#9b98dc' }} />
-                        <i style={{ width: `${(spray / RANK_SCALE) * 100}%`, background: '#312f82' }} />
-                        <i className="goal" style={{ left: `${(60 / RANK_SCALE) * 100}%` }} />
-                      </span>
-                      <small>출동 {go}분 + 살포 {spray}분</small>
-                    </div>
-                    <p className="rank-row__val" style={{ color: GRADE[grade][1] }}>
-                      <b>{total}</b>
-                      <small>분</small>
-                    </p>
+                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} · 출동 대기 ${wait}분 + 제설 작업 ${work}분 = ${total}분 (${grade})`}>
+                    <span className="rank-row__name">
+                      <b>{name}</b>
+                      <em className={`pbadge ${GRADE[grade][0]}`}>{grade}</em>
+                    </span>
+                    <span className="rank-row__bar">
+                      <i style={{ left: pct(30) }} className="grid" />
+                      <i style={{ width: pct(wait), background: WAIT_COLOR, color: '#1c1a52' }}>{wait}</i>
+                      <i style={{ left: pct(wait), width: pct(work), background: WORK_COLOR, color: '#fff' }}>{work}</i>
+                      <i style={{ left: pct(60) }} className="goal" />
+                    </span>
+                    <b className="rank-row__val" style={{ color: GRADE[grade][1] }}>{total}</b>
                   </div>
                 )
               })}
             </div>
-            <p className="fside__note">판정 · 우수 45분 이하 · 양호 60분 이하(목표) · 주의 75분 이하 · 미흡 75분 초과</p>
             <hr className="fside__hr" />
             <div className="fside__head">
               <p className="fside__title">미제설 취약 구간 교차 분석</p>
-              <small>미조치 시간 순</small>
             </div>
             <div className="weak__rows">
               {weak.map((r) => (
@@ -418,7 +422,6 @@ export default function Fusion() {
                 </button>
               ))}
             </div>
-            <p className="fside__note">번호 = 지도 마커 번호 · 행을 누르면 지도에서 해당 구간 카드를 강조합니다</p>
           </>
         )}
       </aside>

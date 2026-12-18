@@ -27,25 +27,34 @@
 .fcard__line b.tag { font-size: 10px; }
 .fcard__line span { font-size: 10px; color: #999; }
 
-.rank__legend { display: flex; align-items: center; justify-content: space-between; margin-top: -10px; }
-.rank__legend small { font-size: 11px; color: #777; }
-.rank__legend i.goal { width: 2px; height: 10px; border-radius: 0; background: #ff4d55; }
-.rank__list { display: flex; flex-direction: column; border-top: 1px solid var(--g200); }
-.rank-row { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px 8px 10px; border-bottom: 1px solid var(--g200); background: #fff; position: relative; }
+.rank__legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: -8px; }
+.rank__legend > span { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: #222; white-space: nowrap; }
+.rank__legend i { width: 10px; height: 10px; border-radius: 2px; }
+.rank__legend em { font-style: normal; font-weight: 400; color: #777; }
+/* 노선 · 막대 · 합계 3열 — 맨 위 눈금 줄(0 · 30 · 목표 60 · 90분)이 막대 열과 같은 폭 */
+.rank { --rank-cols: 92px minmax(0, 1fr) 30px; display: flex; flex-direction: column; }
+.rank__axis, .rank-row { display: grid; grid-template-columns: var(--rank-cols); column-gap: 10px; align-items: center; }
+.rank__axis { height: 18px; padding: 0 10px 0 12px; font-size: 10px; color: #999; }
+.rank__axis > span:last-child { text-align: right; }
+.rank__ticks { position: relative; height: 100%; }
+.rank__ticks i { position: absolute; top: 2px; transform: translateX(-50%); font-style: normal; white-space: nowrap; }
+.rank__ticks i:first-child { transform: none; }
+.rank__ticks i:last-child { transform: translateX(-100%); }
+.rank__ticks i.goal { color: #d92332; font-weight: 600; }
+.rank-row { min-height: 44px; padding: 6px 10px 6px 12px; border-top: 1px solid var(--g200); background: #fff; position: relative; }
+.rank-row:last-child { border-bottom: 1px solid var(--g200); }
 .rank-row.top { background: var(--g100); }
 .rank-row.top::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--p600); }
-.rank-row > small { width: 14px; flex: none; text-align: center; font-size: 11px; font-weight: 600; color: var(--g500); }
-.rank-row__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.rank-row__info p { margin: 0; display: flex; align-items: center; gap: 6px; }
-.rank-row__info b { font-size: 12px; color: #222; white-space: nowrap; }
-.rank-row__info small { font-size: 10px; color: #777; }
-.rank-row__bar { position: relative; display: flex; width: 100%; height: 6px; border-radius: 3px; background: #f1f1f1; }
-.rank-row__bar i:first-child { border-radius: 3px 0 0 3px; }
-.rank-row__bar i:nth-child(2) { border-radius: 0 3px 3px 0; }
-.rank-row__bar i.goal { position: absolute; top: -2px; width: 2px; height: 10px; margin-left: -1px; background: #ff4d55; border-radius: 0; }
-.rank-row__val { margin: 0 0 0 auto; display: flex; align-items: baseline; gap: 2px; white-space: nowrap; flex: none; }
-.rank-row__val b { font-size: 18px; }
-.rank-row__val small { font-size: 10px; }
+.rank-row__name { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.rank-row__name b { font-size: 12px; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rank-row__name .pbadge { min-height: 18px; padding: 1px 6px; font-size: 10px; }
+.rank-row__bar { position: relative; height: 18px; border-radius: 3px; background: #f2f4f7; }
+.rank-row__bar i { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; font-style: normal; overflow: hidden; }
+.rank-row__bar i:nth-child(2) { left: 0; border-radius: 3px 0 0 3px; }
+.rank-row__bar i:nth-child(3) { border-radius: 0 3px 3px 0; }
+.rank-row__bar i.grid { width: 0; border-left: 1px dashed #d0d5dd; top: -4px; bottom: -4px; }
+.rank-row__bar i.goal { width: 0; border-left: 2px solid #ff4d55; top: -4px; bottom: -4px; margin-left: -1px; z-index: 1; }
+.rank-row__val { font-size: 16px; font-weight: 700; text-align: right; }
 
 .weak__rows { display: flex; flex-direction: column; gap: 6px; }
 .weak-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 8px; text-align: left; background: #f4f5f7; border: 1px solid transparent; }
