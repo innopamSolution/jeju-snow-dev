@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Dropdown, fmtDate } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
@@ -121,6 +121,16 @@ export default function Fusion() {
     },
   })
   const stacked = useMedia(BP.tablet) // 태블릿·모바일: 지도 위, 분석 패널 아래로 쌓음
+  // 데스크톱에서 분석 조건 카드는 지도 위에 떠 있고, 화면이 좁으면 줄바꿈돼 높이가 바뀐다 — 그 높이만큼 지도 맞춤·카드 영역을 내린다
+  const condRef = useRef<HTMLElement>(null)
+  const [condH, setCondH] = useState(92)
+  useEffect(() => {
+    const el = condRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setCondH(Math.round(el.getBoundingClientRect().height)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   useEffect(() => {
     // 지도 영역에 제주 전역 맞춤 (데스크톱은 오른쪽 분석 패널·아래 차트를 제외한 영역) — 창 크기가 바뀌면 다시 맞춤
     const fit = () => {
@@ -128,33 +138,46 @@ export default function Fusion() {
       if (!map) return
       map.updateSize()
       const all = ROUTES.flatMap((r) => r.coords).concat([[126.18, 33.3], [126.93, 33.45]])
-      map.getView().fit(boundingExtent(all.map((c) => fromLonLat(c))), { padding: stacked ? [40, 30, 30, 30] : [130, 470, 40, 40] })
+      map.getView().fit(boundingExtent(all.map((c) => fromLonLat(c))), { padding: stacked ? [40, 30, 30, 30] : [condH + 40, 470, 50, 40] })
     }
     fit()
     let t = 0
     const onResize = () => { clearTimeout(t); t = setTimeout(fit, 150) }
     window.addEventListener('resize', onResize)
     return () => { clearTimeout(t); window.removeEventListener('resize', onResize) }
-  }, [stacked, mapRef])
+  }, [stacked, mapRef, condH])
   void tick
   const px = (r: FusionRoad) => pixelOf(SEGMENTS_GEO[r.seg]) ?? [-999, -999]
   // 상세 카드 위치 — 마커 기준 오프셋에 두되, 지도 보이는 영역(데스크톱은 오른쪽 분석 패널·아래 차트 제외) 밖으로 나가지 않게 고정
   const CARD_H = 104
   const GAP = 10
   const [mw, mh] = sizeOf() ?? [1246, 919]
-  // 데스크톱: 위 조회 조건 카드(100px)와 오른쪽 분석 패널(426px)을 피한다
-  const bounds = stacked ? { top: GAP, right: mw - GAP, bottom: mh - GAP } : { top: 110, right: mw - 426 - GAP, bottom: mh - GAP }
-  // 지도 보이는 영역이 좁으면 카드끼리 겹치므로 선택한 구간 카드만 표시
-  const compact = bounds.right < 760 || bounds.bottom < 460
-  const cardShown = (r: FusionRoad) => !compact || sel === r.id
-  const cardPos = (r: FusionRoad) => {
+  // 데스크톱: 위 조회 조건 카드(높이 condH)와 오른쪽 분석 패널(426px)을 피하고, 아래는 저작권 표기·축척 막대(약 40px)를 비운다
+  const BOTTOM = 44
+  const bounds = stacked ? { top: GAP, right: mw - GAP, bottom: mh - BOTTOM } : { top: 16 + condH + GAP, right: mw - 426 - GAP, bottom: mh - BOTTOM }
+  // 지도 보이는 영역이 좁으면 선택한 구간 카드만 표시
+  const compact = bounds.right < 700 || bounds.bottom - bounds.top < 320
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  const place = (r: FusionRoad, dy: number) => {
     const p = px(r)
     const w = sel === r.id ? 232 : r.card.w
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
     const left = clamp(p[0] + r.card.dx, GAP, Math.max(GAP, bounds.right - w))
-    const top = clamp(p[1] + r.card.dy, bounds.top, Math.max(bounds.top, bounds.bottom - CARD_H))
+    const top = clamp(p[1] + dy, bounds.top, Math.max(bounds.top, bounds.bottom - CARD_H))
     return { left, top, w }
   }
+  // 카드 배치 — 선택한 구간부터 놓고, 앞서 놓은 카드와 겹치면 마커 반대편(위↔아래)으로 옮겨 보고, 그래도 겹치면 그 카드는 숨긴다(마커는 남음)
+  const overlaps = (a: { left: number; top: number; w: number }, b: { left: number; top: number; w: number }) =>
+    a.left < b.left + b.w + 6 && b.left < a.left + a.w + 6 && a.top < b.top + CARD_H + 6 && b.top < a.top + CARD_H + 6
+  const placed = new Map<number, { left: number; top: number; w: number }>()
+  ;[...ROADS].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : a.id - b.id)).forEach((r) => {
+    if (compact && sel !== r.id) return
+    const flip = r.card.dy > 0 ? -CARD_H - 24 : 24 // 마커 아래 ↔ 위
+    const tries = [place(r, r.card.dy), place(r, flip)]
+    const ok = tries.find((c) => [...placed.values()].every((q) => !overlaps(c, q)))
+    if (ok || sel === r.id) placed.set(r.id, ok ?? tries[0])
+  })
+  const cardShown = (r: FusionRoad) => placed.has(r.id)
+  const cardPos = (r: FusionRoad) => placed.get(r.id) ?? place(r, r.card.dy)
   const weak = [...ROADS].sort((a, b) => parseInt(b.pending.replace(/\D/g, ''), 10) - parseInt(a.pending.replace(/\D/g, ''), 10))
 
   return (
@@ -215,7 +238,7 @@ export default function Fusion() {
       </div>
 
       {/* 분석 조건 */}
-      <section className="fcond">
+      <section className="fcond" ref={condRef}>
         <div className="fcond__field">
           <small>분석 기간</small>
           <button className="calendar" style={{ width: 290 }} onClick={() => setToast?.('분석 기간 선택 (목업) — 2025.12.01 ~ 2026.02.28 동절기')}>
@@ -229,7 +252,6 @@ export default function Fusion() {
             <Dropdown value={filters[i]} options={options} onChange={(v) => setFilters((f) => f.map((x, k) => (k === i ? v : x)))} width={150} />
           </div>
         ))}
-        <span style={{ flex: 1 }} />
         <div className="fcond__actions">
           <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setCell(null) }}>초기화</button>
           <button className="btn btn--primary" onClick={() => setToast?.('조회 조건을 적용했습니다 (목업 데이터).')}>조회</button>

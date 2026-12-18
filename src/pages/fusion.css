@@ -105,12 +105,18 @@
 
 /* ── 분석 조건 카드 (899:14854) ─────────────── */
 .fcond {
-  position: absolute; left: 24px; top: 16px; right: 442px; z-index: 6; display: flex; align-items: flex-start; gap: 16px;
+  position: absolute; left: 24px; top: 16px; right: 442px; z-index: 6; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px;
   padding: 12px 16px 10px; background: #fff; border: 1px solid var(--border-divider); border-radius: 4px; box-shadow: 0 2px 8px rgba(15, 23, 41, .12);
 }
-.fcond__field { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.fcond__field { display: flex; flex-direction: column; gap: 6px; flex: none; min-width: 0; }
+/* 좁은 데스크톱(지도 폭이 좁을 때): 조건 칸을 한 줄에 2~3개씩 늘려 채운다 */
+@media (min-width: 768px) and (max-width: 1679px) {
+  .fcond__field { flex: 1 1 150px; max-width: 220px; }
+  .fcond__field:first-child { flex: 1 1 260px; max-width: 300px; }
+  .fcond__field .calendar, .fcond__field .dropdown { width: 100% !important; }
+}
 .fcond__field small { font-size: 12px; font-weight: 500; line-height: 1; color: #999; letter-spacing: -0.12px; }
-.fcond__actions { display: flex; gap: 8px; height: 60px; padding-top: 18px; align-items: center; flex: none; }
+.fcond__actions { display: flex; gap: 8px; height: 42px; align-items: center; flex: none; margin-left: auto; }
 .fcond__actions .btn { min-width: 100px; }
 
 /* ── 우측 분석 패널 (890:31141 · 898:31786) — 380px 패널을 1.12배 확대 ─── */
