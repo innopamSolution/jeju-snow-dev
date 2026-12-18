@@ -78,25 +78,36 @@ const FILTERS: [label: string, options: string[]][] = [
   ['위험 유형', ['전체', '적설', '결빙']],
 ]
 
-// 제설 대응시간 = 적설·결빙 발생(대설특보 등 제설 필요 판단) → 제설차 시동(출동) → 제설 완료
-// [노선, 출동 대기(제설 필요 → 시동, 분), 제설 작업(시동 → 제설 완료, 분)]
-const RESPONSE: [name: string, wait: number, work: number][] = [
-  ['1100도로', 9, 25], ['평화로', 12, 29], ['5·16도로', 15, 37], ['번영로', 14, 41], ['비자림로', 22, 41], ['일주동로', 26, 44], ['남조로', 31, 52],
+// 제설 대응시간 분석 — 분석 기간 강설 이벤트 평균
+// 발생(대설특보 등 제설 필요) → 시동(출동) → 작업 시작(살포 시작) → 작업 완료
+// [노선, 제설 대상 연장(km), 출동 대기(발생→시동, 분), 이동(시동→작업 시작, 분), 작업(작업 시작→완료, 분)] — 목업 값
+const RESPONSE: [name: string, km: number, wait: number, move: number, work: number][] = [
+  ['1100도로', 28.0, 9, 6, 19], ['평화로', 25.4, 12, 7, 22], ['5·16도로', 35.0, 15, 9, 28], ['번영로', 27.5, 14, 8, 33],
+  ['비자림로', 27.9, 22, 10, 31], ['일주동로', 32.6, 26, 12, 32], ['남조로', 22.7, 31, 14, 38],
 ]
-const RANK_SCALE = 90 // 막대 전체 폭 = 90분
-const WAIT_COLOR = '#b9b7e6' // 출동 대기 (제설 필요 → 시동)
-const WORK_COLOR = '#312f82' // 제설 작업 (시동 → 제설 완료)
+// 구간 색 — 앞(대기)일수록 옅게, 실제 작업은 진하게
+const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
+  ['출동 대기', '발생', '시동', '#d6d4f2', '#1c1a52'],
+  ['이동', '시동', '작업 시작', '#8f8bd8', '#fff'],
+  ['작업', '작업 시작', '작업 완료', '#312f82', '#fff'],
+]
+// 순위 기준 — 연장이 길면 작업이 오래 걸리므로 합계가 아니라 착수 시간(발생→작업 시작)과 km당 작업 시간으로 비교
+const RANK_BY = [
+  { key: 'start', label: '착수 빠른 순', value: (r: (typeof RESPONSE)[number]) => r[2] + r[3] },
+  { key: 'perKm', label: 'km당 작업 빠른 순', value: (r: (typeof RESPONSE)[number]) => r[4] / r[1] },
+] as const
 type FusionRoad = (typeof ROADS)[number]
 
 export default function Fusion() {
   const [sel, setSel] = useState<number | null>(1)
-  const [sort, setSort] = useState('asc')
+  const [rankBy, setRankBy] = useState<(typeof RANK_BY)[number]['key']>('start')
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 기온×강수 매트릭스에서 고른 셀 [행, 열]
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const selRoad = ROADS.find((r) => r.id === sel)
-  const response = [...RESPONSE].sort((a, b) => (sort === 'asc' ? 1 : -1) * (a[1] + a[2] - (b[1] + b[2])))
+  const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
+  const response = [...RESPONSE].sort((a, b) => rankValue(a) - rankValue(b))
   // 교차 분석 지도 — 노선 라인(취약구간 노선 강조) · 차량 궤적(점선)
   const { elRef, mapRef, tick, pixelOf, sizeOf } = useOlMap({
     center: JEJU_CENTER,
@@ -366,36 +377,46 @@ export default function Fusion() {
           <>
             <div className="fside__head">
               <p className="fside__title">제설 대응시간 분석</p>
-              <button className="fside__sort" onClick={() => setSort((x) => (x === 'asc' ? 'desc' : 'asc'))}>{sort === 'asc' ? '빠른 순 ↑' : '느린 순 ↓'}</button>
+            </div>
+            <div className="rank__sort" role="tablist" aria-label="순위 기준">
+              {RANK_BY.map((x) => (
+                <button key={x.key} role="tab" aria-selected={rankBy === x.key} className={rankBy === x.key ? 'on' : ''} onClick={() => setRankBy(x.key)}>{x.label}</button>
+              ))}
             </div>
             <div className="rank__legend">
-              <span><i style={{ background: WAIT_COLOR }} />출동 대기 <em>제설 필요 → 제설차 시동</em></span>
-              <span><i style={{ background: WORK_COLOR }} />제설 작업 <em>시동 → 제설 완료</em></span>
+              {STAGES.map(([label, from, to, bg]) => (
+                <span key={label}><i style={{ background: bg }} />{label} <em>{from} → {to}</em></span>
+              ))}
             </div>
             <div className="rank">
               <div className="rank__axis" aria-hidden>
-                <span />
-                <span className="rank__ticks">
-                  {[0, 30, 60, 90].map((m) => (
-                    <i key={m} style={{ left: `${(m / RANK_SCALE) * 100}%` }}>{m}</i>
-                  ))}
-                </span>
-                <span>분</span>
+                <span>노선 · 연장</span>
+                <span>구간 비율 (분)</span>
+                <span>{rankBy === 'start' ? '착수' : 'km당'}</span>
               </div>
-              {response.map(([name, wait, work], i) => {
-                const total = wait + work
-                const pct = (m: number) => `${(m / RANK_SCALE) * 100}%`
+              {response.map((r, i) => {
+                const [name, km, wait, move, work] = r
+                const total = wait + move + work
+                const parts = [wait, move, work]
+                const perKm = work / km
                 return (
-                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} · 출동 대기 ${wait}분 + 제설 작업 ${work}분 = ${total}분`}>
+                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} ${km}km · 발생→시동 ${wait}분 · 시동→작업 시작 ${move}분 · 작업 ${work}분 (km당 ${perKm.toFixed(2)}분)`}>
                     <span className="rank-row__name">
                       <b>{name}</b>
+                      <small>{km.toFixed(1)}km</small>
                     </span>
                     <span className="rank-row__bar">
-                      {[30, 60].map((m) => <i key={m} style={{ left: pct(m) }} className="grid" />)}
-                      <i style={{ width: pct(wait), background: WAIT_COLOR, color: '#1c1a52' }}>{wait}</i>
-                      <i style={{ left: pct(wait), width: pct(work), background: WORK_COLOR, color: '#fff' }}>{work}</i>
+                      {parts.map((m, k) => (
+                        <i key={k} style={{ width: `${(m / total) * 100}%`, background: STAGES[k][3], color: STAGES[k][4] }}>{m}</i>
+                      ))}
                     </span>
-                    <b className="rank-row__val">{total}</b>
+                    <span className="rank-row__val">
+                      {rankBy === 'start' ? (
+                        <><b>{wait + move}<small>분</small></b><small>km당 {perKm.toFixed(1)}분</small></>
+                      ) : (
+                        <><b>{perKm.toFixed(1)}<small>분</small></b><small>착수 {wait + move}분</small></>
+                      )}
+                    </span>
                   </div>
                 )
               })}
