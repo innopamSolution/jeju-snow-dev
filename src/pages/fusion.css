@@ -113,19 +113,23 @@
 
 /* ── 분석 조건 카드 (899:14854) ─────────────── */
 .fcond {
-  position: absolute; left: 24px; top: 16px; right: 442px; z-index: 6; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px;
+  position: absolute; left: 24px; top: 16px; right: 442px; z-index: 6; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 12px;
   padding: 12px 16px 10px; background: #fff; border: 1px solid var(--border-divider); border-radius: 4px; box-shadow: 0 2px 8px rgba(15, 23, 41, .12);
 }
-.fcond__field { display: flex; flex-direction: column; gap: 6px; flex: none; min-width: 0; }
-/* 좁은 데스크톱(지도 폭이 좁을 때): 조건 칸을 한 줄에 2~3개씩 늘려 채운다 */
-@media (min-width: 768px) and (max-width: 1679px) {
-  .fcond__field { flex: 1 1 150px; max-width: 220px; }
-  .fcond__field:first-child { flex: 1 1 260px; max-width: 300px; }
-  .fcond__field .calendar, .fcond__field .dropdown { width: 100% !important; }
-}
-.fcond__field small { font-size: 12px; font-weight: 500; line-height: 1; color: #999; letter-spacing: -0.12px; }
+/* 분석 기간 · 4개 조건 · 버튼을 한 줄에 모은다 — 폭이 좁으면 칸이 함께 줄어든다 */
+.fcond__field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 150px; min-width: 0; max-width: 180px; }
+.fcond__field:first-child { flex: 1.6 1 260px; max-width: 290px; }
+.fcond__field .calendar, .fcond__field .dropdown { width: 100% !important; min-width: 0; }
+.fcond__field small { font-size: 12px; font-weight: 500; line-height: 1; color: #999; letter-spacing: -0.12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fcond__actions { display: flex; gap: 8px; height: 42px; align-items: center; flex: none; margin-left: auto; }
 .fcond__actions .btn { min-width: 100px; }
+@media (min-width: 768px) and (max-width: 1679px) {
+  .fcond { gap: 8px; padding: 12px 12px 10px; }
+  .fcond__field .calendar, .fcond__field .dropdown { padding-left: 10px; padding-right: 6px; gap: 2px; }
+  .fcond__field .calendar > .icon, .fcond__field .dropdown > .icon { width: 16px; height: 16px; flex: none; }
+  .fcond__field:not(:first-child) { min-width: 72px; }
+  .fcond__actions .btn { min-width: 60px; padding-left: 10px; padding-right: 10px; }
+}
 
 /* ── 우측 분석 패널 (890:31141 · 898:31786) — 380px 패널을 1.12배 확대 ─── */
 .fside {
@@ -181,10 +185,12 @@
 
 /* 태블릿·모바일: 지도 → 분석 조건 → 분석 패널 순서로 쌓음 */
 @media (max-width: 1279px) {
-  .fcond { position: relative; left: auto; top: auto; right: auto; flex-wrap: wrap; order: -1; }
+  .fcond { position: relative; left: auto; top: auto; right: auto; order: -1; }
   .fside { position: relative; right: auto; top: auto; bottom: auto; width: auto; overflow: visible; border: 1px solid var(--border-divider); border-radius: 8px; box-shadow: none; }
 }
 @media (max-width: 767px) {
+  .fcond { flex-wrap: wrap; }
+  .fcond__field, .fcond__field:first-child { flex: 1 1 100%; max-width: none; }
   .fcond__field, .fcond__field .dropdown { width: 100% !important; }
   .fcond__actions { width: 100%; padding-top: 0; height: auto; }
   .fcond__actions .btn { flex: 1; }
