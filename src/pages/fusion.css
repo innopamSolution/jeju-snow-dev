@@ -117,8 +117,22 @@
   padding: 12px 16px 10px; background: #fff; border: 1px solid var(--border-divider); border-radius: 4px; box-shadow: 0 2px 8px rgba(15, 23, 41, .12);
 }
 .fcond__field { display: flex; flex-direction: column; gap: 6px; flex: none; min-width: 0; }
-/* 좁은 데스크톱(지도 폭이 좁을 때): 조건 칸을 한 줄에 2~3개씩 늘려 채운다 */
-@media (min-width: 768px) and (max-width: 1679px) {
+/* 데스크톱(1440px 이상): 분석 기간·필터 4종·버튼을 한 줄에 모은다 — 칸은 지도 폭에 맞춰 줄어들고 넘치는 글자는 말줄임 */
+@media (min-width: 1440px) {
+  .fcond { flex-wrap: nowrap; gap: 8px; }
+  .fcond__field { flex: 1 1 150px; max-width: 150px; min-width: 72px; }
+  .fcond__field:first-child { flex: 0 0.3 290px; max-width: 290px; min-width: 236px; }
+  .fcond__field .calendar, .fcond__field .dropdown { width: 100% !important; }
+  .fcond__field .dropdown__list { right: auto; min-width: calc(100% + 2px); width: max-content; }
+}
+/* 지도 폭이 더 좁은 데스크톱: 버튼 폭·선택 상자 안쪽 여백을 줄여 한 줄을 유지 */
+@media (min-width: 1440px) and (max-width: 1799px) {
+  .fcond .fcond__actions .btn { min-width: 60px; }
+  .fcond__field .dropdown { gap: 4px; padding: 0 6px 0 10px; }
+  .fcond__field .calendar { padding: 0 8px 0 11px; }
+}
+/* 좁은 화면(1439px 이하): 조건 칸을 한 줄에 2~3개씩 늘려 채운다 */
+@media (min-width: 768px) and (max-width: 1439px) {
   .fcond__field { flex: 1 1 150px; max-width: 220px; }
   .fcond__field:first-child { flex: 1 1 260px; max-width: 300px; }
   .fcond__field .calendar, .fcond__field .dropdown { width: 100% !important; }
