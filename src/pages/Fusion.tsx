@@ -50,32 +50,43 @@ const ROADS = [
   },
 ]
 
-// 기상조건별 위험요소 발생 (적설 · 결빙 건수)
-// [조건, 합계, 적설 막대 폭, 결빙 막대 폭] — 막대 폭은 시안 값(트랙 197 기준)
-const WEATHER_ROWS: [label: string, total: number, snow: number, ice: number][] = [
-  ['강설 3cm/h 이상', 150, 148, 50], ['강설 1~3cm/h', 118, 102, 53], ['기온 -3℃ 이하 (무강수)', 134, 84, 92],
-  ['강수 후 기온 하강', 96, 74, 53], ['습도 80%↑ · 0℃ 내외', 72, 61, 35], ['맑음 · 영상', 34, 21, 24],
+// 기상·결빙 융합 분석 — 기상청 공공데이터(ASOS·AWS: 기온·강수량·적설량·습도)와 위험요소(결빙)를 시간·위치로 결합
+// 위험요소(결빙) = AI 분석결과 위험구간 중 위험 유형 '결빙'. 실제로는 제설 차량 GNSS·노면센서·염분센서에서 산출되며, 개발 서버는 목업 값
+// 기상조건별 결빙 발생 — [조건, 판정 기준, 건수]
+const ICE_ROWS: [label: string, rule: string, count: number][] = [
+  ['폭설 후 영하', '적설 5cm 이상 후 기온 0℃ 이하', 128],
+  ['폭우 후 영하', '일강수 30mm 이상 후 기온 0℃ 이하', 74],
+  ['강수 후 영하', '그 밖의 강수 후 기온 0℃ 이하', 96],
+  ['영하권 지속', '무강수 · 최저기온 -3℃ 이하', 112],
+  ['고습 · 0℃ 내외', '습도 80% 이상 · 기온 -1~1℃', 63],
+  ['강설 중', '시간당 강설 관측 중', 41],
+  ['맑음 · 영상', '무강수 · 기온 0℃ 초과', 18],
 ]
-const WEATHER_TRACK = 197
-// 기온 × 강수 형태별 위험 발생률(%) — 셀 등급: 관심 <30 · 주의 30~60 · 경계 60~80 · 심각 ≥80
+const ICE_TOTAL = ICE_ROWS.reduce((n, [, , c]) => n + c, 0)
+const ICE_MAX = Math.max(...ICE_ROWS.map(([, , c]) => c))
+// 강수 종료 후 경과시간별 결빙 발생률(%) — '폭우·폭설 후' 패턴
+const AFTER_HOURS = ['~3h', '3~6h', '6~12h', '12~24h', '24h~']
+const AFTER: [key: string, label: string, vals: number[]][] = [
+  ['snow', '폭설 후', [18, 34, 52, 61, 44]],
+  ['rain', '폭우 후', [22, 41, 58, 49, 27]],
+  ['etc', '일반 강수 후', [9, 18, 29, 31, 20]],
+]
+// 최저기온 × 강수 형태별 결빙 발생률(%) — 셀 등급: 관심 <30 · 주의 30~60 · 경계 60~80 · 심각 ≥80
 const PRECIP = ['없음', '비', '진눈깨비', '눈']
 const MATRIX: [temp: string, vals: number[]][] = [
-  ['0℃ 이상', [3, 8, 15, 22]], ['0 ~ -2℃', [12, 31, 44, 52]], ['-2 ~ -4℃', [26, 47, 61, 68]], ['-4℃ 이하', [38, 55, 72, 81]],
+  ['0℃ 이상', [2, 6, 10, 12]], ['0 ~ -2℃', [14, 38, 46, 41]], ['-2 ~ -4℃', [29, 57, 63, 58]], ['-4℃ 이하', [41, 68, 82, 72]],
 ]
 const CELL: [min: number, bg: string, fg: string, grade: string][] = [[80, '#dc2638', '#fff', '심각'], [60, '#df7300', '#fff', '경계'], [30, '#ffb020', '#111', '주의'], [0, '#f2f4f7', '#667085', '관심']]
 const cellOf = (v: number) => CELL.find(([min]) => v >= min)! // 발생률은 0 이상이라 마지막 칸(0)에서 반드시 걸린다
-const SURFACE_BARS: [label: string, value: number][] = [['2℃', 12], ['0℃', 21], ['-1℃', 30], ['-2℃', 38], ['-3℃', 46], ['-4℃', 54], ['-5℃↓', 60]]
-const surfaceColor = (v: number) => (v >= 60 ? '#df7300' : v >= 30 ? '#ffb020' : '#d0d5dd')
-const SUMMARY: [grade: '심각' | '경계' | '주의', color: string, bg: string, title: string, act: string][] = [
-  ['심각', '#d92332', '#ffe8e9', '기온 -4℃ 이하 + 강설 시 발생률 81%', '강설 예보 시 중산간 노선 사전 제설 투입'],
-  ['경계', '#d97800', '#fff1d7', '기온 -2℃ 이하 + 진눈깨비·눈 시 61% 이상', '제설제 사전 살포 · 순찰 강화'],
-  ['주의', '#8c6b00', '#fff5ce', '강수 후 기온 하강 시 블랙아이스 비중 54%', '노면온도 -1℃ 도달 전 재살포'],
+const SUMMARY: [grade: '심각' | '경계' | '주의', title: string, act: string][] = [
+  ['심각', '최저기온 -4℃ 이하 + 진눈깨비 시 결빙 발생률 82%', '예보 시 중산간 노선 제설제 사전 살포'],
+  ['경계', '폭우 후 6~12시간 58% · 폭설 후 12~24시간 61%', '강수 종료 후 야간 기온 하강 전 재살포'],
+  ['주의', '고습(80%↑) · 0℃ 내외에서 블랙아이스 63건', '교량 · 그늘 구간 순찰 강화'],
 ]
 const FILTERS: [label: string, options: string[]][] = [
   ['관할', ['전체', '도청', '제주시', '서귀포시']],
   ['노선', ['전체 노선', '1100도로', '5·16도로', '평화로', '번영로', '비자림로', '산록도로', '남조로']],
-  ['기상 조건', ['전체', '강설', '저온(무강수)', '강수 후 기온 하강', '고습']],
-  ['위험 유형', ['전체', '적설', '결빙']],
+  ['기상 조건', ['전체', ...ICE_ROWS.map(([l]) => l)]],
 ]
 
 // 제설 대응시간 분석 — 분석 기간 강설 이벤트 평균
@@ -104,6 +115,7 @@ export default function Fusion() {
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 기온×강수 매트릭스에서 고른 셀 [행, 열]
+  const [after, setAfter] = useState(AFTER[0][0]) // 경과시간 차트의 선행 강수 조건
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const selRoad = ROADS.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
@@ -282,33 +294,51 @@ export default function Fusion() {
         </div>
         {tab === 'weather' ? (
           <>
-            <p className="fside__basis">2025.12.01 ~ 2026.02.28 · 위험요소 604건 · 기상 관측 12개소 (기상청 AWS·관내 기상센서)</p>
+            <p className="fside__basis">
+              2025.12.01 ~ 2026.02.28 · 결빙 위험요소 {ICE_TOTAL}건 · 기상 관측 12개소 (기상청 ASOS·AWS — 기온·강수량·적설량·습도)<br />
+              위험요소(결빙) = AI 분석결과 위험구간 중 위험 유형 '결빙' · 개발 서버 목업 데이터
+            </p>
             <div className="fside__head">
-              <p className="fside__title">기상조건별 위험요소 발생</p>
-              <span className="fside__legend">
-                <span><i style={{ background: '#3b82f6' }} />적설</span>
-                <span><i style={{ background: '#93c5fd' }} />결빙</span>
-              </span>
+              <p className="fside__title">기상조건별 결빙 발생</p>
               <small>단위: 건</small>
             </div>
             <div className="wxbars">
-              {WEATHER_ROWS.map(([label, total, snow, ice]) => {
-                const snowN = Math.round((total * snow) / (snow + ice))
-                return (
-                  <div key={label} className="wxbars__row" title={`${label} · 적설 ${snowN}건 · 결빙 ${total - snowN}건`}>
-                    <span>{label}</span>
-                    <span className="wxbars__bar">
-                      <i style={{ width: `${(snow / WEATHER_TRACK) * 100}%`, background: '#3b82f6' }} />
-                      <i style={{ width: `${(ice / WEATHER_TRACK) * 100}%`, background: '#93c5fd' }} />
-                    </span>
-                    <b>{total}</b>
-                  </div>
-                )
-              })}
+              {ICE_ROWS.map(([label, rule, count]) => (
+                <div key={label} className="wxbars__row" title={`${label} (${rule}) · 결빙 ${count}건 · ${Math.round((count / ICE_TOTAL) * 100)}%`}>
+                  <span>{label}</span>
+                  <span className="wxbars__bar">
+                    <i style={{ width: `${(count / ICE_MAX) * 100}%`, background: '#1447e6' }} />
+                  </span>
+                  <b>{count}</b>
+                </div>
+              ))}
             </div>
+            <p className="fside__note">
+              {ICE_ROWS.slice(0, 5).map(([l, r]) => `${l}: ${r}`).join(' · ')} — 결빙 발생 시점 직전 24시간 기상 관측값으로 판정
+            </p>
             <hr className="fside__hr" />
             <div className="fside__head">
-              <p className="fside__title">기온 × 강수 형태별 위험 발생률</p>
+              <p className="fside__title">강수 종료 후 경과시간별 결빙 발생률</p>
+              <small>단위: %</small>
+            </div>
+            <div className="rank__sort" role="tablist" aria-label="선행 강수 조건">
+              {AFTER.map(([k, l]) => (
+                <button key={k} role="tab" aria-selected={after === k} className={after === k ? 'on' : ''} onClick={() => setAfter(k)}>{l}</button>
+              ))}
+            </div>
+            <div className="sbars">
+              {AFTER.find(([k]) => k === after)![2].map((v, i) => (
+                <div key={AFTER_HOURS[i]} className="sbars__item" title={`강수 종료 후 ${AFTER_HOURS[i]} · 결빙 발생률 ${v}% (${cellOf(v)[3]})`}>
+                  <small>{v}%</small>
+                  <i style={{ height: v * 1.6, background: v < 30 ? '#d0d5dd' : cellOf(v)[1] }} />
+                  <em>{AFTER_HOURS[i]}</em>
+                </div>
+              ))}
+            </div>
+            <p className="fside__note">발생률 = 강수 종료 후 해당 시간대에 기온 0℃ 이하였던 시간 중 결빙이 발생한 시간 비율</p>
+            <hr className="fside__hr" />
+            <div className="fside__head">
+              <p className="fside__title">최저기온 × 강수 형태별 결빙 발생률</p>
               <small>단위: %</small>
             </div>
             <div className="matrix">
@@ -330,7 +360,7 @@ export default function Fusion() {
                         title={`${t} × ${PRECIP[c]} · ${v}% (${grade})`}
                         onClick={() => {
                           setCell(on ? null : [r, c])
-                          if (!on) setToast?.(`${t} × ${PRECIP[c]} 조건 발생 구간을 지도에 표시합니다 (목업).`)
+                          if (!on) setToast?.(`${t} × ${PRECIP[c]} 조건 결빙 발생 구간을 지도에 표시합니다 (목업).`)
                         }}
                       >
                         {v}%
@@ -345,27 +375,13 @@ export default function Fusion() {
                 <span key={g}><i style={{ background: bg }} />{g} {i === 0 ? '30% 미만' : i === arr.length - 1 ? `${min} 이상` : `${min}~${arr[i + 1][0]}`}</span>
               ))}
             </div>
-            <p className="fside__note">발생률 = 해당 기상조건 지속 시간 중 위험요소가 발생한 시간 비율 · 셀 선택 시 지도에 해당 조건 발생 구간 표시</p>
-            <hr className="fside__hr" />
-            <div className="fside__head">
-              <p className="fside__title">노면온도 구간별 결빙 위험 발생률</p>
-              <small>단위: %</small>
-            </div>
-            <div className="sbars">
-              {SURFACE_BARS.map(([l, v]) => (
-                <div key={l} className="sbars__item" title={`노면 ${l} · ${v}%`}>
-                  <small>{v}%</small>
-                  <i style={{ height: v * 1.6, background: surfaceColor(v) }} />
-                  <em>{l}</em>
-                </div>
-              ))}
-            </div>
+            <p className="fside__note">발생률 = 해당 기상조건 지속 시간 중 결빙이 발생한 시간 비율 · 셀 선택 시 지도에 해당 조건 결빙 구간 표시</p>
             <hr className="fside__hr" />
             <div className="fside__head">
               <p className="fside__title">분석 요약 · 사전 대응 기준</p>
             </div>
             <div className="fsum">
-              {SUMMARY.map(([g, , , title, act]) => (
+              {SUMMARY.map(([g, title, act]) => (
                 <div key={g} className="fsum__row">
                   <em className={`grade grade--${{ 심각: 'danger', 경계: 'warning', 주의: 'caution' }[g]}`}>{g}</em>
                   <p><b>{title}</b><span>→ {act}</span></p>
