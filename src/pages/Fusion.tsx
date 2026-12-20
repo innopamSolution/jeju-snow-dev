@@ -58,18 +58,16 @@ const ROADS = [
 // 제주도 제설대책기간은 해마다 다르다 — 2024-25·2025-26: 12.01 ~ 03.15, 2026-27: 11.15 ~ 03.15
 const DEFAULT_PERIOD: [from: string, to: string] = ['2026-11-15', '2027-03-15']
 const PERIOD_GUIDE = '제주도 제설 대책 기간을 중심으로 검색 권장 (예: 2026.11.15 ~ 2027.03.15)'
-const MAX_DAYS = 366 // 조회 기간 최대 1년
+// 조회 기간 길이 제한 없음 — 기간이 길수록 칸마다 표본이 늘어 발생률이 안정된다. 속도는 일 단위 사전 집계를 전제로 한다
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 // YYYY-MM-DD 이고 실제 있는 날짜인지 (2027-02-30 같은 날짜는 Date 가 다음 달로 넘기므로 되돌려 비교)
 const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && isoOf(new Date(`${s}T00:00:00`)) === s
-// 기간 입력 검수 — 오류가 여러 개면 E1 → E4 순서로 첫 번째 하나만 돌려준다. 기간 선택 창에서 오류 칸을 빨갛게 하고 [적용]을 막는다
+// 기간 입력 검수 — 오류가 여러 개면 E1 → E3 순서로 첫 번째 하나만 돌려준다. 기간 선택 창에서 오류 칸을 빨갛게 하고 [적용]을 막는다
 function checkPeriod(from: string, to: string): RangeError | null {
   if (!from || !to) return { field: !from && !to ? 'both' : !from ? 'from' : 'to', message: '시작일과 종료일을 모두 입력하세요.' } // E1
   if (!isValidDate(from)) return { field: 'from', message: '올바른 날짜를 입력하세요. (예: 2026-11-15)' } // E2
   if (!isValidDate(to)) return { field: 'to', message: '올바른 날짜를 입력하세요. (예: 2026-11-15)' }
   if (to < from) return { field: 'to', message: '종료일은 시작일과 같거나 이후여야 합니다.' } // E3
-  const days = Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000) + 1
-  if (days > MAX_DAYS) return { field: 'both', message: '조회 기간은 최대 1년까지 입력할 수 있습니다.' } // E4
   return null
 }
 // 비교 — 입력한 기간의 1년·2년 전 같은 날짜. 이전 기간은 수집 데이터가 없어 아직 고를 수 없다(목업)
