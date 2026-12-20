@@ -36,7 +36,7 @@ import { roadSensor } from '../data/roadSensor'
 import { alertStore } from '../data/alerts'
 import { REFREEZE_COLOR, refreezeMarks, warnSegCodes } from '../data/warnings'
 import { useStore } from '../store'
-import { AXIS_BY_ID, HEAVY_TFVL, LINK_DISPLAY } from '../data/trafficAxes'
+import { AXIS_BY_ID, LINK_DISPLAY } from '../data/trafficAxes'
 import { PRIORITY_CHIPS, PRIORITY_ROUTES, PRIORITY_TIER, PRIORITY_TIERS } from '../data/priorityRoutes'
 import type { PriorityTier } from '../data/priorityRoutes'
 import { HAS_VWORLD, createBaseLayers, createCadastralLayer } from '../map/basemap'
@@ -152,10 +152,10 @@ export default function Dashboard() {
       // 실제 노선 링크 전체 (회색 기본망) — 우선노선·교통량 축보다 아래
       const network = new VectorLayer({ source: new VectorSource({ features: ALL_LINKS.map((l) => new Feature(new LineString(l.coords.map((c) => fromLonLat(c))))) }), style: NETWORK_STYLE })
       const routes = new VectorLayer({ source: new VectorSource(), style: (f) => routeStyle(f, live.current), updateWhileAnimating: true, updateWhileInteracting: true })
-      // 주요 교통량 축: 교통량이 많은 링크(2,200대/h 이상)만, 반투명 보라 띠를 제설 작업·노면 노선 위에 겹친다
+      // 주요 교통량 축: 근거 정리 2-1 표에서 구분이 「통제 대상」인 도로만, 한 가지 색·굵기의 반투명 보라 띠로 제설 작업·노면 노선 위에 겹친다
       const traffic = new VectorLayer({
         source: new VectorSource({
-          features: LINK_DISPLAY.filter((d) => d.tfvl >= HEAVY_TFVL).map((d) => { const f = new Feature(new LineString(d.coords.map((c) => fromLonLat(c)))); f.setProperties({ axis: d.axis_id, tfvl: d.tfvl }); return f }),
+          features: LINK_DISPLAY.filter((d) => AXIS_BY_ID[d.axis_id].group === '통제 대상').map((d) => { const f = new Feature(new LineString(d.coords.map((c) => fromLonLat(c)))); f.setProperties({ axis: d.axis_id, tfvl: d.tfvl }); return f }),
         }),
         style: TRAFFIC_STYLE,
         visible: false,
