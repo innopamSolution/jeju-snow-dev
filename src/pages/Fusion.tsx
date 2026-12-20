@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Dropdown } from '../components/Controls'
+import { Dropdown, fmtDate } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
+import Icon from '../components/Icon'
 import Feature from 'ol/Feature.js'
 import LineString from 'ol/geom/LineString.js'
 import VectorLayer from 'ol/layer/Vector.js'
@@ -52,9 +53,8 @@ const ROADS = [
 // 기상·결빙 융합 분석 — 기상청 공공데이터(ASOS·AWS: 기온·강수량·적설량)와 위험요소(결빙)를 시간·위치로 결합
 // 위험요소(결빙) = AI 분석결과 위험구간 중 위험 유형 '결빙'. 제설 차량 센서값이 있어야 산출되므로 제설 출동일의 데이터만 있다
 // (출동하지 않는 폭우는 대상이 아님). 개발 서버는 목업 값
-// 분석 기간은 겨울 단위 — 월 단위는 표본이 작아 발생률이 크게 흔들린다
-const SEASONS = ['2025-26 겨울', '2024-25 겨울', '전체 겨울 누적']
-const SEASON_RANGE: Record<string, string> = { '2025-26 겨울': '2025.12.01 ~ 2026.02.28', '2024-25 겨울': '2024.12.01 ~ 2025.02.28', '전체 겨울 누적': '2024.12.01 ~ 2026.02.28' }
+// 분석 기간 — 검색 필터(분석 조건)의 기간을 따른다 (목업: 2025.12.01 ~ 2026.02.28 동절기)
+const PERIOD: [from: string, to: string] = ['2025-12-01', '2026-02-28']
 const DISPATCH_DAYS = 38 // 분석 기간 제설 출동일 수 (목업)
 // 기상조건별 결빙 발생 — [조건, 판정 기준, 건수]. 결빙 발생 직전 24시간 관측값 기준, 1건은 위에서부터 먼저 맞는 조건 하나에만 넣는다
 const ICE_ROWS: [label: string, rule: string, count: number, etc?: boolean][] = [
@@ -117,7 +117,6 @@ export default function Fusion() {
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
-  const [season, setSeason] = useState(SEASONS[0])
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const selRoad = ROADS.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
@@ -267,7 +266,10 @@ export default function Fusion() {
       <section className="fcond" ref={condRef}>
         <div className="fcond__field">
           <small>분석 기간</small>
-          <Dropdown value={season} options={SEASONS} onChange={setSeason} width={170} />
+          <button className="calendar" style={{ width: 290 }} onClick={() => setToast?.('분석 기간 선택 (목업) — 2025.12.01 ~ 2026.02.28 동절기')}>
+            <span>{fmtDate(PERIOD[0])} ~ {fmtDate(PERIOD[1])}</span>
+            <Icon name="calendar" />
+          </button>
         </div>
         {FILTERS.map(([label, options], i) => (
           <div key={label} className="fcond__field">
@@ -276,7 +278,7 @@ export default function Fusion() {
           </div>
         ))}
         <div className="fcond__actions">
-          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setSeason(SEASONS[0]); setCell(null) }}>초기화</button>
+          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setCell(null) }}>초기화</button>
           <button className="btn btn--primary" onClick={() => setToast?.('조회 조건을 적용했습니다 (목업 데이터).')}>조회</button>
         </div>
       </section>
@@ -294,7 +296,7 @@ export default function Fusion() {
         {tab === 'weather' ? (
           <>
             <p className="fside__basis">
-              {SEASON_RANGE[season]} · 위험요소(결빙) {ICE_TOTAL}건 · 제설 출동 {DISPATCH_DAYS}일
+              {fmtDate(PERIOD[0])} ~ {fmtDate(PERIOD[1])} · 위험요소(결빙) {ICE_TOTAL}건 · 제설 출동 {DISPATCH_DAYS}일
             </p>
             <div className="fside__head">
               <p className="fside__title">기상조건별 위험요소(결빙) 발생</p>
