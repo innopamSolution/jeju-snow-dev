@@ -183,6 +183,7 @@ button:hover > .radio.on { border-color: #2457d6; }
 /* Calendar — Select 와 같은 틀 + 오른쪽 달력 아이콘 */
 .calendar { position: relative; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 9px 0 13px; border: 1px solid #b8b8b8; border-radius: 7px; background: #fff; color: #333; font-size: 13px; line-height: 20px; cursor: pointer; }
 .calendar:focus-within { border-color: #111; }
+.calendar.is-error { border-color: var(--danger); }
 .calendar > span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .calendar > span.ph { color: #777; }
 .calendar > .icon { width: 18px; height: 18px; color: #444; }

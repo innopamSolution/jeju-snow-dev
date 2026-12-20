@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Dropdown, fmtDate } from '../components/Controls'
+import { CalendarField, Dropdown, fmtDate } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
-import Icon from '../components/Icon'
 import Feature from 'ol/Feature.js'
 import LineString from 'ol/geom/LineString.js'
 import VectorLayer from 'ol/layer/Vector.js'
@@ -53,8 +52,27 @@ const ROADS = [
 // 기상·결빙 융합 분석 — 기상청 공공데이터(ASOS·AWS: 기온·강수량·적설량)와 위험요소(결빙)를 시간·위치로 결합
 // 위험요소(결빙) = AI 분석결과 위험구간 중 위험 유형 '결빙'. 제설 차량 센서값이 있어야 산출되므로 제설 출동일의 데이터만 있다
 // (출동하지 않는 폭우는 대상이 아님). 개발 서버는 목업 값
-// 분석 기간 — 검색 필터(분석 조건)의 기간을 따른다 (목업: 2025.12.01 ~ 2026.02.28 동절기)
-const PERIOD: [from: string, to: string] = ['2025-12-01', '2026-02-28']
+// 분석 기간 — 사용자가 시작일·종료일을 자유롭게 입력한다(동절기 선택 없음). 기본값은 안내 문구의 예시와 같은 제주도 제설대책기간
+// 제주도 제설대책기간은 해마다 다르다 — 2024-25·2025-26: 12.01 ~ 03.15, 2026-27: 11.15 ~ 03.15
+const DEFAULT_PERIOD: [from: string, to: string] = ['2026-11-15', '2027-03-15']
+const PERIOD_GUIDE = '제주도 제설 대책 기간을 중심으로 검색 권장 (예: 2026.11.15 ~ 2027.03.15)'
+const MAX_DAYS = 366 // 조회 기간 최대 1년
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+// YYYY-MM-DD 이고 실제 있는 날짜인지 (2027-02-30 같은 날짜는 Date 가 다음 달로 넘기므로 되돌려 비교)
+const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && isoOf(new Date(`${s}T00:00:00`)) === s
+// 기간 입력 검수 — 오류가 여러 개면 E1 → E4 순서로 첫 번째 하나만 돌려준다. 오류가 있으면 [조회]를 막는다
+type PeriodError = { field: 'from' | 'to' | 'both'; message: string }
+function checkPeriod(from: string, to: string): PeriodError | null {
+  if (!from || !to) return { field: !from && !to ? 'both' : !from ? 'from' : 'to', message: '시작일과 종료일을 모두 입력하세요.' } // E1
+  if (!isValidDate(from)) return { field: 'from', message: '올바른 날짜를 입력하세요. (예: 2026-11-15)' } // E2
+  if (!isValidDate(to)) return { field: 'to', message: '올바른 날짜를 입력하세요. (예: 2026-11-15)' }
+  if (to < from) return { field: 'to', message: '종료일은 시작일과 같거나 이후여야 합니다.' } // E3
+  const days = Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000) + 1
+  if (days > MAX_DAYS) return { field: 'both', message: '조회 기간은 최대 1년까지 입력할 수 있습니다.' } // E4
+  return null
+}
+// 비교 — 입력한 기간의 1년·2년 전 같은 날짜. 이전 기간은 수집 데이터가 없어 아직 고를 수 없다(목업)
+const COMPARE = ['비교 안 함', '1년 전 같은 기간', '2년 전 같은 기간']
 const DISPATCH_DAYS = 38 // 분석 기간 제설 출동일 수 (목업)
 // 기상조건별 결빙 발생 — [조건, 판정 기준, 건수]. 결빙 발생 직전 24시간 관측값 기준, 1건은 위에서부터 먼저 맞는 조건 하나에만 넣는다
 const ICE_ROWS: [label: string, rule: string, count: number, etc?: boolean][] = [
@@ -118,6 +136,12 @@ export default function Fusion() {
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
+  const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 입력 중인 기간
+  const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 분석 기준 문구에 표시
+  const [compare, setCompare] = useState(COMPARE[0])
+  const periodErr = checkPeriod(period[0], period[1])
+  const [today] = useState(() => isoOf(new Date())) // 오늘 — 미래 날짜 안내·집계 기준일
+  const mmdd = (iso: string) => iso.slice(5).replace('-', '.')
   const selRoad = ROADS.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
   const response = [...RESPONSE].sort((a, b) => rankValue(a) - rankValue(b))
@@ -264,12 +288,23 @@ export default function Fusion() {
 
       {/* 분석 조건 */}
       <section className="fcond" ref={condRef}>
+        <div className="fcond__row">
+        <div className="fcond__field fcond__field--period">
+          <small>기간</small>
+          <div className="fcond__range">
+            <CalendarField value={period[0]} onChange={(v) => setPeriod(([, t]) => [v, t])} label="시작일" invalid={periodErr?.field === 'from' || periodErr?.field === 'both'} />
+            <span>~</span>
+            <CalendarField value={period[1]} onChange={(v) => setPeriod(([f]) => [f, v])} label="종료일" invalid={periodErr?.field === 'to' || periodErr?.field === 'both'} />
+          </div>
+        </div>
         <div className="fcond__field">
-          <small>분석 기간</small>
-          <button className="calendar" style={{ width: 290 }} onClick={() => setToast?.('분석 기간 선택 (목업) — 2025.12.01 ~ 2026.02.28 동절기')}>
-            <span>{fmtDate(PERIOD[0])} ~ {fmtDate(PERIOD[1])}</span>
-            <Icon name="calendar" />
-          </button>
+          <small>비교</small>
+          <Dropdown
+            value={compare}
+            options={COMPARE}
+            onChange={(v) => (v === COMPARE[0] ? setCompare(v) : setToast?.('비교할 이전 기간의 수집 데이터가 없습니다.'))}
+            width={150}
+          />
         </div>
         {FILTERS.map(([label, options], i) => (
           <div key={label} className="fcond__field">
@@ -278,9 +313,18 @@ export default function Fusion() {
           </div>
         ))}
         <div className="fcond__actions">
-          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setCell(null) }}>초기화</button>
-          <button className="btn btn--primary" onClick={() => setToast?.('조회 조건을 적용했습니다 (목업 데이터).')}>조회</button>
+          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCompare(COMPARE[0]); setCell(null) }}>초기화</button>
+          <button className="btn btn--primary" disabled={!!periodErr} onClick={() => { if (periodErr) return; setApplied(period); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
         </div>
+        </div>
+        {periodErr ? (
+          <p className="fcond__hint is-error" role="alert">⚠ {periodErr.message}</p>
+        ) : (
+          <p className="fcond__hint">
+            ⓘ {PERIOD_GUIDE}
+            {period[1] > today && <> · 오늘({mmdd(today)})까지의 데이터로 집계합니다.</>}
+          </p>
+        )}
       </section>
 
       {/* 우측 분석 패널 — 기상조건 융합 분석 / 제설 대응·취약구간 분석 */}
@@ -296,7 +340,7 @@ export default function Fusion() {
         {tab === 'weather' ? (
           <>
             <p className="fside__basis">
-              {fmtDate(PERIOD[0])} ~ {fmtDate(PERIOD[1])} · 위험요소(결빙) {ICE_TOTAL}건 · 제설 출동 {DISPATCH_DAYS}일
+              {fmtDate(applied[0])} ~ {fmtDate(applied[1])}{applied[1] > today && ` (${mmdd(today)} 기준 집계)`} · 위험요소(결빙) {ICE_TOTAL}건 · 제설 출동 {DISPATCH_DAYS}일
             </p>
             <div className="fside__head">
               <p className="fside__title">기상조건별 위험요소(결빙) 발생</p>

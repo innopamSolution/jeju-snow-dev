@@ -87,14 +87,15 @@ interface CalendarFieldProps {
   min?: string
   max?: string
   width?: number | string
+  invalid?: boolean // 입력 오류 — 빨간 테두리
 }
-export function CalendarField({ value, onChange, label, min, max, width = 160 }: CalendarFieldProps) {
+export function CalendarField({ value, onChange, label, min, max, width = 160, invalid }: CalendarFieldProps) {
   const ref = useRef<HTMLInputElement>(null)
   const open = () => {
     try { ref.current?.showPicker() } catch { ref.current?.focus() }
   }
   return (
-    <label className="calendar" style={{ width }} onClick={(e) => { e.preventDefault(); open() }}>
+    <label className={`calendar${invalid ? ' is-error' : ''}`} style={{ width }} aria-invalid={invalid || undefined} onClick={(e) => { e.preventDefault(); open() }}>
       <span className={value ? '' : 'ph'}>{value ? fmtDate(value) : 'YYYY.MM.DD(W)'}</span>
       <Icon name="calendar" />
       <input ref={ref} type="date" value={value} min={min} max={max} onChange={(e) => onChange(e.target.value)} aria-label={label} tabIndex={-1} />
