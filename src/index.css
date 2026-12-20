@@ -184,6 +184,19 @@ button:hover > .radio.on { border-color: #2457d6; }
 .calendar { position: relative; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 9px 0 13px; border: 1px solid #b8b8b8; border-radius: 7px; background: #fff; color: #333; font-size: 13px; line-height: 20px; cursor: pointer; }
 .calendar:focus-within { border-color: #111; }
 .calendar.is-error { border-color: var(--danger); }
+
+/* 기간 선택 (DateRange) — 한 칸에서 시작일 ~ 종료일 */
+.daterange { position: relative; }
+.daterange__pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: 360px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid var(--border-default);
+  border-radius: 8px; box-shadow: 0 8px 24px rgba(16,24,40,.14); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.daterange__inputs { display: flex; align-items: center; gap: 6px; }
+.daterange__presets { gap: 8px; }
+.daterange__err { margin: 0; font-size: 12px; color: var(--danger); }
+.daterange__note { margin: 0; font-size: 12px; color: #777; }
+.daterange__actions { display: flex; justify-content: flex-end; gap: 6px; }
+
 .calendar > span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .calendar > span.ph { color: #777; }
 .calendar > .icon { width: 18px; height: 18px; color: #444; }

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BP, useMedia } from '../useMedia'
-import { CalendarField, Dropdown, fmtDate } from '../components/Controls'
-import Icon from '../components/Icon'
+import { Dropdown } from '../components/Controls'
+import DateRange from '../components/DateRange'
 import { DEFAULT_FILTER, GRADES, GRADE_COLORS, GRADE_OPTIONS, HAZARD_TYPES, SIDO, dongOptions, routeTable, statsData } from '../data/stats'
 import type { StatsData, StatsFilter } from '../data/stats'
 import './stats.css'
@@ -147,62 +147,6 @@ function Pills({ value, onChange }: { value: string; onChange: (unit: string) =>
       {UNITS.map((u) => (
         <button key={u} role="radio" aria-checked={value === u} className={`pill${value === u ? ' on' : ''}`} onClick={() => onChange(u)}>{u}</button>
       ))}
-    </div>
-  )
-}
-
-// 분석 기간 — 선택 시 기간 캘린더 호출
-function DateRange({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const [f, setF] = useState(from)
-  const [t, setT] = useState(to)
-  const [err, setErr] = useState('')
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-  const apply = () => {
-    if (!f || !t) return setErr('시작일과 종료일을 모두 선택하세요.')
-    if (f > t) return setErr('시작일이 종료일보다 늦습니다.')
-    if ((new Date(t).getTime() - new Date(f).getTime()) / 86400000 > 366) return setErr('분석 기간은 최대 1년입니다.')
-    onChange(f, t)
-    setOpen(false)
-  }
-  const preset = (n: number) => {
-    const end = new Date(t || to)
-    const start = new Date(end)
-    start.setDate(start.getDate() - n + 1)
-    setF(start.toISOString().slice(0, 10))
-    setErr('')
-  }
-  return (
-    <div className="daterange" ref={ref}>
-      <button type="button" className="calendar" style={{ width: 290 }} onClick={() => { setF(from); setT(to); setErr(''); setOpen((o) => !o) }}>
-        <span>{fmtDate(from)} ~ {fmtDate(to)}</span>
-        <Icon name="calendar" />
-      </button>
-      {open && (
-        <div className="daterange__pop" role="dialog" aria-label="분석 기간 선택">
-          <div className="daterange__inputs">
-            <CalendarField value={f} max={t} onChange={(v) => { setF(v); setErr('') }} label="시작일" width={150} />
-            <span>~</span>
-            <CalendarField value={t} min={f} onChange={(v) => { setT(v); setErr('') }} label="종료일" width={150} />
-          </div>
-          <div className="label-tabs label-tabs--sm daterange__presets">
-            {[7, 30, 90].map((n) => (
-              <button key={n} type="button" onClick={() => preset(n)}>최근 {n}일</button>
-            ))}
-          </div>
-          {err && <p className="daterange__err">{err}</p>}
-          <div className="daterange__actions">
-            <button type="button" className="btn btn--sm btn--outline" onClick={() => setOpen(false)}>취소</button>
-            <button type="button" className="btn btn--sm btn--primary" onClick={apply}>적용</button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

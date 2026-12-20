@@ -119,11 +119,9 @@
 /* 기간 · 비교 · 3개 조건 · 버튼을 한 줄에 모은다 — 폭이 좁으면 칸이 함께 줄어든다. 그 아래 안내·오류 한 줄 */
 .fcond__row { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 12px; }
 .fcond__field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 150px; min-width: 0; max-width: 180px; }
-.fcond__field:first-child { flex: 2 1 290px; max-width: 320px; }
-.fcond__range { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #999; }
-.fcond__range .calendar { flex: 1 1 0; width: auto !important; min-width: 0; }
+.fcond__field:first-child { flex: 1.6 1 260px; max-width: 290px; }
+.fcond__field .daterange { width: 100%; }
 .fcond__hint { margin: 0; font-size: 12px; line-height: 1.4; color: #777; }
-.fcond__hint.is-error { color: var(--danger); }
 .fcond__field .calendar, .fcond__field .dropdown { width: 100% !important; min-width: 0; }
 .fcond__field small { font-size: 12px; font-weight: 500; line-height: 1; color: #999; letter-spacing: -0.12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fcond__actions { display: flex; gap: 8px; height: 42px; align-items: center; flex: none; margin-left: auto; }
