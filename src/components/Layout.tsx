@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { A } from '../assets'
 import { canAccess, logout, sessionStore } from '../auth'
 import { ALERT_TYPES, alertStore, pushIncoming } from '../data/alerts'
@@ -71,11 +71,11 @@ export default function Layout() {
     <div className={`app${drawer ? ' drawer-open' : ''}`}>
       {isMobile && drawer && <div className="lnb-backdrop" onClick={() => setDrawer(false)} />}
       <aside className={`lnb${collapsed && !isMobile ? ' collapsed' : ''}`}>
-        <div className="lnb__brand">
+        <Link to="/" className="lnb__brand" title="홈 (통합 관제 대시보드)" aria-label="홈으로 이동" onClick={() => setDrawer(false)}>
           <img className="lnb__logo" src={A.logoFull} alt="제주특별자치도" />
           <img className="lnb__symbol" src={A.logo} alt="제주특별자치도" />
           <p>제설·결빙 대응 시스템</p>
-        </div>
+        </Link>
         <button className="lnb__collapse" onClick={() => (isMobile ? setDrawer(false) : setCollapsed(!collapsed))} aria-label={isMobile ? '메뉴 닫기' : '메뉴 접기'}>
           <img src={A.icCollapse} alt="" />
         </button>
