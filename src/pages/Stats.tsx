@@ -114,7 +114,7 @@ function KpiRow({ kpi }: { kpi: StatsData['kpi'] }) {
       <Kpi label="위험요소 발생" value={kpi.occurred.toLocaleString()} unit="건" sub={<>이전 기간 대비 <span className={up ? 'up' : 'down'}>{up ? '▲' : '▼'} {Math.abs(Number(kpi.prevDelta))}%</span></>} />
       <Kpi label="조치 완료율" value={kpi.rate} unit="%" bar={[[rate, '#169c55'], [100 - rate, '#f2f4f7']]} sub={`완료 ${kpi.done.toLocaleString()} / ${kpi.occurred.toLocaleString()}건`} />
       <Kpi label="평균 조치 소요시간" value={`${kpi.avg.h}시간 ${kpi.avg.m}`} unit="분" sub="발생 → 조치 완료 기준" />
-      <Kpi label="미조치 · 장기 미조치" value={kpi.unresolved} unit="건" sub={`장기 미조치(2시간↑) ${kpi.longUnresolved}건 · 조치중 ${kpi.inProgress}건`} />
+      <Kpi label="장기 미조치" value={kpi.unresolved} unit="건" sub={`장기 미조치(2시간↑) ${kpi.longUnresolved}건`} />
       <Kpi label="제설 작업 실적" value={kpi.works.toLocaleString()} unit="회" sub={`작업 연장 ${kpi.length.toLocaleString()}km · 구간 완료율 ${kpi.segRate}%`} />
       <Kpi label={`노면 센서 수신율 · ${sensor.tot}대`} value={sensor.rate} unit="%" bar={sensor.bar} sub={`정상 ${kpi.sensor.ok} · 이상 ${kpi.sensor.warn} · 미수신 ${kpi.sensor.miss}`} />
       <Kpi label={`제설차량 단말 수신율 · ${vehicle.tot}대`} value={vehicle.rate} unit="%" bar={vehicle.bar} sub={`정상 ${kpi.vehicle.ok} · 이상 ${kpi.vehicle.warn} · 미수신 ${kpi.vehicle.miss}`} />
