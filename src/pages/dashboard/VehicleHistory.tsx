@@ -51,13 +51,16 @@ export function historyOf(vehicle: Vehicle) {
   })
 }
 
-// 작업 단계 — Done=체크 · Current=4px 링 · Upcoming=회색 번호 (Figma Step Item)
-function Steps({ steps }: { steps: [label: string, sub: string, state: 'done' | 'current' | 'upcoming'][] }) {
+// 지시 없이 작업자가 제설을 시작한 차량 (자체 출동, 목업)
+export const SELF_START = new Set(['3호차', '3666'])
+
+// 작업 단계 — Done=체크 · Current=4px 링 · Upcoming=회색 번호 · Off=비활성(지시 없음) (Figma Step Item)
+function Steps({ steps }: { steps: [label: string, sub: string, state: 'done' | 'current' | 'upcoming' | 'off'][] }) {
   return (
     <div className="steps">
       {steps.map(([label, sub, st], i) => (
         <div key={label} className={`steps__item ${st}`}>
-          <span className="steps__dot">{st === 'done' ? <Icon name="check" size={10} /> : st === 'upcoming' ? i + 1 : null}</span>
+          <span className="steps__dot">{st === 'done' ? <Icon name="check" size={10} /> : st === 'upcoming' ? i + 1 : st === 'off' ? '–' : null}</span>
           <b>{label}</b>
           <small>{sub}</small>
         </div>
@@ -100,6 +103,7 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
     return () => onWorkView(null, openView.key)
   }, [openView, onWorkView])
   const working = vehicle.status === 'working'
+  const self = working && SELF_START.has(vehicle.name) // 지시 없이 제설 시작
   const st = VEHICLE_STATUS[vehicle.status]
   const road = vehicle.info.split(' · ')[0]
   const section = vehicle.name === '11호차' ? '1100도로 · 성판악 (K-12)' : (SECTIONS[road]?.[0] ?? road).replace(' ~ ', ' · ')
@@ -125,9 +129,9 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
             </div>
             <strong>{section}</strong>
             <small>작업자 김제설 · {vehicle.delayed ? '수신 지연 · ' : ''}진행 2.1 / 4.2km</small>
-            <Steps steps={[['지시', '14:20:08', 'done'], ['제설 시작', '14:32:05', 'done'], ['제설 종료', '진행 중 · 18분째', 'current']]} />
-            <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} />
-            <small className="vh__memo">전달 메모 : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>
+            <Steps steps={[self ? ['지시', '지시 없음', 'off'] : ['지시', '14:20:08', 'done'], ['제설 시작', '14:32:05', 'done'], ['제설 종료', '진행 중 · 18분째', 'current']]} />
+            <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} self={self} />
+            {!self && <small className="vh__memo">전달 메모 : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>}
             <WorkVideo vehicle={vehicle} onClipView={onClipView} onExpand={(c) => setBig({ title: `${vehicle.name} (${vehicle.type}) · 진행 중인 작업 · ${c.at} 작업 영상`, video: c.video })} />
           </div>
         ) : order ? (
@@ -145,7 +149,7 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
             <button className="btn btn--primary" onClick={onOrder}>작업 지시</button>
           </div>
         )}
-          {working && <WorkLog vehicle={vehicle} section={section} addOrders={addOrders} />}
+          {working && <WorkLog vehicle={vehicle} section={section} addOrders={addOrders} self={self} />}
         </>
       )}
 

@@ -303,6 +303,8 @@
 .steps__item.current .steps__dot { background: #fff; border: 4px solid var(--p600); }
 .steps__item.upcoming .steps__dot { background: var(--g200, #e4e7ec); color: #777; }
 .steps__item.upcoming b { color: #777; }
+.steps__item.off .steps__dot { background: var(--g100, #f2f4f7); color: #bbb; }
+.steps__item.off b, .steps__item.off small { color: #bbb; }
 /* UI-001-04-03 작업 지시 양식 */
 .wo { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
 .wo__body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; padding-top: 4px; overflow-y: auto; scrollbar-width: thin; }

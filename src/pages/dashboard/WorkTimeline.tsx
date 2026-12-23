@@ -61,7 +61,7 @@ const Flag = ({ size = 10 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18h2v-7h11l-2-4 2-4H7V3z" fill="currentColor" /></svg>
 )
 
-export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; addOrders: AddOrderItem[] }) {
+export default function WorkTimeline({ vehicle, addOrders, self = false }: { vehicle: string; addOrders: AddOrderItem[]; self?: boolean }) {
   const [sel, setSel] = useState<string | null>(null)
   const [tip, setTip] = useState(false) // 아래 줄 도움말 (내용이 잘렸을 때만)
   const onDetailEnter = (ev: MouseEvent<HTMLDivElement>) => {
@@ -118,7 +118,7 @@ export default function WorkTimeline({ vehicle, addOrders }: { vehicle: string; 
       </div>
 
       <div className="wtl__axis">
-        <span>{clock(0)} 지시</span>
+        <span>{clock(0)}{self ? '' : ' 지시'}</span>
         <span className="wtl__mk" style={{ left: pct(START) }}>{clock(START)} 제설 시작</span>
         <span className="wtl__nowlabel">{clock(NOW)} 현재</span>
       </div>
