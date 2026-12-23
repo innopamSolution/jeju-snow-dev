@@ -87,62 +87,61 @@ const ROADS = [
 const lagOf = (r: (typeof ROADS)[number]) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
 const kindOf = (r: (typeof ROADS)[number]) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
 
-// 선택 건 통합 타임라인 — 같은 시간축에 기상(적설 막대 · 기온) / 궤적(통과 · 살포) / 노면(상태 띠)
+// 선택 건 통합 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온 글자) / 궤적(통과 · 살포) / 노면(상태 띠)
 function CrossTimeline({ r }: { r: (typeof ROADS)[number] }) {
   const [w0, w1] = r.win
   const L = 44, R = 352
   const x = (t: number) => L + ((t - w0) / (w1 - w0)) * (R - L)
   const hours = Array.from({ length: (w1 - w0) / 60 + 1 }, (_, i) => w0 + i * 60)
   const stop = r.t1 ?? r.end
+  const rowY = [36, 58, 87] // 기상 · 궤적 · 노면 줄 가운데
   return (
-    <svg className="xtl" viewBox="0 0 360 156" role="img" aria-label={`${r.name} ${hm(w0)}~${hm(w1)} 기상 · 궤적 · 노면 타임라인`}>
-      {/* 발생 → 작업 시작(또는 미착수) 구간 */}
-      <rect x={x(r.t0)} y={8} width={x(stop) - x(r.t0)} height={118} fill={r.t1 == null ? '#dc2638' : '#ffb020'} opacity={0.08} />
+    <svg className="xtl" viewBox="0 0 360 124" role="img" aria-label={`${r.name} ${hm(w0)}~${hm(w1)} 기상 · 궤적 · 노면 타임라인`}>
+      {/* 발생 → 작업 시작(또는 작업 없음) 구간 */}
+      <rect x={x(r.t0)} y={10} width={x(stop) - x(r.t0)} height={92} fill={r.t1 == null ? '#dc2638' : '#ffb020'} opacity={0.08} />
       {SRC_LABEL.map((l, k) => (
         <g key={l}>
-          <circle cx={6} cy={[38, 76, 104][k]} r={3} fill={SRC_COLOR[k]} />
-          <text x={12} y={[41, 79, 107][k]} fontSize={10} fontWeight={600} fill="#222">{l}</text>
+          <circle cx={6} cy={rowY[k]} r={3} fill={SRC_COLOR[k]} />
+          <text x={12} y={rowY[k] + 3} fontSize={10} fontWeight={600} fill="#222">{l}</text>
         </g>
       ))}
-      {/* 기상: 시간당 적설(막대) + 기온 */}
+      {/* 기상: 1시간마다 적설 · 기온 */}
       {r.snow.map((v, i) => {
-        const h = Math.min(30, v * 14)
         const cx = x(w0 + i * 60 + 30)
         return (
-          <g key={i}>
-            {v > 0 && <rect x={cx - 9} y={56 - h} width={18} height={h} rx={2} fill="#a855f7" opacity={0.55} />}
-            <text x={cx} y={56 - h - 3} fontSize={8.5} textAnchor="middle" fill="#6b21a8">{v > 0 ? `${v}cm` : ''}</text>
-            <text x={cx} y={64} fontSize={8} textAnchor="middle" fill="#777">{r.temp[i]}℃</text>
-          </g>
+          <text key={i} x={cx} y={rowY[0] + 3} fontSize={9} textAnchor="middle" fill="#444">
+            <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
+            <tspan fill="#777"> {r.temp[i]}℃</tspan>
+          </text>
         )
       })}
       {/* 궤적: 통과(빈 원) · 살포(찬 원) */}
-      <line x1={L} x2={R} y1={76} y2={76} stroke="#d0d5dd" />
+      <line x1={L} x2={R} y1={rowY[1]} y2={rowY[1]} stroke="#d0d5dd" />
       {r.passes.map((p, i) => (
         <g key={i}>
-          <circle cx={x(p.t)} cy={76} r={5} fill={p.spray ? '#202224' : '#fff'} stroke="#202224" strokeWidth={1.5} />
-          <text x={x(p.t)} y={91} fontSize={8} textAnchor="middle" fill="#444">{p.car} {hm(p.t)}</text>
+          <circle cx={x(p.t)} cy={rowY[1]} r={4.5} fill={p.spray ? '#202224' : '#fff'} stroke="#202224" strokeWidth={1.5} />
+          <text x={x(p.t)} y={rowY[1] + 14} fontSize={8} textAnchor="middle" fill="#444">{p.car} {hm(p.t)}</text>
         </g>
       ))}
       {/* 노면 상태 띠 */}
       {r.surf.map((s, i) => (
         <g key={i}>
-          <rect x={x(s.from)} y={98} width={x(s.to) - x(s.from)} height={14} fill={SURF_BG[s.st] ?? '#e5e7eb'} />
-          {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={108} fontSize={8.5} textAnchor="middle" fill="#222">{s.st}</text>}
+          <rect x={x(s.from)} y={rowY[2] - 7} width={x(s.to) - x(s.from)} height={14} fill={SURF_BG[s.st] ?? '#e5e7eb'} />
+          {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={rowY[2] + 3} fontSize={8.5} textAnchor="middle" fill="#222">{s.st}</text>}
         </g>
       ))}
       {/* 시각 표시: 발생 · 작업 시작 · 종료 */}
       {[[r.t0, '발생', '#dc2638'], [r.t1, '작업 시작', '#2878ee'], [r.t2, '종료', '#169c55']].map(([t, l, c]) => t != null && (
         <g key={l as string}>
-          <line x1={x(t as number)} x2={x(t as number)} y1={8} y2={126} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '발생' ? '3 2' : undefined} />
-          <text x={x(t as number)} y={6} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{l}</text>
+          <line x1={x(t as number)} x2={x(t as number)} y1={10} y2={102} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '발생' ? '3 2' : undefined} />
+          <text x={x(t as number)} y={7} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{l}</text>
         </g>
       ))}
-      {r.t1 == null && <text x={(x(r.t0) + x(r.end)) / 2} y={124} fontSize={8.5} fontWeight={700} textAnchor="middle" fill="#dc2638">작업 없음 {durText(r.end - r.t0)}</text>}
+      {r.t1 == null && <text x={(x(r.t0) + x(r.end)) / 2} y={101} fontSize={8.5} fontWeight={700} textAnchor="middle" fill="#dc2638">작업 없음 {durText(r.end - r.t0)}</text>}
       {hours.map((t) => (
         <g key={t}>
-          <line x1={x(t)} x2={x(t)} y1={128} y2={132} stroke="#c4c9d2" />
-          <text x={x(t)} y={143} fontSize={8.5} textAnchor={t === w1 ? 'end' : t === w0 ? 'start' : 'middle'} fill="#999">{hm(t)}</text>
+          <line x1={x(t)} x2={x(t)} y1={104} y2={108} stroke="#c4c9d2" />
+          <text x={x(t)} y={119} fontSize={8.5} textAnchor={t === w1 ? 'end' : t === w0 ? 'start' : 'middle'} fill="#999">{hm(t)}</text>
         </g>
       ))}
     </svg>
@@ -298,7 +297,7 @@ export default function Fusion() {
   const CARD_H = 104
   // 선택한 건은 지도 위 큰 카드(단일 뷰: 타임라인 + 원인)로 연다
   const SEL_W = 360
-  const SEL_H = 300
+  const SEL_H = 270
   const hOf = (id: number) => (sel === id ? SEL_H : CARD_H)
   const GAP = 10
   const [mw, mh] = sizeOf() ?? [1246, 919]
