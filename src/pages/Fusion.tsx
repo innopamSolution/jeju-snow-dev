@@ -61,7 +61,7 @@ const durText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ?
 type Pass = { t: number; car: string; spray: boolean }
 // 지도 궤적(목업) — 노선 위 대상 구간 기준 앞(-)·뒤(+) km 범위, spray = 살포하며 지난 구간, from·to = 지난 시각(분)
 type Track = { car: string; a: number; b: number; spray: boolean; from: number; to: number; label?: string }
-// 노면 = 제설 차량 센서값 — 제설 작업(살포) 중에만 들어온다. 작업 전·차량 미작업 시간은 관측 없음
+// 노면 = 제설 차량 센서값 — 제설 작업(살포) 중에만 들어온다. 값이 없는 시간은 비워 둔다
 type Surf = { from: number; to: number; st: string }
 // adv = 대설특보(발효 시각 · 이름 · 실측 근거 = 기상 관측 적설. 노면은 제설 시작 뒤에만 생겨 개시 조건에 못 씀), ord = 작업 지시 시각 — 없으면 null
 type Adv = { t: number; name: string; obs: string } | null
@@ -71,9 +71,9 @@ const ROADS = [
     id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
     passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [{ from: 180, to: 200, st: '젖음' }] as Surf[],
-    causes: ['03:40 대설경보(산지) · 04~06시 적설 1.2~1.8cm, -4.1℃', '특보 뒤 작업 지시 없음 — 4호 03:20 살포 후 구간 미통과', '03:20 4호 작업 때 젖음 -1.9℃가 마지막 — 이후 작업 없어 관측 없음'],
+    causes: ['03:40 대설경보(산지) · 04~06시 적설 1.2~1.8cm, -4.1℃', '특보 뒤 작업 지시 없음 — 4호 03:20 살포 후 구간 미통과', '03:20 4호 작업 때 젖음 -1.9℃'],
     seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
-    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-1.9℃', '젖음', '#1d4ed8', '03:20 마지막 관측'], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
+    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-1.9℃', '젖음', '#1d4ed8', '03:20 관측'], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
   },
   {
     track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 380, to: 408 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 410, to: 470 }] as Track[],
@@ -100,9 +100,9 @@ const ROADS = [
     id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
-    causes: ['특보 없음 · 강수 0.5mm, 습도 91%, -1.2℃', '08:10 지시받은 7호가 09:20 · 10:30 통과, 살포 기록 없음', '7호가 작업을 시작하지 않아 노면 관측 없음'],
+    causes: ['특보 없음 · 강수 0.5mm, 습도 91%, -1.2℃', '08:10 지시받은 7호가 09:20 · 10:30 통과, 살포 기록 없음', ''],
     seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -111, dy: -293, w: 222 },
-    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['—', '관측 없음', '#667085', '작업 시작 전'], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
+    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['', '', '', ''], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
   },
   {
     track: [{ car: '3호', a: -6, b: -1, spray: false, from: 470, to: 483 }, { car: '3호', a: -1, b: 4, spray: true, from: 485, to: 530 }] as Track[],
@@ -144,14 +144,6 @@ const splitText = (r: Road) => {
 const lagOf = (r: Road) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
 const kindOf = (r: Road) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
 
-// 노면 관측이 없는 구간 [시작, 끝] — 노면은 제설 작업 중에만 들어온다
-const gapsOf = (surf: Surf[], w0: number, w1: number) => {
-  const out: [number, number][] = []
-  let cur = w0
-  ;[...surf].sort((a, b) => a.from - b.from).forEach((s) => { if (s.from > cur) out.push([cur, s.from]); cur = Math.max(cur, s.to) })
-  if (cur < w1) out.push([cur, w1])
-  return out
-}
 // 선택 건 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온) / 노면(상태 띠). 운행 궤적은 지도에 그린다
 function CrossTimeline({ r }: { r: Road }) {
   const [w0, w1] = r.win
@@ -174,13 +166,6 @@ function CrossTimeline({ r }: { r: Road }) {
           <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
           <tspan fill="#777"> {r.temp[i]}℃</tspan>
         </text>
-      ))}
-      {/* 노면 관측 없는 시간(작업 전 · 미작업) — 옅은 회색 + 문구 */}
-      {gapsOf(r.surf, w0, w1).map(([a, b]) => (
-        <g key={`gap${a}`}>
-          <rect x={x(a)} y={rows[1][1] - 7} width={x(b) - x(a)} height={14} fill="#f2f4f7" />
-          {x(b) - x(a) > 90 && <text x={(x(a) + x(b)) / 2} y={rows[1][1] + 3} fontSize={8.5} textAnchor="middle" fill="#98a2b3">노면 관측 없음(작업 중 아님)</text>}
-        </g>
       ))}
       {r.surf.map((s, i) => (
         <g key={i}>
@@ -522,7 +507,7 @@ export default function Fusion() {
             <CrossTimeline r={r} />
             <ul className="fcard__causes">
               {SRC_LABEL.map((l, k) => (
-                <li key={l}><span><i style={{ background: SRC_COLOR[k] }} />{l}</span>{r.causes[k]}</li>
+                <li key={l}><span><i style={{ background: SRC_COLOR[k] }} />{l}</span>{r.causes[k] || ''}</li>
               ))}
             </ul>
             <button type="button" className="fcard__close" onClick={() => setSel(null)} aria-label="닫기"><Icon name="close" /></button>
@@ -533,7 +518,7 @@ export default function Fusion() {
             {head}
             <hr />
             <span className="fcard__line"><small>기상</small><b>{r.wx[0]}</b><span>{r.wx[1]}</span></span>
-            <span className="fcard__line"><small>노면</small><b>{r.road[0]}</b><b className="tag" style={{ color: r.road[2] }}>{r.road[1]}</b><span>{r.road[3]}</span></span>
+            <span className="fcard__line"><small>노면</small>{r.road[1] && <><b>{r.road[0]}</b><b className="tag" style={{ color: r.road[2] }}>{r.road[1]}</b><span>{r.road[3]}</span></>}</span>
             <span className="fcard__line"><small>차량</small><b>{r.car[0]}</b><span style={{ color: r.car[2], fontWeight: r.car[2] === '#999' ? 400 : 500 }}>{r.car[1]}</span></span>
           </button>
         )
