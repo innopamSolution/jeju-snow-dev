@@ -286,9 +286,6 @@ button.wxbars__item { width: 100%; padding: 6px 8px; margin: 0 -8px; width: calc
 button.wxbars__item:hover { background: rgba(0, 0, 0, .03); }
 button.wxbars__item.on { background: #e7f1ff; }
 
-.ice-legend__mode { display: inline-flex; padding: 2px; border-radius: 999px; background: #f2f4f7; }
-.ice-legend__mode button { padding: 3px 9px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 11px; color: #667085; cursor: pointer; }
-.ice-legend__mode button.on { background: #fff; color: #101828; font-weight: 700; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
 .ice-legend__grad { display: inline-flex; align-items: center; gap: 5px; }
 .ice-legend__grad i { width: 90px !important; height: 8px !important; border-radius: 4px; }
 .ice-legend__grad small { font-size: 10px; color: #667085; }

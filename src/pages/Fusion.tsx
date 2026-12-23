@@ -259,9 +259,6 @@ const segRate = (g: IceSeg, v: number, bar: number | null, cell: [number, number
 }
 // 히트맵 색 — 낮음(파랑) → 높음(빨강), 위험 등급색 계열
 const HEAT_GRADIENT = ['#93c5fd', '#2563eb', '#ffb020', '#df7300', '#dc2638']
-// 지도 선 색 — 가장 많은 구간 대비 비율로 4단계 (진할수록 많음)
-const ICE_TONE: [min: number, color: string][] = [[75, '#1e3a8a'], [50, '#2563eb'], [25, '#60a5fa'], [0, '#93c5fd']]
-const iceTone = (pct: number) => ICE_TONE.find(([m]) => pct >= m)![1]
 // 발생률 농도 — 등급 이름 없이 진하기로만 구분
 const SHADE: [min: number, bg: string, fg: string][] = [[80, '#1e3a8a', '#fff'], [60, '#2563eb', '#fff'], [40, '#93c5fd', '#101828'], [20, '#dbeafe', '#101828'], [0, '#eff6ff', '#101828']]
 const shadeOf = (v: number) => SHADE.find(([min]) => v >= min)! // 발생률은 0 이상이라 마지막 칸(0)에서 반드시 걸린다
@@ -319,10 +316,8 @@ export default function Fusion() {
   const [bar, setBar] = useState<number | null>(null) // 기상조건별 결빙 막대에서 고른 조건 (ICE_ROWS 순번)
   const wx = tab === 'weather'
   // 기상 탭 지도 — 고른 조건(막대 또는 칸)의 구간별 결빙 건수
-  const [iceMode, setIceMode] = useState<'heat' | 'line'>('heat') // 기상 탭 지도 표시 — 발생률 히트맵 | 건수 구간 선
-  const iceRows = ICE_SEGS.map((g) => { const v = segCount(g, bar, cell); return { g, v, rate: segRate(g, v, bar, cell) } }).sort((a, b) => (iceMode === 'heat' ? b.rate - a.rate : b.v - a.v))
-  const iceMax = Math.max(1, ...iceRows.map((x) => x.v))
-  const iceKey = `${wx}|${bar}|${cell?.join('-')}|${iceMode}`
+  const iceRows = ICE_SEGS.map((g) => { const v = segCount(g, bar, cell); return { g, v, rate: segRate(g, v, bar, cell) } }).sort((a, b) => b.rate - a.rate)
+  const iceKey = `${wx}|${bar}|${cell?.join('-')}`
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
   const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 목록·지도·대응시간에 적용
@@ -353,6 +348,7 @@ export default function Fusion() {
         const f = new Feature(new LineString(route.coords.map((c) => fromLonLat(c))))
         f.setStyle(() => {
           const hit = hitRef.current.find((r) => r.route === route.name)
+          if (wxRef.current) return undefined // 기상 탭 — 노선 선은 숨기고 히트맵만
           return hit
             ? [new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }), new Style({ stroke: new Stroke({ color: hit.pin.color, width: 5, lineCap: 'round' }) })]
             : plain
@@ -384,12 +380,10 @@ export default function Fusion() {
     src.clear()
     heat.clear()
     if (!wx) return
-    const filtered = bar != null || cell != null
-    iceRows.forEach(({ g, v, rate }) => {
+    iceRows.forEach(({ g, rate }) => {
       const line = routeSlice(g.route, segAt(g), -g.half, g.half)
       if (line.length < 2) return
-      if (iceMode === 'heat') {
-        // 구간을 촘촘한 점으로 나눠 발생률을 무게로 — 높을수록 빨갛게 번진다
+      // 구간을 촘촘한 점으로 나눠 발생률을 무게로 — 높을수록 빨갛게 번진다
         if (rate <= 0) return
         line.slice(1).forEach((q, i) => {
           const p = line[i]
@@ -406,19 +400,6 @@ export default function Fusion() {
           backgroundFill: new Fill({ color: '#fff' }), backgroundStroke: new Stroke({ color: '#d0d5dd', width: 1 }), padding: [3, 6, 2, 6], offsetY: -22,
         }) }))
         src.addFeature(tag)
-        return
-      }
-      const f = new Feature(new LineString(line.map((c) => fromLonLat(c))))
-      const color = v > 0 ? iceTone((v / iceMax) * 100) : 'rgba(152,162,179,.7)'
-      f.setStyle([new Style({ stroke: new Stroke({ color: '#fff', width: v > 0 ? 12 : 8, lineCap: 'round' }), zIndex: 1 }), new Style({ stroke: new Stroke({ color, width: v > 0 ? 7 : 4, lineCap: 'round' }), zIndex: 2 })])
-      src.addFeature(f)
-      if (v <= 0 && filtered) return
-      const tag = new Feature(new Point(fromLonLat(line[Math.floor(line.length / 2)])))
-      tag.setStyle(new Style({ zIndex: 3, text: new Text({
-        text: `${g.name.split(' · ')[1]} ${v}건`, font: '700 11px Pretendard, sans-serif', fill: new Fill({ color: '#101828' }),
-        backgroundFill: new Fill({ color: '#fff' }), backgroundStroke: new Stroke({ color, width: 1.5 }), padding: [3, 6, 2, 6], offsetY: -18,
-      }) }))
-      src.addFeature(tag)
     })
   }, [iceKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const stacked = useMedia(BP.tablet) // 태블릿·모바일: 지도 위, 분석 패널 아래로 쌓음
@@ -576,19 +557,8 @@ export default function Fusion() {
       {/* 기상 탭 — 결빙 구간 범례 + 고른 조건의 상위 구간 카드 (왼쪽 위 고정) */}
       {wx && (
         <div className="ftrack-legend ice-legend" aria-label="결빙 발생 구간 범례">
-          <span className="ice-legend__mode" role="tablist" aria-label="지도 표시">
-            {([['heat', '발생률 히트맵'], ['line', '건수 구간']] as const).map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={iceMode === k} className={iceMode === k ? 'on' : ''} onClick={() => setIceMode(k)}>{l}</button>
-            ))}
-          </span>
-          {iceMode === 'heat' ? (
-            <span className="ice-legend__grad"><small>낮음</small><i style={{ background: `linear-gradient(90deg, ${HEAT_GRADIENT.join(', ')})` }} /><small>높음</small></span>
-          ) : (
-            <>
-              {[...ICE_TONE].reverse().map(([m, c]) => <span key={m}><i style={{ background: c }} />{m === 0 ? '적음' : m === 75 ? '많음' : ''}</span>)}
-              {(bar != null || cell != null) && <span><i style={{ background: 'rgba(152,162,179,.7)' }} />해당 없음</span>}
-            </>
-          )}
+          <b>결빙 발생률</b>
+          <span className="ice-legend__grad"><small>낮음</small><i style={{ background: `linear-gradient(90deg, ${HEAT_GRADIENT.join(', ')})` }} /><small>높음</small></span>
         </div>
       )}
       {wx && (bar != null || cell != null) && (
@@ -599,10 +569,8 @@ export default function Fusion() {
             <strong style={{ color: '#2563eb' }}>{cell ? `발생률 ${MATRIX[cell[0]][2][cell[1]][0]}%` : `결빙 ${ICE_ROWS[bar!][2]}건`}</strong>
           </span>
           <ol className="ice-card__list">
-            {iceRows.filter((x) => x.v > 0).slice(0, 5).map(({ g, v, rate }) => (
-              iceMode === 'heat'
-                ? <li key={g.id}><span>{g.name}</span><i><em style={{ width: `${rate}%`, background: rate >= 60 ? '#dc2638' : rate >= 40 ? '#df7300' : '#2563eb' }} /></i><b>{rate}%</b></li>
-                : <li key={g.id}><span>{g.name}</span><i><em style={{ width: `${(v / iceMax) * 100}%`, background: iceTone((v / iceMax) * 100) }} /></i><b>{v}건</b></li>
+            {iceRows.filter((x) => x.v > 0).slice(0, 5).map(({ g, rate }) => (
+              <li key={g.id}><span>{g.name}</span><i><em style={{ width: `${rate}%`, background: rate >= 60 ? '#dc2638' : rate >= 40 ? '#df7300' : '#2563eb' }} /></i><b>{rate}%</b></li>
             ))}
           </ol>
           <button type="button" className="fcard__close" onClick={() => { setBar(null); setCell(null) }} aria-label="닫기"><Icon name="close" /></button>
