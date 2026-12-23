@@ -192,10 +192,9 @@ function CrossTimeline({ r }: { r: Road }) {
 // 기상·결빙 융합 분석 — 기상청 공공데이터(ASOS·AWS: 기온·강수량·적설량)와 위험요소(결빙)를 시간·위치로 결합
 // 위험요소(결빙) = AI 분석결과 위험구간 중 위험 유형 '결빙'. 제설 차량 센서값이 있어야 산출되므로 제설 출동일의 데이터만 있다
 // (출동하지 않는 폭우는 대상이 아님). 개발 서버는 목업 값
-// 분석 기간 — 한 칸에서 시작일·종료일을 자유롭게 고른다(동절기 선택 없음). 기본값은 안내 문구의 예시와 같은 제주도 제설대책기간
+// 분석 기간 — 한 칸에서 시작일·종료일을 자유롭게 고른다(동절기 선택·비교 없음). 기본값은 2026-27 제주도 제설대책기간
 // 제주도 제설대책기간은 해마다 다르다 — 2024-25·2025-26: 12.01 ~ 03.15, 2026-27: 11.15 ~ 03.15
 const DEFAULT_PERIOD: [from: string, to: string] = ['2026-11-15', '2027-03-15']
-const PERIOD_GUIDE = '제주도 제설 대책 기간을 중심으로 검색 권장 (예: 2026.11.15 ~ 2027.03.15)'
 // 조회 기간 길이 제한 없음 — 기간이 길수록 칸마다 표본이 늘어 발생률이 안정된다. 속도는 일 단위 사전 집계를 전제로 한다
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 // YYYY-MM-DD 이고 실제 있는 날짜인지 (2027-02-30 같은 날짜는 Date 가 다음 달로 넘기므로 되돌려 비교)
@@ -208,8 +207,6 @@ function checkPeriod(from: string, to: string): RangeError | null {
   if (to < from) return { field: 'to', message: '종료일은 시작일과 같거나 이후여야 합니다.' } // E3
   return null
 }
-// 비교 — 입력한 기간의 1년·2년 전 같은 날짜. 이전 기간은 수집 데이터가 없어 아직 고를 수 없다(목업)
-const COMPARE = ['비교 안 함', '1년 전 같은 기간', '2년 전 같은 기간']
 const DISPATCH_DAYS = 38 // 분석 기간 제설 출동일 수 (목업)
 // 기상조건별 결빙 발생 — [조건, 판정 기준, 건수]. 결빙 발생 직전 24시간 관측값 기준, 1건은 위에서부터 먼저 맞는 조건 하나에만 넣는다
 const ICE_ROWS: [label: string, rule: string, count: number, etc?: boolean][] = [
@@ -234,11 +231,14 @@ const SHADE: [min: number, bg: string, fg: string][] = [[80, '#1e3a8a', '#fff'],
 const shadeOf = (v: number) => SHADE.find(([min]) => v >= min)! // 발생률은 0 이상이라 마지막 칸(0)에서 반드시 걸린다
 // 강수 종료 → 결빙까지 걸린 시간 중앙값(시간)
 const LAG = { all: 7, snow: 9, rain: 6 }
-const SUMMARY = [
-  <>눈이 온 뒤 최저기온 -4℃ 이하에서 결빙 발생률이 <b>79%</b>로 가장 높습니다.</>,
-  <>같은 최저기온에서는 강수가 있을 때 발생률이 높습니다. (-2 ~ -4℃: 강수 없음 24% → 비 52% → 눈 62%)</>,
-  <>결빙 {ICE_TOTAL}건 중 강수 후 영하권(폭설 포함)이 {ICE_ROWS[0][2] + ICE_ROWS[1][2]}건으로 {Math.round(((ICE_ROWS[0][2] + ICE_ROWS[1][2]) / ICE_TOTAL) * 100)}%입니다.</>,
-  <>강수가 끝난 뒤 결빙까지 걸린 시간의 중앙값은 {LAG.all}시간입니다.</>,
+// 분석 요약 — 서술 없이 값만 [항목, 조건, 값]. 위 집계에서 계산
+const TOP_RATE = MATRIX.flatMap(([precip, , cells]) => cells.map(([v, n], c) => ({ precip, temp: TEMPS[c], v, n }))).filter((x) => x.n >= MIN_N).reduce((m, x) => (x.v > m.v ? x : m))
+const TOP_COND = ICE_ROWS.filter(([, , , etc]) => !etc).reduce((m, r) => (r[2] > m[2] ? r : m))
+const AFTER_PRECIP = ICE_ROWS[0][2] + ICE_ROWS[1][2] // 폭설 후 + 강수 후 영하권
+const SUMMARY: [item: string, cond: string, value: string][] = [
+  ['결빙 발생률 최고', `${TOP_RATE.precip} · 최저기온 ${TOP_RATE.temp}`, `${TOP_RATE.v}%`],
+  ['결빙 최다 기상조건', TOP_COND[0], `${TOP_COND[2]}건`],
+  ['강수 후 영하권 비중', '폭설 후 + 강수 후', `${AFTER_PRECIP}건 (${Math.round((AFTER_PRECIP / ICE_TOTAL) * 100)}%)`],
 ]
 const FILTERS: [label: string, options: string[]][] = [
   ['관할', ['전체', '도청', '제주시', '서귀포시']],
@@ -283,7 +283,6 @@ export default function Fusion() {
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
   const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 분석 기준 문구에 표시
-  const [compare, setCompare] = useState(COMPARE[0])
   const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할 · 노선 · 기상 조건
   // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할 · 노선. 기상 조건은 기상 탭 집계에만 쓴다
   const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchRoute(r.route, appliedF) })
@@ -532,16 +531,7 @@ export default function Fusion() {
         <div className="fcond__row">
         <div className="fcond__field fcond__field--period">
           <small>기간</small>
-          <DateRange from={period[0]} to={period[1]} onChange={(f, t) => setPeriod([f, t])} validate={checkPeriod} live presets={[]} note={PERIOD_GUIDE} />
-        </div>
-        <div className="fcond__field">
-          <small>비교</small>
-          <Dropdown
-            value={compare}
-            options={COMPARE}
-            onChange={(v) => (v === COMPARE[0] ? setCompare(v) : setToast?.('비교할 이전 기간의 수집 데이터가 없습니다.'))}
-            width={150}
-          />
+          <DateRange from={period[0]} to={period[1]} onChange={(f, t) => setPeriod([f, t])} validate={checkPeriod} live presets={[]} />
         </div>
         {FILTERS.map(([label, options], i) => (
           <div key={label} className="fcond__field">
@@ -550,14 +540,10 @@ export default function Fusion() {
           </div>
         ))}
         <div className="fcond__actions">
-          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCompare(COMPARE[0]); setCell(null) }}>초기화</button>
+          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCell(null) }}>초기화</button>
           <button className="btn btn--primary" onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
         </div>
         </div>
-        <p className="fcond__hint">
-          ⓘ {PERIOD_GUIDE}
-          {period[1] > today && <> · 오늘({mmdd(today)})까지의 데이터로 집계합니다.</>}
-        </p>
       </section>
 
       {/* 우측 분석 패널 — 기상조건 융합 분석 / 제설 대응·취약구간 분석 */}
@@ -653,9 +639,16 @@ export default function Fusion() {
             <div className="fside__head">
               <p className="fside__title">분석 요약</p>
             </div>
-            <ul className="fsum fsum--list">
-              {SUMMARY.map((line, i) => <li key={i}>{line}</li>)}
-            </ul>
+            <table className="fsumt">
+              <thead>
+                <tr><th scope="col">항목</th><th scope="col">조건</th><th scope="col">값</th></tr>
+              </thead>
+              <tbody>
+                {SUMMARY.map(([item, cond, value]) => (
+                  <tr key={item}><th scope="row">{item}</th><td>{cond}</td><td className="v">{value}</td></tr>
+                ))}
+              </tbody>
+            </table>
           </>
         ) : (
           <>
