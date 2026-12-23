@@ -554,27 +554,12 @@ export default function Fusion() {
           <span><i className="target" style={{ background: selRoad.pin.color === '#dc2638' ? 'rgba(220,38,56,.32)' : 'rgba(255,176,32,.45)' }} />대상 구간</span>
         </div>
       )}
-      {/* 기상 탭 — 결빙 구간 범례 + 고른 조건의 상위 구간 카드 (왼쪽 위 고정) */}
+      {/* 기상 탭 — 결빙 발생률 범례 */}
       {wx && (
         <div className="ftrack-legend ice-legend" aria-label="결빙 발생 구간 범례">
           <b>결빙 발생률</b>
           <span className="ice-legend__grad"><small>낮음</small><i style={{ background: `linear-gradient(90deg, ${HEAT_GRADIENT.join(', ')})` }} /><small>높음</small></span>
         </div>
-      )}
-      {wx && (bar != null || cell != null) && (
-        <section className="fcard fcard--view ice-card on" style={{ left: stacked ? GAP : 24, top: bounds.top, width: 300 }} aria-label="조건별 결빙 구간">
-          <span className="fcard__head">
-            <b>{cell ? `${MATRIX[cell[0]][0]} × 최저기온 ${TEMPS[cell[1]]}` : ICE_ROWS[bar!][0]}</b>
-            <span style={{ flex: 1 }} />
-            <strong style={{ color: '#2563eb' }}>{cell ? `발생률 ${MATRIX[cell[0]][2][cell[1]][0]}%` : `결빙 ${ICE_ROWS[bar!][2]}건`}</strong>
-          </span>
-          <ol className="ice-card__list">
-            {iceRows.filter((x) => x.v > 0).slice(0, 5).map(({ g, rate }) => (
-              <li key={g.id}><span>{g.name}</span><i><em style={{ width: `${rate}%`, background: rate >= 60 ? '#dc2638' : rate >= 40 ? '#df7300' : '#2563eb' }} /></i><b>{rate}%</b></li>
-            ))}
-          </ol>
-          <button type="button" className="fcard__close" onClick={() => { setBar(null); setCell(null) }} aria-label="닫기"><Icon name="close" /></button>
-        </section>
       )}
       {!wx && shown.filter(cardShown).map((r) => {
         const c = cardPos(r)
