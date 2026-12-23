@@ -11,10 +11,10 @@
 }
 .fcard {
   position: absolute; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 8px 10px; background: #fff;
-  border: 1px solid #eee; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.12); text-align: left; z-index: 3; transition: border-color .15s;
+  border: 0; border-radius: 6px; box-shadow: 0 5px 18px rgba(16, 24, 40, .12); text-align: left; z-index: 3;
 }
-.fcard.on { border: 1.5px solid #312f82; z-index: 4; }
-.fcard:hover { border-color: #9b98dc; }
+/* 지도 팝업 카드 — 컴포넌트 라이브러리 Popup(popup-guide-card): 테두리 없음 · 흰 바탕 · 그림자 0 5px 18px rgba(16,24,40,.12) */
+.fcard.on { z-index: 4; }
 .fcard hr { width: 100%; height: 1px; border: 0; background: #eee; margin: 0; }
 .fcard__head { display: flex; align-items: center; gap: 5px; width: 100%; }
 .fcard__head > i { width: 16px; height: 16px; border-radius: 8px; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
@@ -87,13 +87,13 @@
 .xtbl td .pbadge { white-space: nowrap; }
 .xtbl tbody td .pbadge { min-height: 20px; padding: 1px 8px; }
 /* 선택 건 지도 카드(단일 뷰) — 같은 시간축 기상 · 궤적 · 노면 + 원인 한 줄씩 */
-.fcard--view { gap: 6px; padding: 10px 12px 12px; cursor: default; box-shadow: 0 4px 16px #1018282e; }
+.fcard--view { gap: 6px; padding: 12px 14px 14px; border-radius: 17px; cursor: default; }
 .fcard--view .fcard__head { padding-right: 22px; }
 .fcard--view .fcard__head > b { font-size: 12px; }
 .fcard--view .fcard__head strong { font-size: 11px; }
 .fcard__src { font-size: 10px; color: #777; }
 .fcard__src b { display: block; margin-top: 1px; color: #8c6b00; font-weight: 700; }
-.fcard__close { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: #777; display: grid; place-items: center; cursor: pointer; }
+.fcard__close { position: absolute; top: 8px; right: 10px; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: #777; display: grid; place-items: center; cursor: pointer; }
 .fcard__close svg { width: 16px; height: 16px; }
 .xtl { width: 100%; height: auto; display: block; font-family: inherit; }
 .fcard__causes { width: 100%; margin: 0; padding: 8px 0 0; list-style: none; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #eee; }
