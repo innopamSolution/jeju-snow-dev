@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Dropdown, fmtDate } from '../components/Controls'
+import { Dropdown } from '../components/Controls'
 import DateRange from '../components/DateRange'
 import type { RangeError } from '../components/DateRange'
 import type { LayoutContext } from '../components/Layout'
@@ -208,7 +208,6 @@ function checkPeriod(from: string, to: string): RangeError | null {
   if (to < from) return { field: 'to', message: '종료일은 시작일과 같거나 이후여야 합니다.' } // E3
   return null
 }
-const DISPATCH_DAYS = 38 // 분석 기간 제설 출동일 수 (목업)
 // 기상조건별 결빙 발생 — [조건, 판정 기준, 건수]. 결빙 발생 직전 24시간 관측값 기준, 1건은 위에서부터 먼저 맞는 조건 하나에만 넣는다
 const ICE_ROWS: [label: string, rule: string, count: number, etc?: boolean][] = [
   ['폭설 후 영하권', '24시간 신적설 5cm 이상 · 대설주의보 기준', 128],
@@ -283,15 +282,11 @@ export default function Fusion() {
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
-  const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 분석 기준 문구에 표시
+  const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 목록·지도·대응시간에 적용
   const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할 · 노선 · 기상 조건
   // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할 · 노선. 기상 조건은 기상 탭 집계에만 쓴다
   const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchRoute(r.route, appliedF) })
   const shownKey = shown.map((r) => r.id).join(',')
-  // 기상 탭 집계는 목업 고정값 — 기본 조건과 다르면 알린다
-  const mockFixed = applied[0] !== DEFAULT_PERIOD[0] || applied[1] !== DEFAULT_PERIOD[1] || appliedF.some((v, i) => v !== FILTERS[i][1][0])
-  const [today] = useState(() => isoOf(new Date())) // 오늘 — 미래 날짜 안내·집계 기준일
-  const mmdd = (iso: string) => iso.slice(5).replace('-', '.')
   const selRoad = shown.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
   const response = RESPONSE.filter((r) => matchRoute(r[0], appliedF)).sort((a, b) => rankValue(a) - rankValue(b))
@@ -556,10 +551,6 @@ export default function Fusion() {
         </div>
         {tab === 'weather' ? (
           <>
-            <p className="fside__basis">
-              {fmtDate(applied[0])} ~ {fmtDate(applied[1])}{applied[1] > today && ` (${mmdd(today)} 기준 집계)`} · 위험요소(결빙) {ICE_TOTAL}건 · 제설 출동 {DISPATCH_DAYS}일
-              {mockFixed && <em className="fside__mock">목업 고정값 — 조건별 집계는 DB 연결 후</em>}
-            </p>
             <div className="fside__head">
               <p className="fside__title">기상조건별 위험요소(결빙) 발생</p>
               <small>단위: 건</small>
@@ -583,7 +574,7 @@ export default function Fusion() {
               <p className="fside__title">강수 × 최저기온별 결빙 발생률</p>
               <small>단위: %</small>
             </div>
-            <p className="fside__note">n = 차량 센서 수집 구간·시간 수 · 칸을 누르면 해당 조건의 결빙 구간을 지도에 기존 카드 방식으로 표시합니다.</p>
+            <p className="fside__note">발생률(%) = 결빙 발생 구간·시간 ÷ 센서 수집 구간·시간(n) × 100</p>
             <table className="icemx">
               <thead>
                 <tr>
@@ -628,7 +619,6 @@ export default function Fusion() {
                 ))}
               </span>
             </div>
-            <p className="fside__note">발생률 = 제설 차량이 센서값을 수집한 구간·시간 중 결빙이 발생한 비율. 제설 출동일의 데이터만 들어갑니다. n {MIN_N} 미만인 칸은 &lsquo;표본 부족&rsquo;으로 표시합니다.</p>
             <div className="flag">
               <span className="flag__main"><small>강수 종료 → 결빙</small><b>중앙값 {LAG.all}시간</b></span>
               <span className="flag__sub"><span>폭설 후 <b>{LAG.snow}시간</b></span><span>강수 후 <b>{LAG.rain}시간</b></span></span>
