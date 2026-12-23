@@ -21,33 +21,40 @@ import './fusion.css'
 
 // UI-SIRS-003 기상·제설 융합 분석 — 교차 분석 지도는 OpenLayers + K-Geo플랫폼(브이월드) 배경지도
 // card.dx/dy: 구간 마커 기준 상세 카드 위치(px)
-// 배지 색 — component library Palette badge 색조
-const ISSUE_BADGE: Record<string, string> = { '작업 누락': 'tone-red', '제설 취약': 'tone-yellow' }
+// 미제설 취약 구간 교차 분석 (STA-007) — 기상 · 차량 궤적 · 노면 센서 세 조건이 한 구간에서 몇 개 겹치는지(3중·2중·1중)
+// 조건(UI-006 시안 v2 가정값, 분석사 협의 필요)
+//   기상: 적설 1cm/h 이상 또는 기온 0℃ 이하 · 궤적: 마지막 제설 통과 후 120분 경과 또는 미통과(통과했지만 미살포 포함)
+//   노면: 노면온도 0℃ 이하이면서 노면상태가 적설·결빙(아이스)·슬러시
+// cond = [기상, 궤적, 노면] 충족 여부, dur = 교차 상태가 이어진 시간(분)
+const CROSS_BADGE: Record<number, string> = { 3: 'tone-red', 2: 'tone-yellow', 1: 'tone-blue' }
+const COND_LABEL = ['기상', '궤적', '노면'] as const
+const COND_COLOR = ['#a855f7', '#202224', '#2878ee'] // 기상 · 궤적 · 노면 (UI-006 데이터 레이어 색)
+const durText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`)
 const ROADS = [
   {
-    id: 1, name: '1100도로 · 성판악', issue: '작업 누락', pending: '미조치 6h', hot: true,
+    id: 1, name: '1100도로 · 성판악', cond: [true, true, true], dur: 190, hot: true,
     seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
     wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['4호', '05:40 이후 미통과', '#d92332'],
   },
   {
-    id: 2, name: '비자림로 · 송당', issue: '제설 취약', pending: '미조치 5h', hot: true,
+    id: 2, name: '비자림로 · 송당', cond: [true, true, true], dur: 160, hot: true,
     seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#dc2638' }, card: { dx: -88, dy: 97, w: 222 },
     wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '재결빙 진행'], car: ['—', '08:10 1회 살포 후 미재살포', '#d92332'],
   },
   {
-    id: 3, name: '5·16도로 · 교래', issue: '작업 누락', pending: '미조치 4h', hot: true,
+    id: 3, name: '5·16도로 · 교래', cond: [true, true, true], dur: 110, hot: true,
     seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#dc2638' }, card: { dx: -112, dy: -187, w: 222 },
     wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '적설심 2.0cm'], car: ['1호', '진행 중 · 구간 미도달', '#d92332'],
   },
   {
-    id: 4, name: '번영로 · 대천', issue: '작업 누락', pending: '미조치 3h', hot: false,
+    id: 4, name: '번영로 · 대천', cond: [true, true, false], dur: 80, hot: false,
     seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#ffb020' }, card: { dx: -111, dy: -293, w: 222 },
     wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '10:30 인근 통과 · 미살포', '#999'],
   },
   {
-    id: 5, name: '평화로 · 광령', issue: '제설 취약', pending: '미조치 2h', hot: false,
+    id: 5, name: '평화로 · 광령', cond: [true, false, true], dur: 50, hot: false,
     seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
-    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '마찰 0.45'], car: ['—', '07:30 1회 살포', '#999'],
+    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '마찰 0.45'], car: ['3호', '09:50 재살포', '#999'],
   },
 ]
 
@@ -226,7 +233,9 @@ export default function Fusion() {
   })
   const cardShown = (r: FusionRoad) => placed.has(r.id)
   const cardPos = (r: FusionRoad) => placed.get(r.id) ?? place(r, r.card.dy)
-  const weak = [...ROADS].sort((a, b) => parseInt(b.pending.replace(/\D/g, ''), 10) - parseInt(a.pending.replace(/\D/g, ''), 10))
+  const crossOf = (r: FusionRoad) => r.cond.filter(Boolean).length
+  // 교차가 많은 순, 같으면 오래 이어진 순
+  const weak = [...ROADS].sort((a, b) => crossOf(b) - crossOf(a) || b.dur - a.dur)
 
   return (
     <div className={`fusion${sel ? " has-sel" : ""}`}>
@@ -271,9 +280,9 @@ export default function Fusion() {
           <span className="fcard__head">
             <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
             <b>{r.name}</b>
-            <em className={`pbadge ${ISSUE_BADGE[r.issue]}`}>{r.issue}</em>
+            <em className={`pbadge ${CROSS_BADGE[crossOf(r)]}`}>{crossOf(r)}중 교차</em>
             <span style={{ flex: 1 }} />
-            <strong style={{ color: r.hot ? '#d92332' : '#8c6b00' }}>{r.pending}</strong>
+            <strong style={{ color: r.hot ? '#d92332' : '#8c6b00' }}>{durText(r.dur)}</strong>
           </span>
           <hr />
           <span className="fcard__line"><small>기상</small><b>{r.wx[0]}</b><span>{r.wx[1]}</span></span>
@@ -470,16 +479,28 @@ export default function Fusion() {
               <p className="fside__title">미제설 취약 구간 교차 분석</p>
             </div>
             <div className="weak__rows">
-              {weak.map((r) => (
-                <button key={r.id} className={`weak-row${sel === r.id ? ' on' : ''}`} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))} aria-pressed={sel === r.id}>
-                  <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
-                  <span className="weak-row__main">
-                    <b>{r.name}</b>
-                    <em className={`pbadge ${ISSUE_BADGE[r.issue]}`}>{r.issue}</em>
-                  </span>
-                  <strong style={{ color: r.hot ? '#d92332' : '#8c6b00' }}>{r.pending}</strong>
-                </button>
-              ))}
+              {weak.map((r) => {
+                const vals = [`${r.wx[0]} · ${r.wx[1].split(' · ')[0]}`, r.car[1], `${r.road[0]} · ${r.road[1]}`]
+                return (
+                  <button key={r.id} className={`weak-row${sel === r.id ? ' on' : ''}`} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))} aria-pressed={sel === r.id}
+                    title={`${r.name} · ${COND_LABEL.map((l, k) => `${l} ${r.cond[k] ? '충족' : '미충족'}`).join(' · ')} · ${crossOf(r)}중 교차 ${durText(r.dur)} 지속`}>
+                    <span className="weak-row__head">
+                      <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
+                      <b>{r.name}</b>
+                      <em className={`pbadge ${CROSS_BADGE[crossOf(r)]}`}>{crossOf(r)}중</em>
+                      <strong style={{ color: r.hot ? '#d92332' : '#8c6b00' }}>{durText(r.dur)}</strong>
+                    </span>
+                    <span className="weak-row__conds">
+                      {COND_LABEL.map((l, k) => (
+                        <span key={l} className={r.cond[k] ? 'met' : ''}>
+                          <small><i style={r.cond[k] ? { background: COND_COLOR[k], borderColor: COND_COLOR[k] } : undefined} />{l}</small>
+                          <em>{vals[k]}</em>
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </>
         )}
