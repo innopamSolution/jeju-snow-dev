@@ -61,57 +61,58 @@ const durText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ?
 type Pass = { t: number; car: string; spray: boolean }
 // 지도 궤적(목업) — 노선 위 대상 구간 기준 앞(-)·뒤(+) km 범위, spray = 살포하며 지난 구간, from·to = 지난 시각(분)
 type Track = { car: string; a: number; b: number; spray: boolean; from: number; to: number; label?: string }
+// 노면 = 제설 차량 센서값 — 제설 작업(살포) 중에만 들어온다. 작업 전·차량 미작업 시간은 관측 없음
 type Surf = { from: number; to: number; st: string }
-// adv = 대설특보(발효 시각 · 이름 · 실측 근거), ord = 작업 지시 시각 — 없으면 null
+// adv = 대설특보(발효 시각 · 이름 · 실측 근거 = 기상 관측 적설. 노면은 제설 시작 뒤에만 생겨 개시 조건에 못 씀), ord = 작업 지시 시각 — 없으면 null
 type Adv = { t: number; name: string; obs: string } | null
 const ROADS = [
   {
     track: [{ car: '4호', a: -6, b: 4, spray: true, from: 170, to: 200 }] as Track[],
     id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
-    passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [{ from: 180, to: 260, st: '젖음' }, { from: 260, to: 420, st: '아이스' }] as Surf[],
-    causes: ['03:40 대설경보(산지) · 04~06시 적설 1.2~1.8cm, -4.1℃', '특보 뒤 작업 지시 없음 — 4호 03:20 살포 후 구간 미통과', '04:20 젖음 → 아이스 전환, 노면 -3.8℃'],
+    passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [{ from: 180, to: 200, st: '젖음' }] as Surf[],
+    causes: ['03:40 대설경보(산지) · 04~06시 적설 1.2~1.8cm, -4.1℃', '특보 뒤 작업 지시 없음 — 4호 03:20 살포 후 구간 미통과', '03:20 4호 작업 때 젖음 -1.9℃가 마지막 — 이후 작업 없어 관측 없음'],
     seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
-    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
+    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-1.9℃', '젖음', '#1d4ed8', '03:20 마지막 관측'], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
   },
   {
     track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 380, to: 408 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 410, to: 470 }] as Track[],
     id: 2, name: '비자림로 · 송당', kind: '지연', adv: { t: 300, name: '대설주의보', obs: '적설 1.6cm/h' } as Adv, ord: 340 as number | null, date: '12.18', t0: 300, t1: 410 as number | null, t2: 470 as number | null, end: 470,
     win: [240, 480], snow: [0.2, 1.6, 2.1, 0.8], temp: [-1.0, -2.2, -3.0, -2.8],
     passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
-    surf: [{ from: 240, to: 330, st: '젖음' }, { from: 330, to: 460, st: '아이스' }, { from: 460, to: 480, st: '젖음' }] as Surf[],
-    causes: ['05:00 대설주의보 발효, 05~06시 적설 2.1cm', '05:40 지시(특보 40분 뒤) — 2호 번영로 작업 후 이동, 지시 70분 뒤 작업 시작', '05:30 아이스 전환 → 작업 뒤 07:40 젖음 회복'],
+    surf: [{ from: 410, to: 440, st: '아이스' }, { from: 440, to: 470, st: '젖음' }] as Surf[],
+    causes: ['05:00 대설주의보 발효, 05~06시 적설 2.1cm', '05:40 지시(특보 40분 뒤) — 2호 번영로 작업 후 이동, 지시 70분 뒤 작업 시작', '06:50 작업 시작 때 첫 관측 아이스 -2.4℃ → 07:20 젖음 회복'],
     seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
-    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '작업 뒤 젖음 회복'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
+    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '06:50 첫 관측 · 작업 뒤 젖음'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
   },
   {
     track: [{ car: '1호', a: -7, b: -1, spray: false, from: 425, to: 463 }, { car: '1호', a: -1, b: 4, spray: true, from: 465, to: 520 }] as Track[],
     id: 3, name: '5·16도로 · 교래', kind: '지연', adv: null as Adv, ord: 390 as number | null, date: '12.17', t0: 390, t1: 465 as number | null, t2: 520 as number | null, end: 520,
     win: [360, 540], snow: [1.2, 1.8, 0.9], temp: [-2.0, -2.6, -2.4],
     passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
-    surf: [{ from: 360, to: 480, st: '적설' }, { from: 480, to: 540, st: '젖음' }] as Surf[],
-    causes: ['특보 없음 · 시간당 적설 1.8cm, 풍속 5m/s', '1호 지시 때 성판악 작업 중 — 이동 포함 75분 뒤 작업 시작', '작업 전 적설 유지(-2.9℃) → 작업 뒤 젖음'],
+    surf: [{ from: 465, to: 485, st: '적설' }, { from: 485, to: 520, st: '젖음' }] as Surf[],
+    causes: ['특보 없음 · 시간당 적설 1.8cm, 풍속 5m/s', '1호 지시 때 성판악 작업 중 — 이동 포함 75분 뒤 작업 시작', '07:45 작업 시작 때 첫 관측 적설 2.0cm, -2.9℃ → 작업 뒤 젖음'],
     seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
-    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '적설심 2.0cm'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
+    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '07:45 첫 관측 · 적설심 2.0cm'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
   },
   {
     track: [{ car: '7호', a: -5, b: 5, spray: false, from: 555, to: 635, label: '7호 통과 09:20 · 10:30 (살포 없음)' }] as Track[],
     id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
-    passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [{ from: 480, to: 660, st: '젖음' }] as Surf[],
-    causes: ['특보 없음 · 강수 0.5mm, 습도 91%, -1.2℃', '08:10 지시받은 7호가 09:20 · 10:30 통과, 살포 기록 없음', '-0.4℃ 젖음 지속 — 결빙 전이 주의'],
+    passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
+    causes: ['특보 없음 · 강수 0.5mm, 습도 91%, -1.2℃', '08:10 지시받은 7호가 09:20 · 10:30 통과, 살포 기록 없음', '7호가 작업을 시작하지 않아 노면 관측 없음'],
     seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -111, dy: -293, w: 222 },
-    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
+    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['—', '관측 없음', '#667085', '작업 시작 전'], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
   },
   {
     track: [{ car: '3호', a: -6, b: -1, spray: false, from: 470, to: 483 }, { car: '3호', a: -1, b: 4, spray: true, from: 485, to: 530 }] as Track[],
-    id: 5, name: '평화로 · 광령', kind: '지연', adv: { t: 450, name: '대설주의보', obs: '노면 슬러시' } as Adv, ord: 420 as number | null, date: '12.16', t0: 420, t1: 485 as number | null, t2: 530 as number | null, end: 530,
+    id: 5, name: '평화로 · 광령', kind: '지연', adv: { t: 450, name: '대설주의보', obs: '적설 0.5cm/h' } as Adv, ord: 420 as number | null, date: '12.16', t0: 420, t1: 485 as number | null, t2: 530 as number | null, end: 530,
     win: [390, 570], snow: [0.3, 0.5, 0.2], temp: [-1.0, -1.5, -1.3],
     passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
-    surf: [{ from: 390, to: 450, st: '젖음' }, { from: 450, to: 500, st: '슬러시' }, { from: 500, to: 570, st: '젖음' }] as Surf[],
-    causes: ['07:00 지시가 07:30 대설주의보보다 먼저 · -1.5℃, 약한 눈', '3호 07:50 첫 GPS 수신 — 지시 65분 뒤 작업 시작', '07:30 슬러시 전환 → 작업 뒤 젖음'],
+    surf: [{ from: 485, to: 505, st: '슬러시' }, { from: 505, to: 530, st: '젖음' }] as Surf[],
+    causes: ['07:00 지시가 07:30 대설주의보보다 먼저 · -1.5℃, 약한 눈', '3호 07:50 첫 GPS 수신 — 지시 65분 뒤 작업 시작', '08:05 작업 시작 때 첫 관측 슬러시 -1.2℃ → 작업 뒤 젖음'],
     seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
-    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '마찰 0.45'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
+    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '08:05 첫 관측 · 마찰 0.45'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
   },
 ]
 type Road = (typeof ROADS)[number]
@@ -143,6 +144,14 @@ const splitText = (r: Road) => {
 const lagOf = (r: Road) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
 const kindOf = (r: Road) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
 
+// 노면 관측이 없는 구간 [시작, 끝] — 노면은 제설 작업 중에만 들어온다
+const gapsOf = (surf: Surf[], w0: number, w1: number) => {
+  const out: [number, number][] = []
+  let cur = w0
+  ;[...surf].sort((a, b) => a.from - b.from).forEach((s) => { if (s.from > cur) out.push([cur, s.from]); cur = Math.max(cur, s.to) })
+  if (cur < w1) out.push([cur, w1])
+  return out
+}
 // 선택 건 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온) / 노면(상태 띠). 운행 궤적은 지도에 그린다
 function CrossTimeline({ r }: { r: Road }) {
   const [w0, w1] = r.win
@@ -165,6 +174,13 @@ function CrossTimeline({ r }: { r: Road }) {
           <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
           <tspan fill="#777"> {r.temp[i]}℃</tspan>
         </text>
+      ))}
+      {/* 노면 관측 없는 시간(작업 전 · 미작업) — 옅은 회색 + 문구 */}
+      {gapsOf(r.surf, w0, w1).map(([a, b]) => (
+        <g key={`gap${a}`}>
+          <rect x={x(a)} y={rows[1][1] - 7} width={x(b) - x(a)} height={14} fill="#f2f4f7" />
+          {x(b) - x(a) > 90 && <text x={(x(a) + x(b)) / 2} y={rows[1][1] + 3} fontSize={8.5} textAnchor="middle" fill="#98a2b3">노면 관측 없음(작업 중 아님)</text>}
+        </g>
       ))}
       {r.surf.map((s, i) => (
         <g key={i}>
