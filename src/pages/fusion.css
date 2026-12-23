@@ -112,8 +112,6 @@
 .fusion__links { position: absolute; inset: 0; }
 .fusion__links line { stroke: #777; stroke-width: 1; stroke-dasharray: 3 3; }
 .fusion__links line.on { stroke: #312f82; stroke-width: 1.5; }
-.fusion__veh { position: absolute; display: block; width: 44px; height: 28px; max-width: none; }
-.fusion__veh svg { display: block; width: 44px; height: 28px; }
 .fusion__halo { position: absolute; width: 36px; height: 36px; animation: halo 1.6s ease-in-out infinite; }
 .fusion__note { left: 18px; bottom: auto; top: 622px; }
 

@@ -13,10 +13,8 @@ import { boundingExtent } from 'ol/extent.js'
 import Point from 'ol/geom/Point.js'
 import { Fill, Stroke, Style, Text } from 'ol/style.js'
 import { A } from '../assets'
-import VehicleIcon, { vehicleTypeColor } from '../components/VehicleIcon'
 import Icon from '../components/Icon'
-import { WORKING_MAP_IDS } from '../data/dashboard'
-import { JEJU_CENTER, ROUTES, SEGMENTS_GEO, VEHICLES_GEO, vehicleTrack } from '../data/geo'
+import { JEJU_CENTER, ROUTES, SEGMENTS_GEO } from '../data/geo'
 import type { LonLat } from '../data/geo'
 import { createBaseLayers } from '../map/basemap'
 import { fromLonLat, useOlMap } from '../map/useOlMap'
@@ -355,13 +353,6 @@ export default function Fusion() {
         })
         src.addFeature(f)
       })
-      ROADS.filter((r) => r.vehicle && WORKING_MAP_IDS.has(r.vehicle)).forEach((r) => {
-        const v = VEHICLES_GEO.find((x) => x.id === r.vehicle)! // ROADS 의 차량 번호는 모두 VEHICLES_GEO 에 있다 (현재 차량 궤적 — 조회 조건과 무관)
-        const f = new Feature(new LineString(vehicleTrack(v).trail.map((c) => fromLonLat(c))))
-        const dash = new Style({ stroke: new Stroke({ color: '#222', width: 2, lineDash: [5, 5] }) })
-        f.setStyle(() => (wxRef.current ? undefined : dash)) // 기상 탭에서는 차량 궤적을 숨긴다
-        src.addFeature(f)
-      })
       return [...base.normal, new VectorLayer({ source: src }), new HeatmapLayer({ source: heatSrc.current, zIndex: 3, blur: 24, radius: 13, gradient: HEAT_GRADIENT, weight: (f) => f.get('w') as number }), new VectorLayer({ source: iceSrc.current, zIndex: 4 }), new VectorLayer({ source: trackSrc.current, zIndex: 5 })]
     },
   })
@@ -523,15 +514,6 @@ export default function Fusion() {
             return <line key={r.id} x1={p[0]} y1={p[1]} x2={x2} y2={y2} className={sel === r.id ? 'on' : ''} />
           })}
         </svg>}
-        {!wx && ROADS.filter((r) => r.vehicle && WORKING_MAP_IDS.has(r.vehicle)).map((r) => {
-          const v = VEHICLES_GEO.find((x) => x.id === r.vehicle)!
-          const t = vehicleTrack(v)
-          const p = pixelOf(v.at) ?? [-99, -99]
-          const a = pixelOf(t.from) ?? [0, 0]
-          const b = pixelOf(t.to) ?? [1, 0]
-          const rot = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
-          return <VehicleIcon key={r.id} type={v.type} color={vehicleTypeColor(v.type)} className="fusion__veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg)${Math.abs(rot) > 90 ? ' scaleY(-1)' : ''}` }} />
-        })}
         {selRoad && <img className="fusion__halo" src={A.fusionHalo} alt="" style={{ left: px(selRoad)[0] - 18, top: px(selRoad)[1] - 18 }} />}
         {!wx && shown.map((r) => {
           const p = px(r)
