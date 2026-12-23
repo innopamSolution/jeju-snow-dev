@@ -713,9 +713,9 @@ export default function Fusion() {
             <div className="fside__head">
               <p className="fside__title">제설 대응시간 분석</p>
             </div>
-            <div className="rank__sort" role="tablist" aria-label="순위 기준">
+            <div className="pill-tabs rank__sort" role="tablist" aria-label="순위 기준">
               {RANK_BY.map((x) => (
-                <button key={x.key} role="tab" aria-selected={rankBy === x.key} className={rankBy === x.key ? 'on' : ''} onClick={() => setRankBy(x.key)}>{x.label}</button>
+                <button key={x.key} role="tab" aria-selected={rankBy === x.key} className={rankBy === x.key ? 'pill on' : 'pill'} onClick={() => setRankBy(x.key)}>{x.label}</button>
               ))}
             </div>
             <div className="rank__legend">
