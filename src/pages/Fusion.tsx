@@ -33,26 +33,31 @@ const durText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ?
 const ROADS = [
   {
     id: 1, name: '1100도로 · 성판악', cond: [true, true, true], dur: 190, hot: true,
+    brief: [['-4.1℃', '적설 3.2cm'], ['05:40 이후', '미통과'], ['-3.8℃', '아이스']] as [string, string][],
     seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
     wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['4호', '05:40 이후 미통과', '#d92332'],
   },
   {
     id: 2, name: '비자림로 · 송당', cond: [true, true, true], dur: 160, hot: true,
+    brief: [['-3.0℃', '적설 2.1cm'], ['08:10 살포', '이후 공백'], ['-2.4℃', '아이스']] as [string, string][],
     seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#dc2638' }, card: { dx: -88, dy: 97, w: 222 },
     wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '재결빙 진행'], car: ['—', '08:10 1회 살포 후 미재살포', '#d92332'],
   },
   {
     id: 3, name: '5·16도로 · 교래', cond: [true, true, true], dur: 110, hot: true,
+    brief: [['-2.6℃', '적설 1.8cm'], ['진행 중', '구간 미도달'], ['-2.9℃', '적설']] as [string, string][],
     seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#dc2638' }, card: { dx: -112, dy: -187, w: 222 },
     wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '적설심 2.0cm'], car: ['1호', '진행 중 · 구간 미도달', '#d92332'],
   },
   {
     id: 4, name: '번영로 · 대천', cond: [true, true, false], dur: 80, hot: false,
+    brief: [['-1.2℃', '강수 0.5mm'], ['10:30 통과', '미살포'], ['-0.4℃', '젖음']] as [string, string][],
     seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#ffb020' }, card: { dx: -111, dy: -293, w: 222 },
     wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '10:30 인근 통과 · 미살포', '#999'],
   },
   {
     id: 5, name: '평화로 · 광령', cond: [true, false, true], dur: 50, hot: false,
+    brief: [['-1.5℃', '습도 88%'], ['09:50', '재살포'], ['-1.2℃', '슬러시']] as [string, string][],
     seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
     wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '마찰 0.45'], car: ['3호', '09:50 재살포', '#999'],
   },
@@ -478,29 +483,37 @@ export default function Fusion() {
             <div className="fside__head">
               <p className="fside__title">미제설 취약 구간 교차 분석</p>
             </div>
-            <div className="weak__rows">
-              {weak.map((r) => {
-                const vals = [`${r.wx[0]} · ${r.wx[1].split(' · ')[0]}`, r.car[1], `${r.road[0]} · ${r.road[1]}`]
-                return (
-                  <button key={r.id} className={`weak-row${sel === r.id ? ' on' : ''}`} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))} aria-pressed={sel === r.id}
-                    title={`${r.name} · ${COND_LABEL.map((l, k) => `${l} ${r.cond[k] ? '충족' : '미충족'}`).join(' · ')} · ${crossOf(r)}중 교차 ${durText(r.dur)} 지속`}>
-                    <span className="weak-row__head">
-                      <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
-                      <b>{r.name}</b>
-                      <em className={`pbadge ${CROSS_BADGE[crossOf(r)]}`}>{crossOf(r)}중</em>
-                      <strong style={{ color: r.hot ? '#d92332' : '#8c6b00' }}>{durText(r.dur)}</strong>
-                    </span>
-                    <span className="weak-row__conds">
-                      {COND_LABEL.map((l, k) => (
-                        <span key={l} className={r.cond[k] ? 'met' : ''}>
-                          <small><i style={r.cond[k] ? { background: COND_COLOR[k], borderColor: COND_COLOR[k] } : undefined} />{l}</small>
-                          <em>{vals[k]}</em>
-                        </span>
+            {/* 컴포넌트 라이브러리 Table — 머리 #f0f1f4 · 짝수 행 bg-row-even · 선택 행 bg-row-selected · 폭을 넘으면 표 안에서 가로 스크롤 */}
+            <div className="xtbl-wrap">
+              <table className="xtbl">
+                <thead>
+                  <tr>
+                    <th scope="col">구간</th>
+                    {COND_LABEL.map((l, k) => <th key={l} scope="col"><i style={{ background: COND_COLOR[k] }} />{l}</th>)}
+                    <th scope="col">교차</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {weak.map((r) => (
+                    <tr key={r.id} className={sel === r.id ? 'selected' : ''} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
+                      title={`${r.name} · ${COND_LABEL.map((l, k) => `${l} ${r.cond[k] ? '충족' : '미충족'}`).join(' · ')} · ${crossOf(r)}중 교차 ${durText(r.dur)} 지속`}>
+                      <th scope="row">
+                        <button type="button" aria-pressed={sel === r.id}>
+                          <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
+                          <span><b>{r.name}</b><small>{durText(r.dur)} 지속</small></span>
+                        </button>
+                      </th>
+                      {r.brief.map(([v, sub], k) => (
+                        <td key={k} className={r.cond[k] ? 'met' : 'off'}>
+                          <b>{v}</b>
+                          <small>{sub}</small>
+                        </td>
                       ))}
-                    </span>
-                  </button>
-                )
-              })}
+                      <td><em className={`pbadge ${CROSS_BADGE[crossOf(r)]}`}>{crossOf(r)}중</em></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </>
         )}

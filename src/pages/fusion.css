@@ -60,23 +60,30 @@
 .rank-row__val b small { margin-left: 1px; font-size: 10px; font-weight: 500; color: #555; }
 .rank-row__val > small { font-size: 10px; color: #777; }
 
-.weak__rows { display: flex; flex-direction: column; gap: 6px; }
-.weak-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 8px; text-align: left; background: #f4f5f7; border: 1px solid transparent; }
-.weak-row.on { background: var(--p50); border-color: #312f82; }
-.weak-row:hover:not(.on) { background: #eceef2; }
-.weak-row__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.weak-row__head > i { width: 18px; height: 18px; flex: none; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
-.weak-row__head b { flex: 1; min-width: 0; font-size: 12px; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.weak-row__head .pbadge { flex: none; }
-.weak-row__head strong { flex: none; font-size: 13px; font-weight: 700; white-space: nowrap; }
-/* 기상 · 궤적 · 노면 3칸 — 충족이면 색 점, 아니면 빈 점·회색 글자 */
-.weak-row__conds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-left: 26px; }
-.weak-row__conds > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.weak-row__conds small { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #999; }
-.weak-row__conds small i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid #c4c9d2; background: #fff; }
-.weak-row__conds .met small { color: #222; }
-.weak-row__conds em { font-style: normal; font-size: 11px; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.weak-row__conds .met em { color: #444; }
+/* 미제설 취약 구간 표 — 컴포넌트 라이브러리 Table(guide-table) 규칙: 머리 #f0f1f4 800 · 셀 선 g100/g200 · 짝수 행 #f8f8f8 · 선택 #e7f1ff · hover 검정 3% */
+.xtbl-wrap { overflow-x: auto; border: 1px solid var(--g200); border-radius: 8px; }
+.xtbl { width: 100%; min-width: 380px; border-spacing: 0; border-collapse: separate; background: #fff; font-size: 12px; color: var(--g900); }
+.xtbl th, .xtbl td { padding: 8px 6px; border-right: 1px solid var(--g100); border-bottom: 1px solid var(--g200); text-align: center; vertical-align: middle; }
+.xtbl th:last-child, .xtbl td:last-child { border-right: 0; }
+.xtbl tbody tr:last-child > * { border-bottom: 0; }
+.xtbl thead th { height: 40px; background: #f0f1f4; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.xtbl thead th i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: 1px; }
+.xtbl thead th:first-child { text-align: left; padding-left: 10px; }
+.xtbl tbody tr { cursor: pointer; }
+.xtbl tbody tr:nth-child(even) > * { background: #f8f8f8; }
+.xtbl tbody tr:hover > * { background: rgba(0, 0, 0, .03); }
+.xtbl tbody tr.selected > * { background: #e7f1ff; }
+.xtbl tbody th { padding: 8px 6px 8px 10px; text-align: left; font-weight: 400; }
+.xtbl tbody th button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; cursor: pointer; }
+.xtbl tbody th button > i { width: 18px; height: 18px; flex: none; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
+.xtbl tbody th button > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.xtbl tbody th b { font-size: 12px; white-space: nowrap; }
+.xtbl tbody th small { font-size: 10px; color: #777; white-space: nowrap; }
+.xtbl td b, .xtbl td small { display: block; white-space: nowrap; }
+.xtbl td b { font-size: 11px; }
+.xtbl td small { margin-top: 1px; font-size: 10px; color: #555; }
+.xtbl td.off b, .xtbl td.off small { color: #b0b4bb; font-weight: 400; }
+.xtbl td .pbadge { white-space: nowrap; }
 @keyframes halo { 50% { opacity: .55; } }
 
 /* ── 교차 분석 지도 (OpenLayers) ─────────────── */
