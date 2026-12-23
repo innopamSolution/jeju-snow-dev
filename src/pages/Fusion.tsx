@@ -33,14 +33,14 @@ import './fusion.css'
 // → 작업 시작(T1) → 작업 종료(T2). 지연: T1 − T0 > 60분 · 누락: T0 후 2시간 동안 작업 시작 없음
 // 특보 → 지시 → 작업 시작 단계를 나눠 '지시 지연'과 '현장 착수 지연'을 구분해 보인다
 // 시각은 0시부터 분. win = 타임라인 구간, snow·temp = win 시작부터 1시간마다 값, passes = 구간 통과(spray = 살포 기록), surf = 노면 상태 구간
-// wx · road · car = 지도 카드에 보이는 값, causes = 기상 · 궤적 · 노면별 원인 한 줄 — 모두 목업
+// wx · road · car = 지도 카드에 보이는 값 — 모두 목업 (카드 요약 3줄은 summaryOf 가 계산)
 const DELAY_MIN = 60
 const SEL_W = 360 // 고른 건 지도 카드 크기
 const SEL_H = 250
 const MISS_MIN = 120
 const KIND_BADGE: Record<string, string> = { 누락: 'tone-red', 지연: 'tone-yellow' }
-const SRC_LABEL = ['기상', '궤적', '노면'] as const
-const SRC_COLOR = ['#a855f7', '#202224', '#2878ee'] // 기상 · 궤적 · 노면 (UI-006 데이터 레이어 색)
+const SRC_LABEL = ['기상', '차량', '노면'] as const
+const SRC_COLOR = ['#a855f7', '#202224', '#2878ee'] // 기상 · 차량 · 노면 (UI-006 데이터 레이어 색)
 const SURF_BG: Record<string, string> = { 건조: '#e5e7eb', 젖음: '#bfdbfe', 적설: '#fbcfe8', 아이스: '#fecaca', 슬러시: '#fed7aa' }
 const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 // 노선 위에서 대상 구간 지점 기준 a~b km 를 잘라 낸다 (b < a 면 거꾸로 지나간 궤적)
@@ -71,7 +71,6 @@ const ROADS = [
     id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
     passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [] as Surf[],
-    causes: ['03:40 대설경보(산지) · 04~06시 적설 1.2~1.8cm, -4.1℃', '특보 뒤 작업 지시 없음 — 4호 03:20 살포 후 구간 미통과', ''],
     seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
     wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
   },
@@ -81,7 +80,6 @@ const ROADS = [
     win: [240, 480], snow: [0.2, 1.6, 2.1, 0.8], temp: [-1.0, -2.2, -3.0, -2.8],
     passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
     surf: [{ from: 410, to: 440, st: '아이스' }, { from: 440, to: 470, st: '젖음' }] as Surf[],
-    causes: ['05:00 대설주의보 발효, 05~06시 적설 2.1cm', '05:40 지시(특보 40분 뒤) — 2호 번영로 작업 후 이동, 지시 70분 뒤 작업 시작', '06:50 작업 시작 때 첫 관측 아이스 -2.4℃ → 07:20 젖음 회복'],
     seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
     wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '06:50 첫 관측 · 작업 뒤 젖음'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
   },
@@ -91,7 +89,6 @@ const ROADS = [
     win: [360, 540], snow: [1.2, 1.8, 0.9], temp: [-2.0, -2.6, -2.4],
     passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
     surf: [{ from: 465, to: 485, st: '적설' }, { from: 485, to: 520, st: '젖음' }] as Surf[],
-    causes: ['특보 없음 · 시간당 적설 1.8cm, 풍속 5m/s', '1호 지시 때 성판악 작업 중 — 이동 포함 75분 뒤 작업 시작', '07:45 작업 시작 때 첫 관측 적설 2.0cm, -2.9℃ → 작업 뒤 젖음'],
     seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
     wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '07:45 첫 관측 · 적설심 2.0cm'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
   },
@@ -100,7 +97,6 @@ const ROADS = [
     id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
-    causes: ['특보 없음 · 강수 0.5mm, 습도 91%, -1.2℃', '08:10 지시받은 7호가 09:20 · 10:30 통과, 살포 기록 없음', ''],
     seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -111, dy: -293, w: 222 },
     wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['', '', '', ''], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
   },
@@ -110,7 +106,6 @@ const ROADS = [
     win: [390, 570], snow: [0.3, 0.5, 0.2], temp: [-1.0, -1.5, -1.3],
     passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
     surf: [{ from: 485, to: 505, st: '슬러시' }, { from: 505, to: 530, st: '젖음' }] as Surf[],
-    causes: ['07:00 지시가 07:30 대설주의보보다 먼저 · -1.5℃, 약한 눈', '3호 07:50 첫 GPS 수신 — 지시 65분 뒤 작업 시작', '08:05 작업 시작 때 첫 관측 슬러시 -1.2℃ → 작업 뒤 젖음'],
     seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
     wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '08:05 첫 관측 · 마찰 0.45'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
   },
@@ -123,6 +118,17 @@ const splitOf = (r: Road): [order: number | null, start: number | null] => {
   if (baseOf(r) === '지시') return [null, (r.t1 ?? r.end) - r.t0]
   if (r.ord == null) return [(r.t1 ?? r.end) - r.t0, null]
   return [r.ord - r.t0, (r.t1 ?? r.end) - r.ord]
+}
+// 카드 요약 3줄 — 기상: 적설 합 · 최저기온 / 차량: 살포한 시각만(궤적은 지도) / 노면: 상태별 관측 건수(10분 1건, 작업 중에만)
+const summaryOf = (r: Road): [number, string][] => {
+  const snow = Math.round(r.snow.reduce((a, b) => a + b, 0) * 10) / 10
+  const out: [number, string][] = [[0, `${snow > 0 ? `적설 ${snow}cm` : '눈 없음'} · 최저 ${Math.min(...r.temp)}℃`]]
+  const spray = r.track.filter((t) => t.spray)
+  out.push([1, spray.length ? spray.map((t) => `${t.car} 살포 ${hm(t.from)}~${hm(t.to)}`).join(' · ') : `${r.track[0]?.car ?? ''} 살포 없음`.trim()])
+  const cnt = new Map<string, number>()
+  r.surf.forEach((x) => cnt.set(x.st, (cnt.get(x.st) ?? 0) + Math.ceil((x.to - x.from) / 10)))
+  if (cnt.size) out.push([2, [...cnt].map(([st, n]) => `${st} ${n}건`).join(' · ')])
+  return out
 }
 const splitText = (r: Road) => {
   const [o, st] = splitOf(r)
@@ -495,8 +501,8 @@ export default function Fusion() {
             
             <CrossTimeline r={r} />
             <ul className="fcard__causes">
-              {SRC_LABEL.map((l, k) => r.causes[k] && (
-                <li key={l}><span><i style={{ background: SRC_COLOR[k] }} />{l}</span>{r.causes[k]}</li>
+              {summaryOf(r).map(([k, text]) => (
+                <li key={k}><span><i style={{ background: SRC_COLOR[k] }} />{SRC_LABEL[k]}</span>{text}</li>
               ))}
             </ul>
             <button type="button" className="fcard__close" onClick={() => setSel(null)} aria-label="닫기"><Icon name="close" /></button>
