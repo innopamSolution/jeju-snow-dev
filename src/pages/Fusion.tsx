@@ -684,7 +684,7 @@ export default function Fusion() {
             </div>
             <hr className="fside__hr" />
             <div className="fside__head">
-              <p className="fside__title">미제설 취약 구간 교차 분석</p>
+              <p className="fside__title">미제설(취약) 구간 교차 분석</p>
             </div>
             {/* 지연·누락 건 — 컴포넌트 라이브러리 Table (머리 #f0f1f4 · 짝수 행 #f8f8f8 · 선택 #e7f1ff · 폭을 넘으면 가로 스크롤) */}
             <div className="xtbl-wrap">
