@@ -269,3 +269,19 @@
 .ftrack-legend i.spray { height: 4px; border-radius: 2px; background: #202224; }
 .ftrack-legend i.move { height: 0; border-top: 2px dashed #202224; }
 .ftrack-legend i.target { height: 10px; border-radius: 5px; background: rgba(220,38,56,.32); }
+
+/* 기상 탭 지도 — 결빙 구간 범례 · 조건별 상위 구간 카드 · 막대 선택 */
+.ice-legend { align-items: center; }
+.ice-legend b { font-weight: 700; }
+.ice-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.ice-legend i { display: inline-block; width: 18px; height: 6px; border-radius: 3px; }
+.ice-card { gap: 8px; }
+.ice-card__list { width: 100%; margin: 0; padding: 6px 0 0; list-style: none; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #eee; }
+.ice-card__list li { display: grid; grid-template-columns: minmax(0, 1fr) 70px 36px; align-items: center; gap: 8px; font-size: 11px; color: #222; }
+.ice-card__list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ice-card__list li i { height: 6px; border-radius: 3px; background: #f2f4f7; overflow: hidden; }
+.ice-card__list li em { display: block; height: 100%; }
+.ice-card__list li b { text-align: right; font-weight: 700; }
+button.wxbars__item { width: 100%; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); border: 0; border-radius: 8px; background: none; text-align: left; font: inherit; cursor: pointer; }
+button.wxbars__item:hover { background: rgba(0, 0, 0, .03); }
+button.wxbars__item.on { background: #e7f1ff; }
