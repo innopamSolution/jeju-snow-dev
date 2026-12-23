@@ -19,7 +19,7 @@
 .fcard__head { display: flex; align-items: center; gap: 5px; width: 100%; }
 .fcard__head > i { width: 16px; height: 16px; border-radius: 8px; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
 .fcard__head > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #222; white-space: nowrap; }
-.fcard__head .pbadge { flex: none; min-height: 18px; padding: 2px 6px; }
+.fcard__head .pbadge { flex: none; }
 .fcard__head strong { flex: none; font-size: 10px; white-space: nowrap; }
 /* 카드 줄 — 폭을 넘으면 꼬리 설명만 말줄임(카드 모양은 그대로) */
 .fcard__line { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; white-space: nowrap; }
@@ -52,7 +52,7 @@
 .rank-row__bar i { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; min-width: 0; font-size: 10px; font-weight: 700; font-style: normal; overflow: hidden; }
 .rank-row__bar i:nth-child(3) { border-radius: 3px 0 0 3px; }
 .rank-row__bar i:nth-child(4) { border-radius: 0 3px 3px 0; border-left: 1px solid #fff; }
-.rank-row__bar i.grid { width: 0; border-left: 1px dashed #c4c9d2; top: -4px; bottom: -4px; }
+.rank-row__bar i.grid { width: 0; border-left: 1px dashed #bfc3c9; top: -4px; bottom: -4px; }
 .rank__ticks { position: relative; height: 100%; }
 .rank__ticks i { position: absolute; top: 5px; transform: translateX(-50%); font-style: normal; white-space: nowrap; }
 .rank__ticks i:first-child { transform: none; }
@@ -68,7 +68,7 @@
 .xtbl th, .xtbl td { padding: 8px 5px; border-right: 1px solid var(--g100); border-bottom: 1px solid var(--g200); text-align: center; vertical-align: middle; }
 .xtbl th:last-child, .xtbl td:last-child { border-right: 0; }
 .xtbl tbody tr:last-child > * { border-bottom: 0; }
-.xtbl thead th { height: 40px; background: #f0f1f4; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.xtbl thead th { height: 56px; background: #f0f1f4; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .xtbl thead th i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: 1px; }
 .xtbl thead th:first-child { text-align: left; padding-left: 8px; }
 .xtbl tbody tr { cursor: pointer; }
@@ -85,9 +85,8 @@
 .xtbl td b { font-size: 11px; }
 .xtbl td small { margin-top: 1px; font-size: 10px; color: #555; }
 .xtbl td small.split { white-space: normal; word-break: keep-all; }
-.xtbl td.off b, .xtbl td.off small { color: #b0b4bb; font-weight: 400; }
+.xtbl td.off b, .xtbl td.off small { color: #98a2b3; font-weight: 400; }
 .xtbl td .pbadge { white-space: nowrap; }
-.xtbl tbody td .pbadge { min-height: 20px; padding: 1px 8px; }
 /* 선택 건 지도 카드(단일 뷰) — 같은 시간축 기상 · 궤적 · 노면 + 원인 한 줄씩 */
 .fcard--view { gap: 6px; padding: 12px 14px 14px; border-radius: 17px; cursor: default; }
 .fcard--view .fcard__head { padding-right: 22px; }
@@ -151,7 +150,7 @@
 /* ── 분석 조건 카드 (899:14854) ─────────────── */
 .fcond {
   position: absolute; left: 24px; top: 16px; right: 442px; z-index: 6; display: flex; flex-direction: column; gap: 8px;
-  padding: 12px 16px 10px; background: #fff; border: 1px solid var(--border-divider); border-radius: 4px; box-shadow: 0 2px 8px rgba(15, 23, 41, .12);
+  padding: 12px 16px 10px; background: #fff; border: 1px solid var(--border-divider); border-radius: 8px; box-shadow: 0 2px 8px rgba(15, 23, 41, .12);
 }
 /* 기간 · 비교 · 3개 조건 · 버튼을 한 줄에 모은다 — 폭이 좁으면 칸이 함께 줄어든다. 그 아래 안내·오류 한 줄 */
 /* 폭이 모자라면 칸을 줄이지 않고 다음 줄로 넘긴다 (기간 글자가 잘리지 않게) */
@@ -237,7 +236,7 @@
 .fsumt thead th { background: #f0f1f4; font-size: 11px; font-weight: 600; color: #344054; }
 .fsumt thead th:last-child { text-align: right; }
 .fsumt tbody th { font-weight: 600; color: #222; white-space: nowrap; }
-.fsumt tbody td { color: #475467; }
+.fsumt tbody td { color: #344054; }
 .fsumt tbody td.v { text-align: right; font-weight: 700; color: #101828; white-space: nowrap; }
 .fsumt tbody tr:last-child th, .fsumt tbody tr:last-child td { border-bottom: 0; }
 
@@ -267,8 +266,8 @@
 .ftrack-legend { position: absolute; left: 16px; bottom: 40px; z-index: 5; display: flex; gap: 12px; padding: 7px 12px; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-size: 11px; color: #222; }
 .ftrack-legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ftrack-legend i { display: block; width: 24px; }
-.ftrack-legend i.spray { height: 4px; border-radius: 2px; background: #202224; }
-.ftrack-legend i.move { height: 0; border-top: 2px dashed #202224; }
+.ftrack-legend i.spray { height: 4px; border-radius: 2px; background: #222; }
+.ftrack-legend i.move { height: 0; border-top: 2px dashed #222; }
 .ftrack-legend i.target { height: 10px; border-radius: 5px; background: rgba(220,38,56,.32); }
 
 /* 기상 탭 지도 — 결빙 구간 범례 · 조건별 상위 구간 카드 · 막대 선택 */

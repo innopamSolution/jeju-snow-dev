@@ -21,7 +21,7 @@
   --bg-lnb-item: #202020;
   --bg-lnb-active: var(--p600);
   --bg-brand: var(--p600);
-  --bg-brand-dark: var(--navy);
+  --bg-brand-dark: var(--p900);
   --bg-subtle: var(--g100);
   --bg-chip: #f2f4f7;
   --bg-control-on: #3b82f6;
@@ -57,6 +57,8 @@ p { margin: 0; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input { font: inherit; color: inherit; }
 img { display: block; }
+/* 키보드 초점 — component library */
+:focus-visible { outline: 3px solid var(--p300); outline-offset: 3px; }
 
 /* ── 공통 레이아웃 ───────────────────────────── */
 .app { display: flex; height: 100%; min-height: 720px; }
@@ -87,7 +89,8 @@ img { display: block; }
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 13px; border-radius: 999px;
   background: #202020; color: #ddd; font-size: 14px; text-decoration: none; white-space: nowrap; overflow: hidden;
 }
-.lnb__item img { width: 22px; height: 22px; flex: none; }
+.lnb__icon { width: 22px; height: 22px; flex: none; background: #aaa; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.active > .lnb__icon, .lnb__sub:hover > .lnb__icon { background: #fff; }
 .lnb__item.active { background: var(--p600); color: #fff; }
 .lnb__item:hover:not(.active) { background: #2a2a2a; }
 .lnb__ext { width: 13px; height: 13px; flex: none; margin-left: auto; color: #aaa; } /* 외부 링크 메뉴 — 새 창 아이콘. designGuide LNB 꺾쇠 자리 규격(13px · #aaa · stroke 2) */
@@ -97,7 +100,7 @@ button.lnb__item { border: 0; width: 100%; text-align: left; font-family: inheri
   display: flex; align-items: center; gap: 9px; padding: 10px 11px; color: rgba(255, 255, 255, .7); font-size: 14px;
   text-decoration: none; border-radius: 999px; white-space: nowrap;
 }
-.lnb__sub img { width: 18px; height: 18px; flex: none; }
+.lnb__sub .lnb__icon { width: 18px; height: 18px; }
 .lnb__sub.active { background: var(--p600); color: #fff; }
 .lnb__sub:hover:not(.active) { background: #202020; color: #fff; }
 
@@ -343,7 +346,7 @@ td > .empty-state { margin: 8px 0; }
 .lnb.collapsed .lnb__item, .lnb.collapsed .lnb__sub { justify-content: center; flex: none; width: 40px; height: 48px; min-height: 48px; padding: 0; border-radius: 12px; background: transparent; }
 .lnb.collapsed .lnb__item.active, .lnb.collapsed .lnb__sub.active { background: var(--p600); }
 .lnb.collapsed .lnb__item:hover:not(.active), .lnb.collapsed .lnb__sub:hover:not(.active) { background: #2a2a2a; }
-.lnb.collapsed .lnb__item img, .lnb.collapsed .lnb__sub img { width: 20px; height: 20px; }
+.lnb.collapsed .lnb__item .lnb__icon, .lnb.collapsed .lnb__sub .lnb__icon { width: 20px; height: 20px; }
 /* 펼치기 버튼은 메뉴 밖 오른쪽에 붙는다 (24×32) */
 .lnb.collapsed .lnb__collapse { right: -24px; top: 24px; width: 24px; height: 32px; border: 1px solid #555; border-left: 0; border-radius: 0 5px 5px 0; z-index: 5; }
 .lnb.collapsed .lnb__collapse img { width: 15px; height: 15px; }

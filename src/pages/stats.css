@@ -7,7 +7,7 @@
 .stats__row--occ { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .stats__row--act { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
 
-.card { position: relative; background: #fff; border: 1px solid var(--border-divider); border-radius: 4px; }
+.card { position: relative; background: #fff; border: 1px solid var(--border-divider); border-radius: 8px; }
 .card h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -0.14px; line-height: 1.4; color: var(--text-strong); }
 .card h3 .accent { color: var(--bg-brand); }
 .card__sub { margin: 2px 0 0; font-size: 12px; color: #999; letter-spacing: -0.12px; }
@@ -24,7 +24,7 @@
 
 /* STA-001 핵심 지표 */
 .kpi-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
-.kpi { min-height: 114px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; background: #fff; border: 1px solid var(--border-divider); border-radius: 4px; min-width: 0; }
+.kpi { min-height: 114px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; background: #fff; border: 1px solid var(--border-divider); border-radius: 8px; min-width: 0; }
 .kpi__top { display: flex; flex-direction: column; gap: 6px; }
 .kpi__label { font-size: 13px; color: #555; letter-spacing: -0.13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi__value { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }

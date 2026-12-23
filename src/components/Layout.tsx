@@ -30,6 +30,12 @@ const CCTV_LINKS = [
   { label: '도로 CCTV', org: '제주특별자치도 교통정보센터', href: 'https://www.jejuits.go.kr/jido/mainView.do?DEVICE_KIND=CCTV' },
 ]
 
+// 메뉴 아이콘 — 모양만 SVG 에서 쓰고 색은 CSS(.lnb__icon)가 정한다. 기본 #aaa, 선택 #fff
+function LnbIcon({ src }: { src: string }) {
+  const mask = `url("${src}")`
+  return <span className="lnb__icon" aria-hidden="true" style={{ maskImage: mask, WebkitMaskImage: mask }} />
+}
+
 export default function Layout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -82,17 +88,17 @@ export default function Layout() {
         <nav className="lnb__menu">
           {MENU.map((m) => (
             <NavLink key={m.to} to={m.to} end className={({ isActive }) => `lnb__item${isActive ? ' active' : ''}`} title={m.label} onClick={() => setDrawer(false)}>
-              <img src={m.icon} alt="" />
+              <LnbIcon src={m.icon} />
               <span className="lnb__label">{m.label}</span>
             </NavLink>
           ))}
           <button type="button" className="lnb__item" title="제설 장비 관리" onClick={() => window.alert('페이지 준비중입니다.')}>
-            <img src={A.icMenuEquip} alt="" />
+            <LnbIcon src={A.icMenuEquip} />
             <span className="lnb__label">제설 장비 관리</span>
           </button>
           {CCTV_LINKS.map((l) => (
             <a key={l.href} className="lnb__item" href={l.href} target="_blank" rel="noopener noreferrer" title={`${l.label} · ${l.org} (새 창)`} onClick={() => setDrawer(false)}>
-              <img src={A.icMenuCctv} alt="" />
+              <LnbIcon src={A.icMenuCctv} />
               <span className="lnb__label">{l.label}</span>
               <svg className="lnb__label lnb__ext" viewBox="0 0 24 24" aria-label="새 창"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </a>
@@ -101,12 +107,12 @@ export default function Layout() {
         <div className="lnb__bottom">
           {canAccess(session, '/monitoring') && (
             <NavLink to="/monitoring" className={({ isActive }) => `lnb__sub${isActive ? ' active' : ''}`} title="데이터 연계 모니터링" onClick={() => setDrawer(false)}>
-              <img src={A.icMonitor} alt="" />
+              <LnbIcon src={A.icMonitor} />
               <span className="lnb__label">데이터 연계 모니터링</span>
             </NavLink>
           )}
           <button className="lnb__sub" onClick={onLogout} title="로그아웃">
-            <img src={A.icLogout} alt="" />
+            <LnbIcon src={A.icLogout} />
             <span className="lnb__label">로그아웃</span>
           </button>
         </div>

@@ -39,8 +39,8 @@ const SEL_H = 250
 const MISS_MIN = 120
 const KIND_BADGE: Record<string, string> = { 누락: 'tone-red', 지연: 'tone-yellow' }
 const SRC_LABEL = ['기상', '차량', '노면'] as const
-const SRC_COLOR = ['#a855f7', '#202224', '#2878ee'] // 기상 · 차량 · 노면 (UI-006 데이터 레이어 색)
-const SURF_BG: Record<string, string> = { 건조: '#e5e7eb', 젖음: '#bfdbfe', 적설: '#fbcfe8', 아이스: '#fecaca', 슬러시: '#fed7aa' }
+const SRC_COLOR = ['#6546c7', '#222', '#2878ee'] // 기상 · 차량 · 노면 (UI-006 데이터 레이어 색)
+const SURF_BG: Record<string, string> = { 건조: '#e5e7eb', 젖음: '#bfdbfe', 적설: '#f8e7f4', 아이스: '#ffe4e7', 슬러시: '#ffead8' }
 const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 // 노선 위에서 대상 구간 지점 기준 a~b km 를 잘라 낸다 (b < a 면 거꾸로 지나간 궤적)
 function routeSlice(routeName: string, at: LonLat, a: number, b: number): LonLat[] {
@@ -162,27 +162,27 @@ function CrossTimeline({ r }: { r: Road }) {
       {r.surf.map((s, i) => (
         <g key={i}>
           <rect x={x(s.from)} y={rows[1][1] - 7} width={x(s.to) - x(s.from)} height={14} fill={SURF_BG[s.st] ?? '#e5e7eb'} />
-          {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={rows[1][1] + 3} fontSize={8.5} textAnchor="middle" fill="#222">{s.st}</text>}
+          {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={rows[1][1] + 3} fontSize={9} textAnchor="middle" fill="#222">{s.st}</text>}
         </g>
       ))}
-      {[[r.adv?.t, '특보', '#dc2638'], [r.ord, '지시', '#202224'], [r.t1, '작업 시작', '#2878ee'], [r.t2, '종료', '#169c55']].map(([t, l, c]) => t != null && (
+      {[[r.adv?.t, '특보', '#dc2638'], [r.ord, '지시', '#222'], [r.t1, '작업 시작', '#2878ee'], [r.t2, '종료', '#169c55']].map(([t, l, c]) => t != null && (
         <g key={l as string}>
           <line x1={x(t as number)} x2={x(t as number)} y1={12} y2={bot} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '특보' || l === '지시' ? '3 2' : undefined} />
-          <text x={x(t as number)} y={9} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{t === r.t0 ? `${l}(기준)` : l}</text>
+          <text x={x(t as number)} y={9} fontSize={9} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{t === r.t0 ? `${l}(기준)` : l}</text>
         </g>
       ))}
       {/* 기상 값은 마커 선 위에 — 흰 테두리로 선과 겹쳐도 읽힌다 */}
       {r.snow.map((v, i) => (
         <text key={i} x={x(w0 + i * 60 + 30)} y={rows[0][1] - 2} fontSize={9} textAnchor="middle" fill="#444" stroke="#fff" strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">
-          <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
+          <tspan fontWeight={700} fill={v > 0 ? '#6546c7' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
           {/* 기온은 눈 아래 줄 */}
           <tspan x={x(w0 + i * 60 + 30)} dy={11} fontWeight={600} fill="#344054">{r.temp[i]}℃</tspan>
         </text>
       ))}
       {hours.map((t) => (
         <g key={t}>
-          <line x1={x(t)} x2={x(t)} y1={bot + 2} y2={bot + 6} stroke="#c4c9d2" />
-          <text x={x(t)} y={bot + 17} fontSize={8.5} textAnchor={t === w1 ? 'end' : t === w0 ? 'start' : 'middle'} fill="#999">{hm(t)}</text>
+          <line x1={x(t)} x2={x(t)} y1={bot + 2} y2={bot + 6} stroke="#bfc3c9" />
+          <text x={x(t)} y={bot + 17} fontSize={9} textAnchor={t === w1 ? 'end' : t === w0 ? 'start' : 'middle'} fill="#999">{hm(t)}</text>
         </g>
       ))}
     </svg>
@@ -295,7 +295,7 @@ const matchRoute = (route: string, f: string[]) => (f[0] === '전체' || ROUTE_J
 const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
 // 구간 색 — 착수(기다린 시간)는 옅게, 작업은 진하게
 const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
-  ['착수', '특보·지시', '작업 시작', '#c9c6ee', '#1c1a52'],
+  ['착수', '특보·지시', '작업 시작', '#c2c1eb', '#1c1a52'],
   ['작업', '작업 시작', '작업 종료', '#312f82', '#fff'],
 ]
 const RANK_SCALE = 5 // 막대 전체 폭 = km당 5분
@@ -443,20 +443,20 @@ export default function Fusion() {
       if (line.length < 2) return
       const f = new Feature(new LineString(line.map((c) => fromLonLat(c))))
       f.setStyle(t.spray
-        ? [new Style({ stroke: new Stroke({ color: '#fff', width: 8 }), zIndex: 2 }), new Style({ stroke: new Stroke({ color: '#202224', width: 4.5, lineCap: 'round' }), zIndex: 3 })]
-        : [new Style({ stroke: new Stroke({ color: '#fff', width: 6 }), zIndex: 2 }), new Style({ stroke: new Stroke({ color: '#202224', width: 2.5, lineDash: [6, 6] }), zIndex: 3 })])
+        ? [new Style({ stroke: new Stroke({ color: '#fff', width: 8 }), zIndex: 2 }), new Style({ stroke: new Stroke({ color: '#222', width: 4.5, lineCap: 'round' }), zIndex: 3 })]
+        : [new Style({ stroke: new Stroke({ color: '#fff', width: 6 }), zIndex: 2 }), new Style({ stroke: new Stroke({ color: '#222', width: 2.5, lineDash: [6, 6] }), zIndex: 3 })])
       src.addFeature(f)
       // 꼬리표 — 궤적 가운데(같은 자리면 조금 비켜) · 끝 화살표 점
       const mid = line[Math.floor(line.length * (0.35 + i * 0.3)) % line.length]
       const tag = new Feature(new Point(fromLonLat(mid)))
       tag.setStyle(new Style({ zIndex: 6, text: new Text({
         text: t.label ?? `${t.car} ${t.spray ? '살포' : '이동·통과'} ${hm(t.from)}~${hm(t.to)}`, font: '600 11px Pretendard, sans-serif',
-        fill: new Fill({ color: t.spray ? '#fff' : '#202224' }), backgroundFill: new Fill({ color: t.spray ? '#202224' : '#fff' }),
-        backgroundStroke: new Stroke({ color: '#202224', width: 1 }), padding: [3, 5, 2, 5], offsetY: -16,
+        fill: new Fill({ color: t.spray ? '#fff' : '#222' }), backgroundFill: new Fill({ color: t.spray ? '#222' : '#fff' }),
+        backgroundStroke: new Stroke({ color: '#222', width: 1 }), padding: [3, 5, 2, 5], offsetY: -16,
       }) }))
       src.addFeature(tag)
       const endPt = new Feature(new Point(fromLonLat(line[line.length - 1])))
-      endPt.setStyle(new Style({ zIndex: 4, text: new Text({ text: '▶', font: '10px sans-serif', fill: new Fill({ color: '#202224' }),
+      endPt.setStyle(new Style({ zIndex: 4, text: new Text({ text: '▶', font: '10px sans-serif', fill: new Fill({ color: '#222' }),
         rotation: -Math.atan2(line[line.length - 1][1] - line[line.length - 2][1], line[line.length - 1][0] - line[line.length - 2][0]) }) }))
       src.addFeature(endPt)
     })
@@ -527,7 +527,7 @@ export default function Fusion() {
             <button
               key={r.id}
               className="fpin"
-              style={{ left: p[0] - r.pin.size / 2, top: p[1] - r.pin.size / 2, width: r.pin.size, height: r.pin.size, background: r.pin.color, fontSize: r.pin.size > 20 ? 11 : 9.5 }}
+              style={{ left: p[0] - r.pin.size / 2, top: p[1] - r.pin.size / 2, width: r.pin.size, height: r.pin.size, background: r.pin.color, fontSize: r.pin.size > 20 ? 11 : 10 }}
               onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
               aria-label={r.name}
             >
