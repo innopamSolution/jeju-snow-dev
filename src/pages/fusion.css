@@ -29,7 +29,9 @@
 .fcard__line b.tag { font-size: 10px; }
 .fcard__line span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 10px; color: #999; }
 
-.rank__sort { margin-top: -8px; } /* 모양은 라이브러리 Pill tab(.pill) — 선택하지 않은 버튼에도 테두리 */
+/* 라이브러리 Pill tab 모양, 패널 안이라 작은 탭 높이(30)로 — 선택하지 않은 버튼에도 테두리 */
+.rank__sort { margin-top: -8px; gap: 6px; }
+.rank__sort .pill { height: 30px; min-height: 30px; padding: 0 12px; font-size: 12px; line-height: 1; }
 .rank__legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: -6px; }
 .rank__legend > span { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: #222; white-space: nowrap; }
 .rank__legend i { width: 10px; height: 10px; border-radius: 2px; }
