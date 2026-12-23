@@ -9,12 +9,14 @@ import LineString from 'ol/geom/LineString.js'
 import VectorLayer from 'ol/layer/Vector.js'
 import VectorSource from 'ol/source/Vector.js'
 import { boundingExtent } from 'ol/extent.js'
-import { Stroke, Style } from 'ol/style.js'
+import Point from 'ol/geom/Point.js'
+import { Fill, Stroke, Style, Text } from 'ol/style.js'
 import { A } from '../assets'
 import VehicleIcon, { vehicleTypeColor } from '../components/VehicleIcon'
 import Icon from '../components/Icon'
 import { WORKING_MAP_IDS } from '../data/dashboard'
 import { JEJU_CENTER, ROUTES, SEGMENTS_GEO, VEHICLES_GEO, vehicleTrack } from '../data/geo'
+import type { LonLat } from '../data/geo'
 import { createBaseLayers } from '../map/basemap'
 import { fromLonLat, useOlMap } from '../map/useOlMap'
 import { BP, useMedia } from '../useMedia'
@@ -29,17 +31,36 @@ import './fusion.css'
 // 시각은 0시부터 분. win = 타임라인 구간, snow·temp = win 시작부터 1시간마다 값, passes = 구간 통과(spray = 살포 기록), surf = 노면 상태 구간
 // wx · road · car = 지도 카드에 보이는 값, causes = 기상 · 궤적 · 노면별 원인 한 줄 — 모두 목업
 const DELAY_MIN = 60
+const SEL_W = 360 // 고른 건 지도 카드 크기
+const SEL_H = 250
 const MISS_MIN = 120
 const KIND_BADGE: Record<string, string> = { 누락: 'tone-red', 지연: 'tone-yellow' }
 const SRC_LABEL = ['기상', '궤적', '노면'] as const
 const SRC_COLOR = ['#a855f7', '#202224', '#2878ee'] // 기상 · 궤적 · 노면 (UI-006 데이터 레이어 색)
 const SURF_BG: Record<string, string> = { 건조: '#e5e7eb', 젖음: '#bfdbfe', 적설: '#fbcfe8', 아이스: '#fecaca', 슬러시: '#fed7aa' }
 const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+// 노선 위에서 대상 구간 지점 기준 a~b km 를 잘라 낸다 (b < a 면 거꾸로 지나간 궤적)
+function routeSlice(routeName: string, at: LonLat, a: number, b: number): LonLat[] {
+  const route = ROUTES.find((x) => x.name === routeName)
+  if (!route) return []
+  const c = route.coords
+  const km = (p: LonLat, q: LonLat) => Math.hypot((p[0] - q[0]) * 93.1, (p[1] - q[1]) * 111.0)
+  const acc = [0]
+  for (let i = 1; i < c.length; i++) acc.push(acc[i - 1] + km(c[i - 1], c[i]))
+  let k = 0
+  c.forEach((p, i) => { if (km(p, at) < km(c[k], at)) k = i })
+  const [lo, hi] = [acc[k] + Math.min(a, b), acc[k] + Math.max(a, b)]
+  const out = c.filter((_, i) => acc[i] >= lo && acc[i] <= hi)
+  return b < a ? out.reverse() : out
+}
 const durText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`)
 type Pass = { t: number; car: string; spray: boolean }
+// 지도 궤적(목업) — 노선 위 대상 구간 기준 앞(-)·뒤(+) km 범위, spray = 살포하며 지난 구간, from·to = 지난 시각(분)
+type Track = { car: string; a: number; b: number; spray: boolean; from: number; to: number; label?: string }
 type Surf = { from: number; to: number; st: string }
 const ROADS = [
   {
+    track: [{ car: '4호', a: -6, b: 4, spray: true, from: 170, to: 200 }] as Track[],
     id: 1, name: '1100도로 · 성판악', kind: '누락', origin: 'AI 위험구간', date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
     passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [{ from: 180, to: 260, st: '젖음' }, { from: 260, to: 420, st: '아이스' }] as Surf[],
@@ -48,6 +69,7 @@ const ROADS = [
     wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['4호', '03:10 이후 미통과', '#d92332'],
   },
   {
+    track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 380, to: 408 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 410, to: 470 }] as Track[],
     id: 2, name: '비자림로 · 송당', kind: '지연', origin: '대설특보', date: '12.18', t0: 300, t1: 410 as number | null, t2: 470 as number | null, end: 470,
     win: [240, 480], snow: [0.2, 1.6, 2.1, 0.8], temp: [-1.0, -2.2, -3.0, -2.8],
     passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
@@ -57,6 +79,7 @@ const ROADS = [
     wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '작업 뒤 젖음 회복'], car: ['2호', '06:50 작업 시작 · 110분 지연', '#d92332'],
   },
   {
+    track: [{ car: '1호', a: -7, b: -1, spray: false, from: 425, to: 463 }, { car: '1호', a: -1, b: 4, spray: true, from: 465, to: 520 }] as Track[],
     id: 3, name: '5·16도로 · 교래', kind: '지연', origin: '작업 지시', date: '12.17', t0: 390, t1: 465 as number | null, t2: 520 as number | null, end: 520,
     win: [360, 540], snow: [1.2, 1.8, 0.9], temp: [-2.0, -2.6, -2.4],
     passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
@@ -66,6 +89,7 @@ const ROADS = [
     wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '적설심 2.0cm'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
   },
   {
+    track: [{ car: '7호', a: -5, b: 5, spray: false, from: 555, to: 635, label: '7호 통과 09:20 · 10:30 (살포 없음)' }] as Track[],
     id: 4, name: '번영로 · 대천', kind: '누락', origin: 'AI 위험구간', date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [{ from: 480, to: 660, st: '젖음' }] as Surf[],
@@ -74,6 +98,7 @@ const ROADS = [
     wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '통과 2회 · 살포 없음', '#d92332'],
   },
   {
+    track: [{ car: '3호', a: -6, b: -1, spray: false, from: 470, to: 483 }, { car: '3호', a: -1, b: 4, spray: true, from: 485, to: 530 }] as Track[],
     id: 5, name: '평화로 · 광령', kind: '지연', origin: '작업 지시', date: '12.16', t0: 420, t1: 485 as number | null, t2: 530 as number | null, end: 530,
     win: [390, 570], snow: [0.3, 0.5, 0.2], temp: [-1.0, -1.5, -1.3],
     passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
@@ -87,61 +112,46 @@ const ROADS = [
 const lagOf = (r: (typeof ROADS)[number]) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
 const kindOf = (r: (typeof ROADS)[number]) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
 
-// 선택 건 통합 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온 글자) / 궤적(통과 · 살포) / 노면(상태 띠)
+// 선택 건 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온) / 노면(상태 띠). 운행 궤적은 지도에 그린다
 function CrossTimeline({ r }: { r: (typeof ROADS)[number] }) {
   const [w0, w1] = r.win
   const L = 44, R = 352
   const x = (t: number) => L + ((t - w0) / (w1 - w0)) * (R - L)
   const hours = Array.from({ length: (w1 - w0) / 60 + 1 }, (_, i) => w0 + i * 60)
   const stop = r.t1 ?? r.end
-  const rowY = [36, 58, 87] // 기상 · 궤적 · 노면 줄 가운데
+  const rows: [number, number][] = [[0, 34], [2, 60]] // [SRC 순번, 줄 가운데 y] — 기상 · 노면
   return (
-    <svg className="xtl" viewBox="0 0 360 124" role="img" aria-label={`${r.name} ${hm(w0)}~${hm(w1)} 기상 · 궤적 · 노면 타임라인`}>
-      {/* 발생 → 작업 시작(또는 작업 없음) 구간 */}
-      <rect x={x(r.t0)} y={10} width={x(stop) - x(r.t0)} height={92} fill={r.t1 == null ? '#dc2638' : '#ffb020'} opacity={0.08} />
-      {SRC_LABEL.map((l, k) => (
-        <g key={l}>
-          <circle cx={6} cy={rowY[k]} r={3} fill={SRC_COLOR[k]} />
-          <text x={12} y={rowY[k] + 3} fontSize={10} fontWeight={600} fill="#222">{l}</text>
+    <svg className="xtl" viewBox="0 0 360 100" role="img" aria-label={`${r.name} ${hm(w0)}~${hm(w1)} 기상 · 노면 타임라인`}>
+      <rect x={x(r.t0)} y={12} width={x(stop) - x(r.t0)} height={66} fill={r.t1 == null ? '#dc2638' : '#ffb020'} opacity={0.08} />
+      {rows.map(([k, y]) => (
+        <g key={k}>
+          <circle cx={6} cy={y} r={3} fill={SRC_COLOR[k]} />
+          <text x={12} y={y + 3} fontSize={10} fontWeight={600} fill="#222">{SRC_LABEL[k]}</text>
         </g>
       ))}
-      {/* 기상: 1시간마다 적설 · 기온 */}
-      {r.snow.map((v, i) => {
-        const cx = x(w0 + i * 60 + 30)
-        return (
-          <text key={i} x={cx} y={rowY[0] + 3} fontSize={9} textAnchor="middle" fill="#444">
-            <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
-            <tspan fill="#777"> {r.temp[i]}℃</tspan>
-          </text>
-        )
-      })}
-      {/* 궤적: 통과(빈 원) · 살포(찬 원) */}
-      <line x1={L} x2={R} y1={rowY[1]} y2={rowY[1]} stroke="#d0d5dd" />
-      {r.passes.map((p, i) => (
-        <g key={i}>
-          <circle cx={x(p.t)} cy={rowY[1]} r={4.5} fill={p.spray ? '#202224' : '#fff'} stroke="#202224" strokeWidth={1.5} />
-          <text x={x(p.t)} y={rowY[1] + 14} fontSize={8} textAnchor="middle" fill="#444">{p.car} {hm(p.t)}</text>
-        </g>
+      {r.snow.map((v, i) => (
+        <text key={i} x={x(w0 + i * 60 + 30)} y={rows[0][1] + 3} fontSize={9} textAnchor="middle" fill="#444">
+          <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
+          <tspan fill="#777"> {r.temp[i]}℃</tspan>
+        </text>
       ))}
-      {/* 노면 상태 띠 */}
       {r.surf.map((s, i) => (
         <g key={i}>
-          <rect x={x(s.from)} y={rowY[2] - 7} width={x(s.to) - x(s.from)} height={14} fill={SURF_BG[s.st] ?? '#e5e7eb'} />
-          {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={rowY[2] + 3} fontSize={8.5} textAnchor="middle" fill="#222">{s.st}</text>}
+          <rect x={x(s.from)} y={rows[1][1] - 7} width={x(s.to) - x(s.from)} height={14} fill={SURF_BG[s.st] ?? '#e5e7eb'} />
+          {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={rows[1][1] + 3} fontSize={8.5} textAnchor="middle" fill="#222">{s.st}</text>}
         </g>
       ))}
-      {/* 시각 표시: 발생 · 작업 시작 · 종료 */}
       {[[r.t0, '발생', '#dc2638'], [r.t1, '작업 시작', '#2878ee'], [r.t2, '종료', '#169c55']].map(([t, l, c]) => t != null && (
         <g key={l as string}>
-          <line x1={x(t as number)} x2={x(t as number)} y1={10} y2={102} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '발생' ? '3 2' : undefined} />
-          <text x={x(t as number)} y={7} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{l}</text>
+          <line x1={x(t as number)} x2={x(t as number)} y1={12} y2={78} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '발생' ? '3 2' : undefined} />
+          <text x={x(t as number)} y={9} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{l}</text>
         </g>
       ))}
-      {r.t1 == null && <text x={(x(r.t0) + x(r.end)) / 2} y={101} fontSize={8.5} fontWeight={700} textAnchor="middle" fill="#dc2638">작업 없음 {durText(r.end - r.t0)}</text>}
+      {r.t1 == null && <text x={(x(r.t0) + x(r.end)) / 2} y={77} fontSize={8.5} fontWeight={700} textAnchor="middle" fill="#dc2638">작업 없음 {durText(r.end - r.t0)}</text>}
       {hours.map((t) => (
         <g key={t}>
-          <line x1={x(t)} x2={x(t)} y1={104} y2={108} stroke="#c4c9d2" />
-          <text x={x(t)} y={119} fontSize={8.5} textAnchor={t === w1 ? 'end' : t === w0 ? 'start' : 'middle'} fill="#999">{hm(t)}</text>
+          <line x1={x(t)} x2={x(t)} y1={80} y2={84} stroke="#c4c9d2" />
+          <text x={x(t)} y={95} fontSize={8.5} textAnchor={t === w1 ? 'end' : t === w0 ? 'start' : 'middle'} fill="#999">{hm(t)}</text>
         </g>
       ))}
     </svg>
@@ -241,6 +251,8 @@ export default function Fusion() {
   const selRoad = ROADS.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
   const response = [...RESPONSE].sort((a, b) => rankValue(a) - rankValue(b))
+  // 선택 건 운행 궤적 레이어 (목록·마커로 고르면 채운다)
+  const trackSrc = useRef(new VectorSource())
   // 교차 분석 지도 — 노선 라인(취약구간 노선 강조) · 차량 궤적(점선)
   const { elRef, mapRef, tick, pixelOf, sizeOf } = useOlMap({
     center: JEJU_CENTER,
@@ -262,7 +274,7 @@ export default function Fusion() {
         f.setStyle(new Style({ stroke: new Stroke({ color: '#222', width: 2, lineDash: [5, 5] }) }))
         src.addFeature(f)
       })
-      return [...base.normal, new VectorLayer({ source: src })]
+      return [...base.normal, new VectorLayer({ source: src }), new VectorLayer({ source: trackSrc.current, zIndex: 5 })]
     },
   })
   const stacked = useMedia(BP.tablet) // 태블릿·모바일: 지도 위, 분석 패널 아래로 쌓음
@@ -282,6 +294,13 @@ export default function Fusion() {
       const map = mapRef.current
       if (!map) return
       map.updateSize()
+      const pick = ROADS.find((r) => r.id === sel)
+      if (pick) {
+        // 고른 건 — 운행 궤적과 대상 구간이 다 보이게 확대. 왼쪽 위 상세 카드 자리는 비운다
+        const pts = pick.track.flatMap((t) => routeSlice(pick.route, SEGMENTS_GEO[pick.seg], t.a, t.b)).concat([SEGMENTS_GEO[pick.seg]])
+        map.getView().fit(boundingExtent(pts.map((c) => fromLonLat(c))), { padding: stacked ? [SEL_H + 40, 40, 60, 40] : [condH + 60, 480, 80, SEL_W + 80], maxZoom: 14, duration: 400 })
+        return
+      }
       const all = ROUTES.flatMap((r) => r.coords).concat([[126.18, 33.3], [126.93, 33.45]])
       map.getView().fit(boundingExtent(all.map((c) => fromLonLat(c))), { padding: stacked ? [40, 30, 30, 30] : [condH + 40, 470, 50, 40] })
     }
@@ -290,14 +309,45 @@ export default function Fusion() {
     const onResize = () => { clearTimeout(t); t = setTimeout(fit, 150) }
     window.addEventListener('resize', onResize)
     return () => { clearTimeout(t); window.removeEventListener('resize', onResize) }
-  }, [stacked, mapRef, condH])
+  }, [stacked, mapRef, condH, sel])
+  // 고른 건의 운행 궤적 — 살포한 구간은 진한 실선, 이동·살포 없이 지난 구간은 점선, 구간마다 차량 · 시각 꼬리표
+  useEffect(() => {
+    const src = trackSrc.current
+    src.clear()
+    const pick = ROADS.find((r) => r.id === sel)
+    if (!pick) return
+    const at = SEGMENTS_GEO[pick.seg]
+    const target = new Feature(new LineString(routeSlice(pick.route, at, -1.2, 1.2).map((c) => fromLonLat(c))))
+    target.setStyle(new Style({ stroke: new Stroke({ color: pick.pin.color === '#dc2638' ? 'rgba(220,38,56,.32)' : 'rgba(255,176,32,.45)', width: 20, lineCap: 'round' }), zIndex: 1 }))
+    src.addFeature(target)
+    pick.track.forEach((t, i) => {
+      const line = routeSlice(pick.route, at, t.a, t.b)
+      if (line.length < 2) return
+      const f = new Feature(new LineString(line.map((c) => fromLonLat(c))))
+      f.setStyle(t.spray
+        ? [new Style({ stroke: new Stroke({ color: '#fff', width: 8 }), zIndex: 2 }), new Style({ stroke: new Stroke({ color: '#202224', width: 4.5, lineCap: 'round' }), zIndex: 3 })]
+        : [new Style({ stroke: new Stroke({ color: '#fff', width: 6 }), zIndex: 2 }), new Style({ stroke: new Stroke({ color: '#202224', width: 2.5, lineDash: [6, 6] }), zIndex: 3 })])
+      src.addFeature(f)
+      // 꼬리표 — 궤적 가운데(같은 자리면 조금 비켜) · 끝 화살표 점
+      const mid = line[Math.floor(line.length * (0.35 + i * 0.3)) % line.length]
+      const tag = new Feature(new Point(fromLonLat(mid)))
+      tag.setStyle(new Style({ zIndex: 6, text: new Text({
+        text: t.label ?? `${t.car} ${t.spray ? '살포' : '이동·통과'} ${hm(t.from)}~${hm(t.to)}`, font: '600 11px Pretendard, sans-serif',
+        fill: new Fill({ color: t.spray ? '#fff' : '#202224' }), backgroundFill: new Fill({ color: t.spray ? '#202224' : '#fff' }),
+        backgroundStroke: new Stroke({ color: '#202224', width: 1 }), padding: [3, 5, 2, 5], offsetY: -16,
+      }) }))
+      src.addFeature(tag)
+      const endPt = new Feature(new Point(fromLonLat(line[line.length - 1])))
+      endPt.setStyle(new Style({ zIndex: 4, text: new Text({ text: '▶', font: '10px sans-serif', fill: new Fill({ color: '#202224' }),
+        rotation: -Math.atan2(line[line.length - 1][1] - line[line.length - 2][1], line[line.length - 1][0] - line[line.length - 2][0]) }) }))
+      src.addFeature(endPt)
+    })
+  }, [sel])
   void tick
   const px = (r: FusionRoad) => pixelOf(SEGMENTS_GEO[r.seg]) ?? [-999, -999]
   // 상세 카드 위치 — 마커 기준 오프셋에 두되, 지도 보이는 영역(데스크톱은 오른쪽 분석 패널·아래 차트 제외) 밖으로 나가지 않게 고정
   const CARD_H = 104
   // 선택한 건은 지도 위 큰 카드(단일 뷰: 타임라인 + 원인)로 연다
-  const SEL_W = 360
-  const SEL_H = 270
   const hOf = (id: number) => (sel === id ? SEL_H : CARD_H)
   const GAP = 10
   const [mw, mh] = sizeOf() ?? [1246, 919]
@@ -320,6 +370,9 @@ export default function Fusion() {
   const overlaps = (a: Box, b: Box) => a.left < b.left + b.w + 6 && b.left < a.left + a.w + 6 && a.top < b.top + b.h + 6 && b.top < a.top + a.h + 6
   const placed = new Map<number, Box>()
   ;[...ROADS].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : a.id - b.id)).forEach((r) => {
+    // 고른 건이 있으면 그 카드만 — 지도 왼쪽 위에 고정해 궤적을 가리지 않는다
+    if (sel != null && sel !== r.id) return
+    if (sel === r.id) { placed.set(r.id, { left: stacked ? GAP : 24, top: bounds.top, w: SEL_W, h: SEL_H }); return }
     if (compact && sel !== r.id) return
     const flip = r.card.dy > 0 ? -hOf(r.id) - 24 : 24 // 마커 아래 ↔ 위
     const tries = [place(r, r.card.dy), place(r, flip)]
@@ -337,7 +390,7 @@ export default function Fusion() {
       <div ref={elRef} className="fusion__ol" />
       <div className="fusion__overlays">
         <svg className="fusion__links" width="100%" height="100%">
-          {ROADS.filter(cardShown).map((r) => {
+          {ROADS.filter(cardShown).filter((r) => r.id !== sel).map((r) => {
             const p = px(r)
             const c = cardPos(r)
             const x2 = Math.max(c.left, Math.min(c.left + c.w, p[0]))
@@ -369,6 +422,13 @@ export default function Fusion() {
             </button>
           )
         })}
+      {selRoad && (
+        <div className="ftrack-legend" aria-label="운행 궤적 범례">
+          <span><i className="spray" />살포</span>
+          <span><i className="move" />이동·통과(살포 없음)</span>
+          <span><i className="target" style={{ background: selRoad.pin.color === '#dc2638' ? 'rgba(220,38,56,.32)' : 'rgba(255,176,32,.45)' }} />대상 구간</span>
+        </div>
+      )}
       {ROADS.filter(cardShown).map((r) => {
         const c = cardPos(r)
         const head = (
