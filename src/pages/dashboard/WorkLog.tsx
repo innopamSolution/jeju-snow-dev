@@ -76,7 +76,7 @@ export default function WorkLog({ vehicle, section, addOrders, self = false }: {
     const vids: Item[] = clips.map((c) => ({ id: `v${c.id}`, kind: 'video', at: `${c.at}`, sort: secOf(c.at) + 0.5, tag: { label: '영상', cls: 'ev-video' }, title: '작업 영상 수신', note: '진행 중인 작업 > 작업 영상에서 재생' }))
     const base: Item[] = [
       { id: 'now', kind: 'base', at: `${clock(NOW)} 현재`, sort: NOW + 1, title: `${section} 주행 중`, note: `${vehicle.delayed ? '단말 수신 지연 · ' : ''}진행 2.1 / 4.2km`, now: true },
-      { id: 'start', kind: 'base', at: clock(START, true), sort: START, title: '제설 시작', note: `출동 대기 ${Math.floor(START / 60)}분 ${String(START % 60).padStart(2, '0')}초` },
+      { id: 'start', kind: 'base', at: clock(START, true), sort: START, title: '제설 시작', note: self ? undefined : `출동 대기 ${Math.floor(START / 60)}분 ${String(START % 60).padStart(2, '0')}초` }, // 출동 대기 = 지시 → 제설 시작, 지시 없으면 없음
       ...(self ? [] : [{ id: 'order', kind: 'base', at: clock(0, true), sort: 0, title: '작업 지시', note: '관제 → 작업자 김제설' } as Item]),
     ]
     return [...marks, ...vids, ...base].sort((a, b) => b.sort - a.sort)
