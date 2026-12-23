@@ -494,13 +494,17 @@ export default function Fusion() {
     if (compact && sel !== r.id) return
     const flip = r.card.dy > 0 ? -hOf(r.id) - 24 : 24 // 마커 아래 ↔ 위
     const tries = [place(r, r.card.dy), place(r, flip)]
-    const ok = tries.find((c) => [...placed.values()].every((q) => !overlaps(c, q)))
+    // 다른 구간의 핀을 가리지 않게 핀 자리도 피한다
+    const pinBoxes = shown.filter((o) => o.id !== r.id).map((o) => { const q = px(o); return { left: q[0] - 12, top: q[1] - 12, w: 24, h: 24 } })
+    const ok = tries.find((c) => [...placed.values()].every((q) => !overlaps(c, q)) && pinBoxes.every((q) => !overlaps(c, q)))
     if (ok || sel === r.id) placed.set(r.id, ok ?? tries[0])
   })
   const cardShown = (r: FusionRoad) => placed.has(r.id)
   const cardPos = (r: FusionRoad) => placed.get(r.id) ?? place(r, r.card.dy)
   // 지연·누락 건 — 오래 늦은 순
   const weak = shown.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
+  // 표시 번호 = 목록 순서(늦은 시간이 긴 순). 목록 · 지도 핀 · 카드가 같은 번호를 쓴다
+  const noOf = (r: FusionRoad) => weak.indexOf(r) + 1
 
   return (
     <div className={`fusion${sel ? " has-sel" : ""}`}>
@@ -527,7 +531,7 @@ export default function Fusion() {
               onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
               aria-label={r.name}
             >
-              {r.id}
+              {noOf(r)}
             </button>
           )
         })}
@@ -549,7 +553,7 @@ export default function Fusion() {
         const c = cardPos(r)
         const head = (
           <span className="fcard__head">
-            <i style={{ background: r.pin.color }}>{r.id}</i>
+            <i style={{ background: r.pin.color }}>{noOf(r)}</i>
             <b>{r.name}</b>
             <em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em>
             <span style={{ flex: 1 }} />
@@ -779,7 +783,7 @@ export default function Fusion() {
                         title={`${r.name} · ${r.kind} · 기준 ${baseOf(r)} ${r.date} ${hm(r.t0)} → ${r.t1 != null ? `작업 시작 ${hm(r.t1)}` : '작업 없음'} (${splitText(r)})`}>
                         <th scope="row">
                           <button type="button" aria-pressed={sel === r.id}>
-                            <i style={{ background: r.pin.color }}>{r.id}</i>
+                            <i style={{ background: r.pin.color }}>{noOf(r)}</i>
                             <span><b>{road}</b><small>{place}</small></span>
                           </button>
                         </th>
