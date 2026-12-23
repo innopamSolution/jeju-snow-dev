@@ -21,48 +21,132 @@ import './fusion.css'
 
 // UI-SIRS-003 기상·제설 융합 분석 — 교차 분석 지도는 OpenLayers + K-Geo플랫폼(브이월드) 배경지도
 // card.dx/dy: 구간 마커 기준 상세 카드 위치(px)
-// 미제설 취약 구간 교차 분석 (STA-007) — 기상 · 차량 궤적 · 노면 센서 세 조건이 한 구간에서 몇 개 겹치는지(3중·2중·1중)
-// 조건(UI-006 시안 v2 가정값, 분석사 협의 필요)
-//   기상: 적설 1cm/h 이상 또는 기온 0℃ 이하 · 궤적: 마지막 제설 통과 후 120분 경과 또는 미통과(통과했지만 미살포 포함)
-//   노면: 노면온도 0℃ 이하이면서 노면상태가 적설·결빙(아이스)·슬러시
-// 기간 분석 — 분석 기간 안에서 구간별로 교차가 몇 번 생겼는지(n3 = 3중, n2 = 2중)와 누적 시간(total, 분)을 집계
-// cond · brief · wx · road · car = 가장 최근 교차 시점(last)의 값, dur = 그때 교차가 이어진 시간(분)
-const CROSS_BADGE: Record<number, string> = { 3: 'tone-red', 2: 'tone-yellow', 1: 'tone-blue' }
-const COND_LABEL = ['기상', '궤적', '노면'] as const
-const COND_COLOR = ['#a855f7', '#202224', '#2878ee'] // 기상 · 궤적 · 노면 (UI-006 데이터 레이어 색)
+// 미제설(취약) 구간 교차 분석 (STA-007) — 제설 작업이 지연·누락된 건을 고르고, 그 건의 실제 기상 · 차량 궤적 · 노면 센서 값을
+// 같은 시간축에 함께 보여 원인을 찾게 한다
+// 발생 = AI 위험구간 · 대설특보 · 작업 지시 중 하나 (T0) → 작업 시작(T1) → 작업 종료(T2)
+//   지연: T1 − T0 > 60분 · 누락: 발생 후 2시간 동안 작업 시작 없음 (판정 기준 = 사용자 확정 12/23)
+// 시각은 0시부터 분. win = 타임라인 구간, snow·temp = win 시작부터 1시간마다 값, passes = 구간 통과(spray = 살포 기록), surf = 노면 상태 구간
+// wx · road · car = 지도 카드에 보이는 값, causes = 기상 · 궤적 · 노면별 원인 한 줄 — 모두 목업
+const DELAY_MIN = 60
+const MISS_MIN = 120
+const KIND_BADGE: Record<string, string> = { 누락: 'tone-red', 지연: 'tone-yellow' }
+const SRC_LABEL = ['기상', '궤적', '노면'] as const
+const SRC_COLOR = ['#a855f7', '#202224', '#2878ee'] // 기상 · 궤적 · 노면 (UI-006 데이터 레이어 색)
+const SURF_BG: Record<string, string> = { 건조: '#e5e7eb', 젖음: '#bfdbfe', 적설: '#fbcfe8', 아이스: '#fecaca', 슬러시: '#fed7aa' }
+const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const durText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`)
+type Pass = { t: number; car: string; spray: boolean }
+type Surf = { from: number; to: number; st: string }
 const ROADS = [
   {
-    id: 1, name: '1100도로 · 성판악', cond: [true, true, true], dur: 190, hot: true, n3: 4, n2: 2, total: 580, last: '12.18 05:40',
-    brief: [['-4.1℃', '적설 3.2cm'], ['05:40 이후', '미통과'], ['-3.8℃', '아이스']] as [string, string][],
+    id: 1, name: '1100도로 · 성판악', kind: '누락', origin: 'AI 위험구간', date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
+    win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
+    passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [{ from: 180, to: 260, st: '젖음' }, { from: 260, to: 420, st: '아이스' }] as Surf[],
+    causes: ['04~06시 시간당 적설 1.2~1.8cm, 기온 -4.1℃까지 하강', '4호 03:10 살포 뒤 3시간 넘게 구간 미통과', '04:20 젖음 → 아이스 전환, 노면 -3.8℃'],
     seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
-    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['4호', '05:40 이후 미통과', '#d92332'],
+    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['4호', '03:10 이후 미통과', '#d92332'],
   },
   {
-    id: 2, name: '비자림로 · 송당', cond: [true, true, true], dur: 160, hot: true, n3: 3, n2: 3, total: 430, last: '12.18 08:10',
-    brief: [['-3.0℃', '적설 2.1cm'], ['08:10 살포', '이후 공백'], ['-2.4℃', '아이스']] as [string, string][],
-    seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#dc2638' }, card: { dx: -88, dy: 97, w: 222 },
-    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '재결빙 진행'], car: ['—', '08:10 1회 살포 후 미재살포', '#d92332'],
+    id: 2, name: '비자림로 · 송당', kind: '지연', origin: '대설특보', date: '12.18', t0: 300, t1: 410 as number | null, t2: 470 as number | null, end: 470,
+    win: [240, 480], snow: [0.2, 1.6, 2.1, 0.8], temp: [-1.0, -2.2, -3.0, -2.8],
+    passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
+    surf: [{ from: 240, to: 330, st: '젖음' }, { from: 330, to: 460, st: '아이스' }, { from: 460, to: 480, st: '젖음' }] as Surf[],
+    causes: ['05:00 대설주의보 발효, 05~06시 적설 2.1cm', '2호 번영로 작업 후 06:40 진입 — 발생 110분 뒤 작업 시작', '05:30 아이스 전환 → 작업 뒤 07:40 젖음 회복'],
+    seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
+    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '작업 뒤 젖음 회복'], car: ['2호', '06:50 작업 시작 · 110분 지연', '#d92332'],
   },
   {
-    id: 3, name: '5·16도로 · 교래', cond: [true, true, true], dur: 110, hot: true, n3: 2, n2: 4, total: 400, last: '12.17 22:30',
-    brief: [['-2.6℃', '적설 1.8cm'], ['진행 중', '구간 미도달'], ['-2.9℃', '적설']] as [string, string][],
-    seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#dc2638' }, card: { dx: -112, dy: -187, w: 222 },
-    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '적설심 2.0cm'], car: ['1호', '진행 중 · 구간 미도달', '#d92332'],
+    id: 3, name: '5·16도로 · 교래', kind: '지연', origin: '작업 지시', date: '12.17', t0: 390, t1: 465 as number | null, t2: 520 as number | null, end: 520,
+    win: [360, 540], snow: [1.2, 1.8, 0.9], temp: [-2.0, -2.6, -2.4],
+    passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
+    surf: [{ from: 360, to: 480, st: '적설' }, { from: 480, to: 540, st: '젖음' }] as Surf[],
+    causes: ['시간당 적설 1.8cm · 풍속 5m/s', '1호 지시 때 성판악 작업 중 — 이동 포함 75분 뒤 작업 시작', '작업 전 적설 유지(-2.9℃) → 작업 뒤 젖음'],
+    seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
+    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '적설심 2.0cm'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
   },
   {
-    id: 4, name: '번영로 · 대천', cond: [true, true, false], dur: 80, hot: false, n3: 0, n2: 5, total: 300, last: '12.18 10:30',
-    brief: [['-1.2℃', '강수 0.5mm'], ['10:30 통과', '미살포'], ['-0.4℃', '젖음']] as [string, string][],
-    seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#ffb020' }, card: { dx: -111, dy: -293, w: 222 },
-    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '10:30 인근 통과 · 미살포', '#999'],
+    id: 4, name: '번영로 · 대천', kind: '누락', origin: 'AI 위험구간', date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
+    win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
+    passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [{ from: 480, to: 660, st: '젖음' }] as Surf[],
+    causes: ['강수 0.5mm · 습도 91%, 기온 -1.2℃', '7호 09:20 · 10:30 통과했지만 살포 기록 없음', '-0.4℃ 젖음 지속 — 결빙 전이 주의'],
+    seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -111, dy: -293, w: 222 },
+    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '통과 2회 · 살포 없음', '#d92332'],
   },
   {
-    id: 5, name: '평화로 · 광령', cond: [true, false, true], dur: 50, hot: false, n3: 1, n2: 2, total: 200, last: '12.16 06:20',
-    brief: [['-1.5℃', '습도 88%'], ['09:50', '재살포'], ['-1.2℃', '슬러시']] as [string, string][],
+    id: 5, name: '평화로 · 광령', kind: '지연', origin: '작업 지시', date: '12.16', t0: 420, t1: 485 as number | null, t2: 530 as number | null, end: 530,
+    win: [390, 570], snow: [0.3, 0.5, 0.2], temp: [-1.0, -1.5, -1.3],
+    passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
+    surf: [{ from: 390, to: 450, st: '젖음' }, { from: 450, to: 500, st: '슬러시' }, { from: 500, to: 570, st: '젖음' }] as Surf[],
+    causes: ['-1.5℃ · 습도 88%, 약한 눈', '3호 07:50 첫 GPS 수신 — 지시 65분 뒤 작업 시작', '07:30 슬러시 전환 → 작업 뒤 젖음'],
     seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
-    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '마찰 0.45'], car: ['3호', '09:50 재살포', '#999'],
+    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '마찰 0.45'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
   },
 ]
+// 지연 = 발생 → 작업 시작, 누락 = 발생 뒤 작업 없이 지난 시간
+const lagOf = (r: (typeof ROADS)[number]) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
+const kindOf = (r: (typeof ROADS)[number]) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
+
+// 선택 건 통합 타임라인 — 같은 시간축에 기상(적설 막대 · 기온) / 궤적(통과 · 살포) / 노면(상태 띠)
+function CrossTimeline({ r }: { r: (typeof ROADS)[number] }) {
+  const [w0, w1] = r.win
+  const L = 44, R = 352
+  const x = (t: number) => L + ((t - w0) / (w1 - w0)) * (R - L)
+  const hours = Array.from({ length: (w1 - w0) / 60 + 1 }, (_, i) => w0 + i * 60)
+  const stop = r.t1 ?? r.end
+  return (
+    <svg className="xtl" viewBox="0 0 360 156" role="img" aria-label={`${r.name} ${hm(w0)}~${hm(w1)} 기상 · 궤적 · 노면 타임라인`}>
+      {/* 발생 → 작업 시작(또는 미착수) 구간 */}
+      <rect x={x(r.t0)} y={8} width={x(stop) - x(r.t0)} height={118} fill={r.t1 == null ? '#dc2638' : '#ffb020'} opacity={0.08} />
+      {SRC_LABEL.map((l, k) => (
+        <g key={l}>
+          <circle cx={6} cy={[38, 76, 104][k]} r={3} fill={SRC_COLOR[k]} />
+          <text x={12} y={[41, 79, 107][k]} fontSize={10} fontWeight={600} fill="#222">{l}</text>
+        </g>
+      ))}
+      {/* 기상: 시간당 적설(막대) + 기온 */}
+      {r.snow.map((v, i) => {
+        const h = Math.min(30, v * 14)
+        const cx = x(w0 + i * 60 + 30)
+        return (
+          <g key={i}>
+            {v > 0 && <rect x={cx - 9} y={56 - h} width={18} height={h} rx={2} fill="#a855f7" opacity={0.55} />}
+            <text x={cx} y={56 - h - 3} fontSize={8.5} textAnchor="middle" fill="#6b21a8">{v > 0 ? `${v}cm` : ''}</text>
+            <text x={cx} y={64} fontSize={8} textAnchor="middle" fill="#777">{r.temp[i]}℃</text>
+          </g>
+        )
+      })}
+      {/* 궤적: 통과(빈 원) · 살포(찬 원) */}
+      <line x1={L} x2={R} y1={76} y2={76} stroke="#d0d5dd" />
+      {r.passes.map((p, i) => (
+        <g key={i}>
+          <circle cx={x(p.t)} cy={76} r={5} fill={p.spray ? '#202224' : '#fff'} stroke="#202224" strokeWidth={1.5} />
+          <text x={x(p.t)} y={91} fontSize={8} textAnchor="middle" fill="#444">{p.car} {hm(p.t)}</text>
+        </g>
+      ))}
+      {/* 노면 상태 띠 */}
+      {r.surf.map((s, i) => (
+        <g key={i}>
+          <rect x={x(s.from)} y={98} width={x(s.to) - x(s.from)} height={14} fill={SURF_BG[s.st] ?? '#e5e7eb'} />
+          {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={108} fontSize={8.5} textAnchor="middle" fill="#222">{s.st}</text>}
+        </g>
+      ))}
+      {/* 시각 표시: 발생 · 작업 시작 · 종료 */}
+      {[[r.t0, '발생', '#dc2638'], [r.t1, '작업 시작', '#2878ee'], [r.t2, '종료', '#169c55']].map(([t, l, c]) => t != null && (
+        <g key={l as string}>
+          <line x1={x(t as number)} x2={x(t as number)} y1={8} y2={126} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '발생' ? '3 2' : undefined} />
+          <text x={x(t as number)} y={6} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{l}</text>
+        </g>
+      ))}
+      {r.t1 == null && <text x={(x(r.t0) + x(r.end)) / 2} y={124} fontSize={8.5} fontWeight={700} textAnchor="middle" fill="#dc2638">작업 없음 {durText(r.end - r.t0)}</text>}
+      {hours.map((t) => (
+        <g key={t}>
+          <line x1={x(t)} x2={x(t)} y1={128} y2={132} stroke="#c4c9d2" />
+          <text x={x(t)} y={143} fontSize={8.5} textAnchor={t === w1 ? 'end' : t === w0 ? 'start' : 'middle'} fill="#999">{hm(t)}</text>
+        </g>
+      ))}
+    </svg>
+  )
+}
 
 // 기상·결빙 융합 분석 — 기상청 공공데이터(ASOS·AWS: 기온·강수량·적설량)와 위험요소(결빙)를 시간·위치로 결합
 // 위험요소(결빙) = AI 분석결과 위험구간 중 위험 유형 '결빙'. 제설 차량 센서값이 있어야 산출되므로 제설 출동일의 데이터만 있다
@@ -168,7 +252,7 @@ export default function Fusion() {
         const hit = ROADS.find((r) => r.route === route.name)
         const f = new Feature(new LineString(route.coords.map((c) => fromLonLat(c))))
         f.setStyle(hit
-          ? [new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }), new Style({ stroke: new Stroke({ color: hit.hot ? '#dc2638' : '#ffb020', width: 5, lineCap: 'round' }) })]
+          ? [new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }), new Style({ stroke: new Stroke({ color: hit.pin.color, width: 5, lineCap: 'round' }) })]
           : new Style({ stroke: new Stroke({ color: 'rgba(72,128,255,0.8)', width: 4, lineCap: 'round' }) }))
         src.addFeature(f)
       })
@@ -239,9 +323,8 @@ export default function Fusion() {
   })
   const cardShown = (r: FusionRoad) => placed.has(r.id)
   const cardPos = (r: FusionRoad) => placed.get(r.id) ?? place(r, r.card.dy)
-  const crossOf = (r: FusionRoad) => r.cond.filter(Boolean).length
-  // 기간 집계 — 3중 교차 횟수가 많은 순, 같으면 누적 시간이 긴 순
-  const weak = [...ROADS].sort((a, b) => b.n3 - a.n3 || b.total - a.total)
+  // 지연·누락 건 — 오래 늦은 순
+  const weak = ROADS.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
 
   return (
     <div className={`fusion${sel ? " has-sel" : ""}`}>
@@ -284,11 +367,11 @@ export default function Fusion() {
       {ROADS.filter(cardShown).map((r) => (
         <button key={r.id} className={`fcard${sel === r.id ? ' on' : ''}`} style={{ left: cardPos(r).left, top: cardPos(r).top, width: cardPos(r).w }} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}>
           <span className="fcard__head">
-            <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
+            <i style={{ background: r.pin.color }}>{r.id}</i>
             <b>{r.name}</b>
-            <em className={`pbadge ${CROSS_BADGE[crossOf(r)]}`}>{crossOf(r)}중 교차</em>
+            <em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em>
             <span style={{ flex: 1 }} />
-            <strong style={{ color: r.hot ? '#d92332' : '#8c6b00' }}>{r.last}</strong>
+            <strong style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{r.kind === '누락' ? '작업 없음' : '+'}{durText(lagOf(r))}</strong>
           </span>
           <hr />
           <span className="fcard__line"><small>기상</small><b>{r.wx[0]}</b><span>{r.wx[1]}</span></span>
@@ -484,17 +567,16 @@ export default function Fusion() {
             <div className="fside__head">
               <p className="fside__title">미제설 취약 구간 교차 분석</p>
             </div>
-            {/* 컴포넌트 라이브러리 Table — 머리 #f0f1f4 · 짝수 행 bg-row-even · 선택 행 bg-row-selected · 폭을 넘으면 표 안에서 가로 스크롤 */}
+            {/* 지연·누락 건 — 컴포넌트 라이브러리 Table (머리 #f0f1f4 · 짝수 행 #f8f8f8 · 선택 #e7f1ff · 폭을 넘으면 가로 스크롤) */}
             <div className="xtbl-wrap">
               <table className="xtbl">
                 <thead>
                   <tr>
-                    <th scope="col" rowSpan={2}>구간</th>
-                    <th scope="col" rowSpan={2}>기간 교차</th>
-                    <th scope="colgroup" colSpan={3}>최근 교차 시점</th>
-                  </tr>
-                  <tr>
-                    {COND_LABEL.map((l, k) => <th key={l} scope="col"><i style={{ background: COND_COLOR[k] }} />{l}</th>)}
+                    <th scope="col">구간</th>
+                    <th scope="col">구분</th>
+                    <th scope="col">발생</th>
+                    <th scope="col">작업 시작</th>
+                    <th scope="col">늦은 시간</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -502,30 +584,39 @@ export default function Fusion() {
                     const [road, place] = r.name.split(' · ')
                     return (
                       <tr key={r.id} className={sel === r.id ? 'selected' : ''} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
-                        title={`${r.name} · 기간 내 3중 ${r.n3}회 · 2중 ${r.n2}회 · 누적 ${durText(r.total)} · 최근 ${r.last} ${crossOf(r)}중 교차 ${durText(r.dur)} 지속`}>
+                        title={`${r.name} · ${r.kind} · ${r.origin} ${r.date} ${hm(r.t0)} → ${r.t1 != null ? `작업 시작 ${hm(r.t1)}` : '작업 없음'}`}>
                         <th scope="row">
                           <button type="button" aria-pressed={sel === r.id}>
-                            <i style={{ background: r.hot ? '#dc2638' : '#ffb020' }}>{r.id}</i>
-                            <span><b>{road}</b><small>{place} · {r.last.split(' ')[0]}</small></span>
+                            <i style={{ background: r.pin.color }}>{r.id}</i>
+                            <span><b>{road}</b><small>{place}</small></span>
                           </button>
                         </th>
-                        <td className="xtbl__sum">
-                          <b style={r.n3 ? undefined : { color: '#999' }}><em>3중</em> {r.n3}회</b>
-                          <small>2중 {r.n2}회</small>
-                          <small>누적 {(r.total / 60).toFixed(1)}시간</small>
-                        </td>
-                        {r.brief.map(([v, sub], k) => (
-                          <td key={k} className={r.cond[k] ? 'met' : 'off'}>
-                            <b>{v}</b>
-                            <small>{sub}</small>
-                          </td>
-                        ))}
+                        <td><em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em></td>
+                        <td><b>{r.date} {hm(r.t0)}</b><small>{r.origin}</small></td>
+                        <td className={r.t1 == null ? 'off' : ''}><b>{r.t1 != null ? hm(r.t1) : '없음'}</b><small>{r.t2 != null ? `종료 ${hm(r.t2)}` : ' '}</small></td>
+                        <td><b style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{durText(lagOf(r))}</b></td>
                       </tr>
                     )
                   })}
                 </tbody>
               </table>
             </div>
+            {selRoad && (
+              <section className="xview" aria-label={`${selRoad.name} 교차 분석`}>
+                <div className="xview__head">
+                  <i style={{ background: selRoad.pin.color }}>{selRoad.id}</i>
+                  <b>{selRoad.name}</b>
+                  <em className={`pbadge ${KIND_BADGE[selRoad.kind]}`}>{selRoad.kind}</em>
+                  <small>{selRoad.origin} {selRoad.date} {hm(selRoad.t0)}</small>
+                </div>
+                <CrossTimeline r={selRoad} />
+                <ul className="xview__causes">
+                  {SRC_LABEL.map((l, k) => (
+                    <li key={l}><span><i style={{ background: SRC_COLOR[k] }} />{l}</span>{selRoad.causes[k]}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </>
         )}
       </aside>
