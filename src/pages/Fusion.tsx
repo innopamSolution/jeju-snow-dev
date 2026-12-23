@@ -108,23 +108,24 @@ const FILTERS: [label: string, options: string[]][] = [
   ['기상 조건', ['전체', ...ICE_ROWS.filter(([, , , etc]) => !etc).map(([l]) => l)]],
 ]
 
-// 제설 대응시간 분석 — 분석 기간 강설 이벤트 평균
-// 발생(대설특보 등 제설 필요) → 시동(출동) → 작업 시작(살포 시작) → 작업 완료
-// [노선, 제설 대상 연장(km), 출동 대기(발생→시동, 분), 이동(시동→작업 시작, 분), 작업(작업 시작→완료, 분)] — 목업 값
-const RESPONSE: [name: string, km: number, wait: number, move: number, work: number][] = [
-  ['1100도로', 28.0, 9, 6, 19], ['평화로', 25.4, 12, 7, 22], ['5·16도로', 35.0, 15, 9, 28], ['번영로', 27.5, 14, 8, 33],
-  ['비자림로', 27.9, 22, 10, 31], ['일주동로', 32.6, 26, 12, 32], ['남조로', 22.7, 31, 14, 38],
+// 제설 대응시간 분석 — 분석 기간 작업 평균
+// 기준 시점(T0) = 작업 지시 시각, 지시 없이 나간 자체 출동은 적설·결빙 발생 시각 → 작업 시작(T1) → 작업 종료(T2)
+// 차량 시동·이동 시각은 받을 수 있는 데이터가 없어 나누지 않는다
+// [노선, 제설 대상 연장(km), 착수(T1−T0, 분), 작업(T2−T1, 분)] — 목업 값 (대응시간 규칙 미정)
+const RESPONSE: [name: string, km: number, start: number, work: number][] = [
+  ['1100도로', 28.0, 15, 19], ['평화로', 25.4, 19, 22], ['5·16도로', 35.0, 24, 28], ['번영로', 27.5, 22, 33],
+  ['비자림로', 27.9, 32, 31], ['일주동로', 32.6, 38, 32], ['남조로', 22.7, 45, 38],
 ]
-// 구간 색 — 앞(대기)일수록 옅게, 실제 작업은 진하게
+// 구간 색 — 착수(기다린 시간)는 옅게, 작업은 진하게
 const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
-  ['출동 대기', '발생', '시동', '#d6d4f2', '#1c1a52'],
-  ['이동', '시동', '작업 시작', '#8f8bd8', '#fff'],
-  ['작업', '작업 시작', '작업 완료', '#312f82', '#fff'],
+  ['착수', '발생·지시', '작업 시작', '#c9c6ee', '#1c1a52'],
+  ['작업', '작업 시작', '작업 종료', '#312f82', '#fff'],
 ]
-// 순위 기준 — 연장이 길면 작업이 오래 걸리므로 합계가 아니라 착수 시간(발생→작업 시작)과 km당 작업 시간으로 비교
+const RANK_SCALE = 90 // 막대 전체 폭 = 90분
+// 순위 기준 — 연장이 길면 작업이 오래 걸리므로 합계가 아니라 착수 시간과 km당 작업 시간으로 비교
 const RANK_BY = [
-  { key: 'start', label: '착수 빠른 순', value: (r: (typeof RESPONSE)[number]) => r[2] + r[3] },
-  { key: 'perKm', label: 'km당 작업 빠른 순', value: (r: (typeof RESPONSE)[number]) => r[4] / r[1] },
+  { key: 'start', label: '착수 빠른 순', value: (r: (typeof RESPONSE)[number]) => r[2] },
+  { key: 'perKm', label: 'km당 작업 빠른 순', value: (r: (typeof RESPONSE)[number]) => r[3] / r[1] },
 ] as const
 type FusionRoad = (typeof ROADS)[number]
 
@@ -431,30 +432,33 @@ export default function Fusion() {
             <div className="rank">
               <div className="rank__axis" aria-hidden>
                 <span>노선 · 연장</span>
-                <span>구간 비율 (분)</span>
-                <span>{rankBy === 'start' ? '착수' : 'km당'}</span>
+                <span className="rank__ticks">
+                  {[0, 30, 60, 90].map((m) => (
+                    <i key={m} style={{ left: `${(m / RANK_SCALE) * 100}%` }}>{m}{m === RANK_SCALE ? '분' : ''}</i>
+                  ))}
+                </span>
+                <span>{rankBy === 'start' ? '착수' : 'km당 작업'}</span>
               </div>
               {response.map((r, i) => {
-                const [name, km, wait, move, work] = r
-                const total = wait + move + work
-                const parts = [wait, move, work]
+                const [name, km, start, work] = r
                 const perKm = work / km
+                const pct = (m: number) => `${(m / RANK_SCALE) * 100}%`
                 return (
-                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} ${km}km · 발생→시동 ${wait}분 · 시동→작업 시작 ${move}분 · 작업 ${work}분 (km당 ${perKm.toFixed(2)}분)`}>
+                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} ${km}km · 착수(발생·지시 → 작업 시작) ${start}분 · 작업(작업 시작 → 종료) ${work}분 · km당 ${perKm.toFixed(2)}분`}>
                     <span className="rank-row__name">
                       <b>{name}</b>
                       <small>{km.toFixed(1)}km</small>
                     </span>
                     <span className="rank-row__bar">
-                      {parts.map((m, k) => (
-                        <i key={k} style={{ width: `${(m / total) * 100}%`, background: STAGES[k][3], color: STAGES[k][4] }}>{m}</i>
-                      ))}
+                      {[30, 60].map((m) => <i key={m} className="grid" style={{ left: pct(m) }} />)}
+                      <i style={{ left: 0, width: pct(start), background: STAGES[0][3], color: STAGES[0][4] }}>{start}</i>
+                      <i style={{ left: pct(start), width: pct(work), background: STAGES[1][3], color: STAGES[1][4] }}>{work}</i>
                     </span>
                     <span className="rank-row__val">
                       {rankBy === 'start' ? (
-                        <><b>{wait + move}<small>분</small></b><small>km당 {perKm.toFixed(1)}분</small></>
+                        <><b>{start}<small>분</small></b><small>km당 {perKm.toFixed(1)}분</small></>
                       ) : (
-                        <><b>{perKm.toFixed(1)}<small>분</small></b><small>착수 {wait + move}분</small></>
+                        <><b>{perKm.toFixed(1)}<small>분</small></b><small>착수 {start}분</small></>
                       )}
                     </span>
                   </div>
