@@ -136,7 +136,6 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
               <b>지시한 작업</b>
               <span className="pbadge tone-etc">{order.kind} · {order.priority}</span>
             </div>
-            <strong>{order.sections.join(', ')}</strong>
             <Steps steps={[['지시', order.at, 'done'], [`${order.kind} 시작`, '대기 중', 'current'], [`${order.kind} 종료`, '-', 'upcoming']]} />
             {order.memo && <small className="vh__memo">전달 메모 : {order.memo}</small>}
           </div>

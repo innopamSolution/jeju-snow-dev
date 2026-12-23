@@ -4,7 +4,7 @@ import { Dropdown, EmptyState, SearchField } from '../../components/Controls'
 import Icon from '../../components/Icon'
 import type { LayoutContext } from '../../components/Layout'
 import { JURISDICTIONS, VEHICLES, VEHICLE_STATUS } from '../../data/dashboard'
-import VehicleHistory, { historyOf } from './VehicleHistory'
+import VehicleHistory from './VehicleHistory'
 import WorkOrder from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
 import { sampleAddOrders } from './AddOrder'
@@ -74,7 +74,6 @@ export default function VehiclePanel({ selected, onSelect, onClipView, onWorkVie
       return (
         <WorkOrder
           vehicle={vh}
-          pastRoads={historyOf(vh).map((r) => r.road)}
           onCancel={() => setOrdering(false)}
           onSend={(o) => {
             setOrders((m) => ({ ...m, [vh.name]: o }))
