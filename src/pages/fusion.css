@@ -82,6 +82,7 @@
 .xtbl td b, .xtbl td small { display: block; white-space: nowrap; }
 .xtbl td b { font-size: 11px; }
 .xtbl td small { margin-top: 1px; font-size: 10px; color: #555; }
+.xtbl td small.split { white-space: normal; word-break: keep-all; }
 .xtbl td.off b, .xtbl td.off small { color: #b0b4bb; font-weight: 400; }
 .xtbl td .pbadge { white-space: nowrap; }
 .xtbl tbody td .pbadge { min-height: 20px; padding: 1px 8px; }
@@ -91,6 +92,7 @@
 .fcard--view .fcard__head > b { font-size: 12px; }
 .fcard--view .fcard__head strong { font-size: 11px; }
 .fcard__src { font-size: 10px; color: #777; }
+.fcard__src b { display: block; margin-top: 1px; color: #8c6b00; font-weight: 700; }
 .fcard__close { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: #777; display: grid; place-items: center; cursor: pointer; }
 .fcard__close svg { width: 16px; height: 16px; }
 .xtl { width: 100%; height: auto; display: block; font-family: inherit; }

@@ -26,8 +26,12 @@ import './fusion.css'
 // card.dx/dy: 구간 마커 기준 상세 카드 위치(px)
 // 미제설(취약) 구간 교차 분석 (STA-007) — 제설 작업이 지연·누락된 건을 고르고, 그 건의 실제 기상 · 차량 궤적 · 노면 센서 값을
 // 같은 시간축에 함께 보여 원인을 찾게 한다
-// 발생 = AI 위험구간 · 대설특보 · 작업 지시 중 하나 (T0) → 작업 시작(T1) → 작업 종료(T2)
-//   지연: T1 − T0 > 60분 · 누락: 발생 후 2시간 동안 작업 시작 없음 (판정 기준 = 사용자 확정 12/23)
+// 기준 시각(T0) = 제설 개시 조건 중 먼저 성립한 시각 (사용자 확정 12/23)
+//   · 대설특보 발효 — 특보 구역 노선 중 실제 적설·노면(적설·결빙) 관측이 있을 때만
+//   · 작업 지시 — 지시에 지정된 노선
+//   AI 위험구간은 제설 차량이 달려야 생기는 값이라 기준에서 뺀다(노면 근거로만 씀)
+// → 작업 시작(T1) → 작업 종료(T2). 지연: T1 − T0 > 60분 · 누락: T0 후 2시간 동안 작업 시작 없음
+// 특보 → 지시 → 작업 시작 단계를 나눠 '지시 지연'과 '현장 착수 지연'을 구분해 보인다
 // 시각은 0시부터 분. win = 타임라인 구간, snow·temp = win 시작부터 1시간마다 값, passes = 구간 통과(spray = 살포 기록), surf = 노면 상태 구간
 // wx · road · car = 지도 카드에 보이는 값, causes = 기상 · 궤적 · 노면별 원인 한 줄 — 모두 목업
 const DELAY_MIN = 60
@@ -58,62 +62,89 @@ type Pass = { t: number; car: string; spray: boolean }
 // 지도 궤적(목업) — 노선 위 대상 구간 기준 앞(-)·뒤(+) km 범위, spray = 살포하며 지난 구간, from·to = 지난 시각(분)
 type Track = { car: string; a: number; b: number; spray: boolean; from: number; to: number; label?: string }
 type Surf = { from: number; to: number; st: string }
+// adv = 대설특보(발효 시각 · 이름 · 실측 근거), ord = 작업 지시 시각 — 없으면 null
+type Adv = { t: number; name: string; obs: string } | null
 const ROADS = [
   {
     track: [{ car: '4호', a: -6, b: 4, spray: true, from: 170, to: 200 }] as Track[],
-    id: 1, name: '1100도로 · 성판악', kind: '누락', origin: 'AI 위험구간', date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
+    id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
     passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [{ from: 180, to: 260, st: '젖음' }, { from: 260, to: 420, st: '아이스' }] as Surf[],
-    causes: ['04~06시 시간당 적설 1.2~1.8cm, 기온 -4.1℃까지 하강', '4호 03:10 살포 뒤 3시간 넘게 구간 미통과', '04:20 젖음 → 아이스 전환, 노면 -3.8℃'],
+    causes: ['03:40 대설경보(산지) · 04~06시 적설 1.2~1.8cm, -4.1℃', '특보 뒤 작업 지시 없음 — 4호 03:20 살포 후 구간 미통과', '04:20 젖음 → 아이스 전환, 노면 -3.8℃'],
     seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
-    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['4호', '03:10 이후 미통과', '#d92332'],
+    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['-3.8℃', '아이스', '#ef4444', '수막 0.4mm'], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
   },
   {
     track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 380, to: 408 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 410, to: 470 }] as Track[],
-    id: 2, name: '비자림로 · 송당', kind: '지연', origin: '대설특보', date: '12.18', t0: 300, t1: 410 as number | null, t2: 470 as number | null, end: 470,
+    id: 2, name: '비자림로 · 송당', kind: '지연', adv: { t: 300, name: '대설주의보', obs: '적설 1.6cm/h' } as Adv, ord: 340 as number | null, date: '12.18', t0: 300, t1: 410 as number | null, t2: 470 as number | null, end: 470,
     win: [240, 480], snow: [0.2, 1.6, 2.1, 0.8], temp: [-1.0, -2.2, -3.0, -2.8],
     passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
     surf: [{ from: 240, to: 330, st: '젖음' }, { from: 330, to: 460, st: '아이스' }, { from: 460, to: 480, st: '젖음' }] as Surf[],
-    causes: ['05:00 대설주의보 발효, 05~06시 적설 2.1cm', '2호 번영로 작업 후 06:40 진입 — 발생 110분 뒤 작업 시작', '05:30 아이스 전환 → 작업 뒤 07:40 젖음 회복'],
+    causes: ['05:00 대설주의보 발효, 05~06시 적설 2.1cm', '05:40 지시(특보 40분 뒤) — 2호 번영로 작업 후 이동, 지시 70분 뒤 작업 시작', '05:30 아이스 전환 → 작업 뒤 07:40 젖음 회복'],
     seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
-    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '작업 뒤 젖음 회복'], car: ['2호', '06:50 작업 시작 · 110분 지연', '#d92332'],
+    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '작업 뒤 젖음 회복'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
   },
   {
     track: [{ car: '1호', a: -7, b: -1, spray: false, from: 425, to: 463 }, { car: '1호', a: -1, b: 4, spray: true, from: 465, to: 520 }] as Track[],
-    id: 3, name: '5·16도로 · 교래', kind: '지연', origin: '작업 지시', date: '12.17', t0: 390, t1: 465 as number | null, t2: 520 as number | null, end: 520,
+    id: 3, name: '5·16도로 · 교래', kind: '지연', adv: null as Adv, ord: 390 as number | null, date: '12.17', t0: 390, t1: 465 as number | null, t2: 520 as number | null, end: 520,
     win: [360, 540], snow: [1.2, 1.8, 0.9], temp: [-2.0, -2.6, -2.4],
     passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
     surf: [{ from: 360, to: 480, st: '적설' }, { from: 480, to: 540, st: '젖음' }] as Surf[],
-    causes: ['시간당 적설 1.8cm · 풍속 5m/s', '1호 지시 때 성판악 작업 중 — 이동 포함 75분 뒤 작업 시작', '작업 전 적설 유지(-2.9℃) → 작업 뒤 젖음'],
+    causes: ['특보 없음 · 시간당 적설 1.8cm, 풍속 5m/s', '1호 지시 때 성판악 작업 중 — 이동 포함 75분 뒤 작업 시작', '작업 전 적설 유지(-2.9℃) → 작업 뒤 젖음'],
     seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
     wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '적설심 2.0cm'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
   },
   {
     track: [{ car: '7호', a: -5, b: 5, spray: false, from: 555, to: 635, label: '7호 통과 09:20 · 10:30 (살포 없음)' }] as Track[],
-    id: 4, name: '번영로 · 대천', kind: '누락', origin: 'AI 위험구간', date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
+    id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [{ from: 480, to: 660, st: '젖음' }] as Surf[],
-    causes: ['강수 0.5mm · 습도 91%, 기온 -1.2℃', '7호 09:20 · 10:30 통과했지만 살포 기록 없음', '-0.4℃ 젖음 지속 — 결빙 전이 주의'],
+    causes: ['특보 없음 · 강수 0.5mm, 습도 91%, -1.2℃', '08:10 지시받은 7호가 09:20 · 10:30 통과, 살포 기록 없음', '-0.4℃ 젖음 지속 — 결빙 전이 주의'],
     seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -111, dy: -293, w: 222 },
-    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '통과 2회 · 살포 없음', '#d92332'],
+    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['-0.4℃', '젖음', '#1d4ed8', '결빙 전이 주의'], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
   },
   {
     track: [{ car: '3호', a: -6, b: -1, spray: false, from: 470, to: 483 }, { car: '3호', a: -1, b: 4, spray: true, from: 485, to: 530 }] as Track[],
-    id: 5, name: '평화로 · 광령', kind: '지연', origin: '작업 지시', date: '12.16', t0: 420, t1: 485 as number | null, t2: 530 as number | null, end: 530,
+    id: 5, name: '평화로 · 광령', kind: '지연', adv: { t: 450, name: '대설주의보', obs: '노면 슬러시' } as Adv, ord: 420 as number | null, date: '12.16', t0: 420, t1: 485 as number | null, t2: 530 as number | null, end: 530,
     win: [390, 570], snow: [0.3, 0.5, 0.2], temp: [-1.0, -1.5, -1.3],
     passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
     surf: [{ from: 390, to: 450, st: '젖음' }, { from: 450, to: 500, st: '슬러시' }, { from: 500, to: 570, st: '젖음' }] as Surf[],
-    causes: ['-1.5℃ · 습도 88%, 약한 눈', '3호 07:50 첫 GPS 수신 — 지시 65분 뒤 작업 시작', '07:30 슬러시 전환 → 작업 뒤 젖음'],
+    causes: ['07:00 지시가 07:30 대설주의보보다 먼저 · -1.5℃, 약한 눈', '3호 07:50 첫 GPS 수신 — 지시 65분 뒤 작업 시작', '07:30 슬러시 전환 → 작업 뒤 젖음'],
     seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
     wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '마찰 0.45'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
   },
 ]
-// 지연 = 발생 → 작업 시작, 누락 = 발생 뒤 작업 없이 지난 시간
-const lagOf = (r: (typeof ROADS)[number]) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
-const kindOf = (r: (typeof ROADS)[number]) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
+type Road = (typeof ROADS)[number]
+// 기준 = 먼저 온 개시 조건. 이름 · 단계(특보 → 지시 → 작업 시작) 분리
+const baseOf = (r: Road) => (r.adv && (r.ord == null || r.adv.t <= r.ord) ? '특보' : '지시')
+// 특보가 먼저면 [지시 지연, 현장 착수] 로 나눈다. 지시가 없으면 지시 지연 = 전부
+const splitOf = (r: Road): [order: number | null, start: number | null] => {
+  if (baseOf(r) === '지시') return [null, (r.t1 ?? r.end) - r.t0]
+  if (r.ord == null) return [(r.t1 ?? r.end) - r.t0, null]
+  return [r.ord - r.t0, (r.t1 ?? r.end) - r.ord]
+}
+// 카드 한 줄 — 시각 순: 대설주의보 05:00(적설 1.6cm/h) → 지시 05:40 → 작업 06:50~07:50
+const stepsText = (r: Road) => {
+  const st: [number, string][] = []
+  if (r.adv) st.push([r.adv.t, `${r.adv.name} ${hm(r.adv.t)}(${r.adv.obs})`])
+  if (r.ord != null) st.push([r.ord, `지시 ${hm(r.ord)}`])
+  st.sort((p, q) => p[0] - q[0])
+  if (r.ord == null) st.push([0, '지시 없음'])
+  st.push([0, r.t1 != null ? `작업 ${hm(r.t1)}~${r.t2 != null ? hm(r.t2) : ''}` : '작업 없음'])
+  return st.map(([, t]) => t).join(' → ')
+}
+const splitText = (r: Road) => {
+  const [o, st] = splitOf(r)
+  if (r.ord == null) return '지시 없음'
+  if (r.t1 == null) return o != null ? `지시 +${o}분 · 작업 없음` : '지시 후 작업 없음'
+  return [o != null && `지시 +${o}분`, st != null && `착수 +${st}분`].filter(Boolean).join(' · ')
+}
+// 지연 = 기준 → 작업 시작, 누락 = 기준 뒤 작업 없이 지난 시간
+const lagOf = (r: Road) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
+const kindOf = (r: Road) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
 
 // 선택 건 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온) / 노면(상태 띠). 운행 궤적은 지도에 그린다
-function CrossTimeline({ r }: { r: (typeof ROADS)[number] }) {
+function CrossTimeline({ r }: { r: Road }) {
   const [w0, w1] = r.win
   const L = 44, R = 352
   const x = (t: number) => L + ((t - w0) / (w1 - w0)) * (R - L)
@@ -141,10 +172,10 @@ function CrossTimeline({ r }: { r: (typeof ROADS)[number] }) {
           {x(s.to) - x(s.from) > 30 && <text x={(x(s.from) + x(s.to)) / 2} y={rows[1][1] + 3} fontSize={8.5} textAnchor="middle" fill="#222">{s.st}</text>}
         </g>
       ))}
-      {[[r.t0, '발생', '#dc2638'], [r.t1, '작업 시작', '#2878ee'], [r.t2, '종료', '#169c55']].map(([t, l, c]) => t != null && (
+      {[[r.adv?.t, '특보', '#dc2638'], [r.ord, '지시', '#202224'], [r.t1, '작업 시작', '#2878ee'], [r.t2, '종료', '#169c55']].map(([t, l, c]) => t != null && (
         <g key={l as string}>
-          <line x1={x(t as number)} x2={x(t as number)} y1={12} y2={78} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '발생' ? '3 2' : undefined} />
-          <text x={x(t as number)} y={9} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{l}</text>
+          <line x1={x(t as number)} x2={x(t as number)} y1={12} y2={78} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '특보' || l === '지시' ? '3 2' : undefined} />
+          <text x={x(t as number)} y={9} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{t === r.t0 ? `${l}(기준)` : l}</text>
         </g>
       ))}
       {r.t1 == null && <text x={(x(r.t0) + x(r.end)) / 2} y={77} fontSize={8.5} fontWeight={700} textAnchor="middle" fill="#dc2638">작업 없음 {durText(r.end - r.t0)}</text>}
@@ -216,7 +247,7 @@ const FILTERS: [label: string, options: string[]][] = [
 ]
 
 // 제설 대응시간 분석 — 분석 기간 작업 평균
-// 기준 시점(T0) = 작업 지시 시각, 지시 없이 나간 자체 출동은 적설·결빙 발생 시각 → 작업 시작(T1) → 작업 종료(T2)
+// 기준 시각(T0) = 대설특보(실측 있을 때) · 작업 지시 중 먼저 온 시각 → 작업 시작(T1) → 작업 종료(T2)
 // 차량 시동·이동 시각은 받을 수 있는 데이터가 없어 나누지 않는다
 // [노선, 제설 대상 연장(km), 착수(T1−T0, 분), 작업(T2−T1, 분)] — 목업 값 (대응시간 규칙 미정)
 const RESPONSE: [name: string, km: number, start: number, work: number][] = [
@@ -225,7 +256,7 @@ const RESPONSE: [name: string, km: number, start: number, work: number][] = [
 ]
 // 구간 색 — 착수(기다린 시간)는 옅게, 작업은 진하게
 const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
-  ['착수', '발생·지시', '작업 시작', '#c9c6ee', '#1c1a52'],
+  ['착수', '특보·지시', '작업 시작', '#c9c6ee', '#1c1a52'],
   ['작업', '작업 시작', '작업 종료', '#312f82', '#fff'],
 ]
 const RANK_SCALE = 90 // 막대 전체 폭 = 90분
@@ -444,7 +475,10 @@ export default function Fusion() {
         if (sel === r.id) return (
           <section key={r.id} className="fcard fcard--view on" style={{ left: c.left, top: c.top, width: c.w }} aria-label={`${r.name} 교차 분석`}>
             {head}
-            <small className="fcard__src">{r.origin} {r.date} {hm(r.t0)} 발생 · {r.t1 != null ? `작업 ${hm(r.t1)}~${r.t2 != null ? hm(r.t2) : ''}` : '작업 시작 없음'}</small>
+            <small className="fcard__src">
+              {r.date} {stepsText(r)}
+              <b>{splitText(r)}</b>
+            </small>
             <CrossTimeline r={r} />
             <ul className="fcard__causes">
               {SRC_LABEL.map((l, k) => (
@@ -627,7 +661,7 @@ export default function Fusion() {
                 const perKm = work / km
                 const pct = (m: number) => `${(m / RANK_SCALE) * 100}%`
                 return (
-                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} ${km}km · 착수(발생·지시 → 작업 시작) ${start}분 · 작업(작업 시작 → 종료) ${work}분 · km당 ${perKm.toFixed(2)}분`}>
+                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} ${km}km · 착수(특보·지시 → 작업 시작) ${start}분 · 작업(작업 시작 → 종료) ${work}분 · km당 ${perKm.toFixed(2)}분`}>
                     <span className="rank-row__name">
                       <b>{name}</b>
                       <small>{km.toFixed(1)}km</small>
@@ -659,7 +693,7 @@ export default function Fusion() {
                   <tr>
                     <th scope="col">구간</th>
                     <th scope="col">구분</th>
-                    <th scope="col">발생</th>
+                    <th scope="col">기준</th>
                     <th scope="col">작업 시작</th>
                     <th scope="col">늦은 시간</th>
                   </tr>
@@ -669,7 +703,7 @@ export default function Fusion() {
                     const [road, place] = r.name.split(' · ')
                     return (
                       <tr key={r.id} className={sel === r.id ? 'selected' : ''} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
-                        title={`${r.name} · ${r.kind} · ${r.origin} ${r.date} ${hm(r.t0)} → ${r.t1 != null ? `작업 시작 ${hm(r.t1)}` : '작업 없음'}`}>
+                        title={`${r.name} · ${r.kind} · 기준 ${baseOf(r)} ${r.date} ${hm(r.t0)} → ${r.t1 != null ? `작업 시작 ${hm(r.t1)}` : '작업 없음'} (${splitText(r)})`}>
                         <th scope="row">
                           <button type="button" aria-pressed={sel === r.id}>
                             <i style={{ background: r.pin.color }}>{r.id}</i>
@@ -677,9 +711,9 @@ export default function Fusion() {
                           </button>
                         </th>
                         <td><em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em></td>
-                        <td><b>{r.date} {hm(r.t0)}</b><small>{r.origin}</small></td>
+                        <td><b>{r.date} {hm(r.t0)}</b><small>{baseOf(r) === '특보' ? (r.ord != null ? `특보 → 지시 ${hm(r.ord)}` : '특보 · 지시 없음') : '작업 지시'}</small></td>
                         <td className={r.t1 == null ? 'off' : ''}><b>{r.t1 != null ? hm(r.t1) : '없음'}</b><small>{r.t2 != null ? `종료 ${hm(r.t2)}` : ' '}</small></td>
-                        <td><b style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{durText(lagOf(r))}</b></td>
+                        <td><b style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{durText(lagOf(r))}</b><small className="split">{splitText(r)}</small></td>
                       </tr>
                     )
                   })}
