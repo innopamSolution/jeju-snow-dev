@@ -232,6 +232,15 @@
 
 .fsum { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px 12px 12px 28px; border: 1px solid #dbeafe; border-radius: 8px; background: #eff6ff; font-size: 12px; line-height: 1.5; color: #222; }
 .fsum b { color: #111; }
+/* 분석 요약 — 값만 */
+.fsumt { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--border-divider); border-radius: 8px; overflow: clip; font-size: 12px; line-height: 1.4; }
+.fsumt th, .fsumt td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border-divider); }
+.fsumt thead th { background: #f0f1f4; font-size: 11px; font-weight: 600; color: #344054; }
+.fsumt thead th:last-child { text-align: right; }
+.fsumt tbody th { font-weight: 600; color: #222; white-space: nowrap; }
+.fsumt tbody td { color: #475467; }
+.fsumt tbody td.v { text-align: right; font-weight: 700; color: #101828; white-space: nowrap; }
+.fsumt tbody tr:last-child th, .fsumt tbody tr:last-child td { border-bottom: 0; }
 
 .fside .fside__head--sm { height: 32px; }
 .fside .fside__head--sm .fside__title { font-size: 14px; color: #222; }
