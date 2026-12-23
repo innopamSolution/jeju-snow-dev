@@ -650,11 +650,6 @@ export default function Fusion() {
           </>
         ) : (
           <>
-            <p className="fside__basis">
-              {fmtDate(applied[0])} ~ {fmtDate(applied[1])}{applied[1] > today && ` (${mmdd(today)} 기준 집계)`}
-              {appliedF[0] !== '전체' && ` · ${appliedF[0]}`}{appliedF[1] !== '전체 노선' && ` · ${appliedF[1]}`}
-              {` · 지연\u00a0${weak.filter((r) => r.kind === '지연').length}건 · 누락\u00a0${weak.filter((r) => r.kind === '누락').length}건`}
-            </p>
             <div className="fside__head">
               <p className="fside__title">제설 대응시간 분석</p>
             </div>
