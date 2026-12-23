@@ -12,6 +12,7 @@ import { boundingExtent } from 'ol/extent.js'
 import { Stroke, Style } from 'ol/style.js'
 import { A } from '../assets'
 import VehicleIcon, { vehicleTypeColor } from '../components/VehicleIcon'
+import Icon from '../components/Icon'
 import { WORKING_MAP_IDS } from '../data/dashboard'
 import { JEJU_CENTER, ROUTES, SEGMENTS_GEO, VEHICLES_GEO, vehicleTrack } from '../data/geo'
 import { createBaseLayers } from '../map/basemap'
@@ -295,6 +296,10 @@ export default function Fusion() {
   const px = (r: FusionRoad) => pixelOf(SEGMENTS_GEO[r.seg]) ?? [-999, -999]
   // 상세 카드 위치 — 마커 기준 오프셋에 두되, 지도 보이는 영역(데스크톱은 오른쪽 분석 패널·아래 차트 제외) 밖으로 나가지 않게 고정
   const CARD_H = 104
+  // 선택한 건은 지도 위 큰 카드(단일 뷰: 타임라인 + 원인)로 연다
+  const SEL_W = 360
+  const SEL_H = 300
+  const hOf = (id: number) => (sel === id ? SEL_H : CARD_H)
   const GAP = 10
   const [mw, mh] = sizeOf() ?? [1246, 919]
   // 데스크톱: 위 조회 조건 카드(높이 condH)와 오른쪽 분석 패널(426px)을 피하고, 아래는 저작권 표기·축척 막대(약 40px)를 비운다
@@ -305,18 +310,19 @@ export default function Fusion() {
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
   const place = (r: FusionRoad, dy: number) => {
     const p = px(r)
-    const w = sel === r.id ? 232 : r.card.w
+    const w = sel === r.id ? SEL_W : r.card.w
+    const h = hOf(r.id)
     const left = clamp(p[0] + r.card.dx, GAP, Math.max(GAP, bounds.right - w))
-    const top = clamp(p[1] + dy, bounds.top, Math.max(bounds.top, bounds.bottom - CARD_H))
-    return { left, top, w }
+    const top = clamp(p[1] + dy, bounds.top, Math.max(bounds.top, bounds.bottom - h))
+    return { left, top, w, h }
   }
   // 카드 배치 — 선택한 구간부터 놓고, 앞서 놓은 카드와 겹치면 마커 반대편(위↔아래)으로 옮겨 보고, 그래도 겹치면 그 카드는 숨긴다(마커는 남음)
-  const overlaps = (a: { left: number; top: number; w: number }, b: { left: number; top: number; w: number }) =>
-    a.left < b.left + b.w + 6 && b.left < a.left + a.w + 6 && a.top < b.top + CARD_H + 6 && b.top < a.top + CARD_H + 6
-  const placed = new Map<number, { left: number; top: number; w: number }>()
+  type Box = { left: number; top: number; w: number; h: number }
+  const overlaps = (a: Box, b: Box) => a.left < b.left + b.w + 6 && b.left < a.left + a.w + 6 && a.top < b.top + b.h + 6 && b.top < a.top + a.h + 6
+  const placed = new Map<number, Box>()
   ;[...ROADS].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : a.id - b.id)).forEach((r) => {
     if (compact && sel !== r.id) return
-    const flip = r.card.dy > 0 ? -CARD_H - 24 : 24 // 마커 아래 ↔ 위
+    const flip = r.card.dy > 0 ? -hOf(r.id) - 24 : 24 // 마커 아래 ↔ 위
     const tries = [place(r, r.card.dy), place(r, flip)]
     const ok = tries.find((c) => [...placed.values()].every((q) => !overlaps(c, q)))
     if (ok || sel === r.id) placed.set(r.id, ok ?? tries[0])
@@ -336,7 +342,7 @@ export default function Fusion() {
             const p = px(r)
             const c = cardPos(r)
             const x2 = Math.max(c.left, Math.min(c.left + c.w, p[0]))
-            const y2 = c.top + CARD_H / 2 < p[1] ? c.top + CARD_H - 8 : c.top
+            const y2 = c.top + c.h / 2 < p[1] ? c.top + c.h - 8 : c.top
             return <line key={r.id} x1={p[0]} y1={p[1]} x2={x2} y2={y2} className={sel === r.id ? 'on' : ''} />
           })}
         </svg>
@@ -364,21 +370,41 @@ export default function Fusion() {
             </button>
           )
         })}
-      {ROADS.filter(cardShown).map((r) => (
-        <button key={r.id} className={`fcard${sel === r.id ? ' on' : ''}`} style={{ left: cardPos(r).left, top: cardPos(r).top, width: cardPos(r).w }} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}>
+      {ROADS.filter(cardShown).map((r) => {
+        const c = cardPos(r)
+        const head = (
           <span className="fcard__head">
             <i style={{ background: r.pin.color }}>{r.id}</i>
             <b>{r.name}</b>
             <em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em>
             <span style={{ flex: 1 }} />
-            <strong style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{r.kind === '누락' ? '작업 없음' : '+'}{durText(lagOf(r))}</strong>
+            <strong style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{r.kind === '누락' ? '작업 없음 ' : '+'}{durText(lagOf(r))}</strong>
           </span>
-          <hr />
-          <span className="fcard__line"><small>기상</small><b>{r.wx[0]}</b><span>{r.wx[1]}</span></span>
-          <span className="fcard__line"><small>노면</small><b>{r.road[0]}</b><b className="tag" style={{ color: r.road[2] }}>{r.road[1]}</b><span>{r.road[3]}</span></span>
-          <span className="fcard__line"><small>차량</small><b>{r.car[0]}</b><span style={{ color: r.car[2], fontWeight: r.car[2] === '#999' ? 400 : 500 }}>{r.car[1]}</span></span>
-        </button>
-      ))}
+        )
+        // 선택한 건 — 지도 위 단일 뷰: 같은 시간축 기상 · 궤적 · 노면 + 원인 한 줄씩
+        if (sel === r.id) return (
+          <section key={r.id} className="fcard fcard--view on" style={{ left: c.left, top: c.top, width: c.w }} aria-label={`${r.name} 교차 분석`}>
+            {head}
+            <small className="fcard__src">{r.origin} {r.date} {hm(r.t0)} 발생 · {r.t1 != null ? `작업 ${hm(r.t1)}~${r.t2 != null ? hm(r.t2) : ''}` : '작업 시작 없음'}</small>
+            <CrossTimeline r={r} />
+            <ul className="fcard__causes">
+              {SRC_LABEL.map((l, k) => (
+                <li key={l}><span><i style={{ background: SRC_COLOR[k] }} />{l}</span>{r.causes[k]}</li>
+              ))}
+            </ul>
+            <button type="button" className="fcard__close" onClick={() => setSel(null)} aria-label="닫기"><Icon name="close" /></button>
+          </section>
+        )
+        return (
+          <button key={r.id} className="fcard" style={{ left: c.left, top: c.top, width: c.w }} onClick={() => setSel(r.id)}>
+            {head}
+            <hr />
+            <span className="fcard__line"><small>기상</small><b>{r.wx[0]}</b><span>{r.wx[1]}</span></span>
+            <span className="fcard__line"><small>노면</small><b>{r.road[0]}</b><b className="tag" style={{ color: r.road[2] }}>{r.road[1]}</b><span>{r.road[3]}</span></span>
+            <span className="fcard__line"><small>차량</small><b>{r.car[0]}</b><span style={{ color: r.car[2], fontWeight: r.car[2] === '#999' ? 400 : 500 }}>{r.car[1]}</span></span>
+          </button>
+        )
+      })}
 
       </div>
       </div>
@@ -601,22 +627,6 @@ export default function Fusion() {
                 </tbody>
               </table>
             </div>
-            {selRoad && (
-              <section className="xview" aria-label={`${selRoad.name} 교차 분석`}>
-                <div className="xview__head">
-                  <i style={{ background: selRoad.pin.color }}>{selRoad.id}</i>
-                  <b>{selRoad.name}</b>
-                  <em className={`pbadge ${KIND_BADGE[selRoad.kind]}`}>{selRoad.kind}</em>
-                  <small>{selRoad.origin} {selRoad.date} {hm(selRoad.t0)}</small>
-                </div>
-                <CrossTimeline r={selRoad} />
-                <ul className="xview__causes">
-                  {SRC_LABEL.map((l, k) => (
-                    <li key={l}><span><i style={{ background: SRC_COLOR[k] }} />{l}</span>{selRoad.causes[k]}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
           </>
         )}
       </aside>

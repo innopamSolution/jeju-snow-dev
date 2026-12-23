@@ -85,17 +85,19 @@
 .xtbl td.off b, .xtbl td.off small { color: #b0b4bb; font-weight: 400; }
 .xtbl td .pbadge { white-space: nowrap; }
 .xtbl tbody td .pbadge { min-height: 20px; padding: 1px 8px; }
-/* 선택 건 단일 뷰 — 같은 시간축 기상 · 궤적 · 노면 + 원인 한 줄씩 */
-.xview { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--g200); border-radius: 8px; background: #fff; }
-.xview__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.xview__head > i { width: 18px; height: 18px; flex: none; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
-.xview__head b { font-size: 13px; color: #111; }
-.xview__head small { margin-left: auto; font-size: 11px; color: #777; }
+/* 선택 건 지도 카드(단일 뷰) — 같은 시간축 기상 · 궤적 · 노면 + 원인 한 줄씩 */
+.fcard--view { gap: 6px; padding: 10px 12px 12px; cursor: default; box-shadow: 0 4px 16px #1018282e; }
+.fcard--view .fcard__head { padding-right: 22px; }
+.fcard--view .fcard__head > b { font-size: 12px; }
+.fcard--view .fcard__head strong { font-size: 11px; }
+.fcard__src { font-size: 10px; color: #777; }
+.fcard__close { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: #777; display: grid; place-items: center; cursor: pointer; }
+.fcard__close svg { width: 16px; height: 16px; }
 .xtl { width: 100%; height: auto; display: block; font-family: inherit; }
-.xview__causes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--g200); padding-top: 8px; }
-.xview__causes li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; font-size: 11px; line-height: 1.45; color: #333; }
-.xview__causes span { display: flex; align-items: center; gap: 4px; font-weight: 700; color: #222; }
-.xview__causes span i { width: 7px; height: 7px; border-radius: 50%; }
+.fcard__causes { width: 100%; margin: 0; padding: 8px 0 0; list-style: none; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #eee; }
+.fcard__causes li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px; font-size: 11px; line-height: 1.4; color: #333; }
+.fcard__causes span { display: flex; align-items: center; gap: 4px; font-weight: 700; color: #222; }
+.fcard__causes span i { width: 7px; height: 7px; border-radius: 50%; }
 @keyframes halo { 50% { opacity: .55; } }
 
 /* ── 교차 분석 지도 (OpenLayers) ─────────────── */
