@@ -20,7 +20,7 @@ export interface WorkView {
 export type OnWorkView = (v: WorkView | null, key: string) => void
 
 // 작업 이력 > 펼침 > 작업 진행 (목업) — 지난 작업 한 건에서 일어난 일을 시간순으로 만든다.
-// 지시 / 자체 출동, 이벤트 신고 0~2건, 지시 추가 0~1건(지시 작업만), 녹화 영상(저장된 것), 제설 종료
+// 작업 지시 있음 / 없음, 이벤트 신고 0~2건, 지시 추가 0~1건(지시 작업만), 녹화 영상(저장된 것), 제설 종료
 // 운영에서는 작업이 끝난 뒤에도 진행 중 기록(단말 이벤트·지시 추가·영상)을 작업에 보관해 그대로 보여 준다
 
 export interface PastWork { id: number; from: string; to: string; sec: number; road: string; state: string }
@@ -40,7 +40,7 @@ const dur = (sec: number) => `${Math.floor(sec / 60)}분 ${String(sec % 60).padS
 
 export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (id: number) => void) {
   const snow = w.state !== '이동'
-  const ordered = snow && (w.id + seed) % 3 !== 1 // 지시 작업 / 자체 출동
+  const ordered = snow && (w.id + seed) % 3 !== 1 // 작업 지시 있음 / 없음
   const start = toMin(w.from) * 60 + 2
   const end = start + w.sec
   const km = Math.max(1, Math.round((w.sec / 60) * 1.2) / 10) // 평균 약 7km/h (목업)
@@ -49,9 +49,9 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
   if (ordered) {
     const wait = 300 + ((w.id * 97 + seed) % 420)
     items.push({ id: 'order', kind: 'base', at: fmt(start - wait), sort: start - wait, title: '작업 지시', note: '관제 → 작업자 김제설' })
-    items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: '제설 시작', note: `출동 대기 ${dur(wait)}` })
+    items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: '제설 시작', note: `작업 지시 후 ${dur(wait)}` })
   } else {
-    items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: snow ? '제설 시작 · 자체 출동' : '운행 시작', note: snow ? '지시 없이 작업자가 시작' : '제설 없이 이동' })
+    items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: snow ? '제설 시작' : '운행 시작', note: snow ? undefined : '제설 없이 이동' })
   }
   const nEv = snow ? (w.id + seed) % 3 : 0
   for (let k = 0; k < nEv; k++) {
@@ -80,7 +80,7 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
     sec: w.sec,
     startAt: fmt(start).slice(0, 5),
     endAt: fmt(end).slice(0, 5),
-    summary: [ordered ? '지시' : snow ? '자체 출동' : '이동', `${km.toFixed(1)}km`, `이벤트 신고 ${nEv}`, ...(items.some((i) => i.id === 'add') ? ['지시 추가 1'] : []), `영상 ${clips.length}`],
+    summary: [ordered ? '작업 지시' : snow ? '작업 지시 없음' : '이동', `${km.toFixed(1)}km`, `이벤트 신고 ${nEv}`, ...(items.some((i) => i.id === 'add') ? ['지시 추가 1'] : []), `영상 ${clips.length}`],
   }
 }
 
@@ -92,7 +92,7 @@ export function workView(key: string, road: string, seed: number, log: ReturnTyp
     key,
     path,
     snow: log.snow,
-    start: { at: log.startAt, label: log.snow ? (log.ordered ? '제설 시작' : '제설 시작 · 자체') : '운행 시작' },
+    start: { at: log.startAt, label: log.snow ? '제설 시작' : '운행 시작' },
     end: { at: log.endAt, label: log.snow ? '제설 종료' : '운행 종료' },
     marks: log.marks.map((m) => ({ id: m.id, code: m.code, at: m.at, pos: pointAlong(path, m.t) })),
     // 녹화 시각이 작업 시간의 어디쯤인지로 경로 위 약 0.6km 구간을 잡는다 — 재생할 때 지도 강조도 이 구간

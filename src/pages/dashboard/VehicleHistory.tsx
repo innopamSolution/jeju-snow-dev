@@ -51,7 +51,7 @@ export function historyOf(vehicle: Vehicle) {
   })
 }
 
-// 지시 없이 작업자가 제설을 시작한 차량 (자체 출동, 목업)
+// 작업 지시 없이 작업자가 제설을 시작한 차량 (목업)
 export const SELF_START = new Set(['3호차', '3666'])
 
 // 작업 단계 — Done=체크 · Current=4px 링 · Upcoming=회색 번호 · Off=비활성(지시 없음) (Figma Step Item)
