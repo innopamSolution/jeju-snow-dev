@@ -160,12 +160,6 @@ function CrossTimeline({ r }: { r: Road }) {
           <text x={12} y={y + 3} fontSize={10} fontWeight={600} fill="#222">{SRC_LABEL[k]}</text>
         </g>
       ))}
-      {r.snow.map((v, i) => (
-        <text key={i} x={x(w0 + i * 60 + 30)} y={rows[0][1] + 3} fontSize={9} textAnchor="middle" fill="#444">
-          <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
-          <tspan fill="#777"> {r.temp[i]}℃</tspan>
-        </text>
-      ))}
       {r.surf.map((s, i) => (
         <g key={i}>
           <rect x={x(s.from)} y={rows[1][1] - 7} width={x(s.to) - x(s.from)} height={14} fill={SURF_BG[s.st] ?? '#e5e7eb'} />
@@ -177,6 +171,14 @@ function CrossTimeline({ r }: { r: Road }) {
           <line x1={x(t as number)} x2={x(t as number)} y1={12} y2={bot} stroke={c as string} strokeWidth={1.5} strokeDasharray={l === '특보' || l === '지시' ? '3 2' : undefined} />
           <text x={x(t as number)} y={9} fontSize={8.5} fontWeight={700} textAnchor={l === '종료' ? 'end' : 'middle'} fill={c as string}>{t === r.t0 ? `${l}(기준)` : l}</text>
         </g>
+      ))}
+      {/* 기상 값은 마커 선 위에 — 흰 테두리로 선과 겹쳐도 읽힌다 */}
+      {r.snow.map((v, i) => (
+        <text key={i} x={x(w0 + i * 60 + 30)} y={rows[0][1] - 2} fontSize={9} textAnchor="middle" fill="#444" stroke="#fff" strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">
+          <tspan fontWeight={700} fill={v > 0 ? '#7e22ce' : '#999'}>{v > 0 ? `눈 ${v}cm` : '눈 없음'}</tspan>
+          {/* 기온은 눈 아래 줄 */}
+          <tspan x={x(w0 + i * 60 + 30)} dy={11} fontWeight={600} fill="#344054">{r.temp[i]}℃</tspan>
+        </text>
       ))}
       {hours.map((t) => (
         <g key={t}>
