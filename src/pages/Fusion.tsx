@@ -80,7 +80,7 @@ const ROADS = [
     passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
     surf: [{ from: 410, to: 440, st: '아이스' }, { from: 440, to: 470, st: '젖음' }] as Surf[],
     seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
-    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '06:50 첫 관측 · 작업 뒤 젖음'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
+    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '06:50 첫 관측'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
   },
   {
     track: [{ car: '1호', a: -7, b: -1, spray: false, from: 425, to: 463 }, { car: '1호', a: -1, b: 4, spray: true, from: 465, to: 520 }] as Track[],
@@ -89,14 +89,14 @@ const ROADS = [
     passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
     surf: [{ from: 465, to: 485, st: '적설' }, { from: 485, to: 520, st: '젖음' }] as Surf[],
     seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
-    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '07:45 첫 관측 · 적설심 2.0cm'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
+    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '07:45 첫 관측'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
   },
   {
     track: [{ car: '7호', a: -5, b: 5, spray: false, from: 555, to: 635, label: '7호 통과 09:20 · 10:30 (살포 없음)' }] as Track[],
     id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
-    seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -111, dy: -293, w: 222 },
+    seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
     wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['', '', '', ''], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
   },
   {
@@ -106,7 +106,7 @@ const ROADS = [
     passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
     surf: [{ from: 485, to: 505, st: '슬러시' }, { from: 505, to: 530, st: '젖음' }] as Surf[],
     seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
-    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '08:05 첫 관측 · 마찰 0.45'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
+    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '08:05 첫 관측'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
   },
 ]
 type Road = (typeof ROADS)[number]
@@ -724,10 +724,10 @@ export default function Fusion() {
                 <span>노선 · 연장</span>
                 <span className="rank__ticks">
                   {RANK_TICKS.map((m) => (
-                    <i key={m} style={{ left: `${(m / RANK_SCALE) * 100}%` }}>{m}{m === RANK_SCALE ? '분/km' : ''}</i>
+                    <i key={m} style={{ left: `${(m / RANK_SCALE) * 100}%` }}>{m}</i>
                   ))}
                 </span>
-                <span>km당 대응</span>
+                <span>km당 대응(분)</span>
               </div>
               {response.map((r, i) => {
                 const [name, km, start, work] = r
