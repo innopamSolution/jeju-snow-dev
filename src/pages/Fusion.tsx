@@ -254,6 +254,13 @@ const RESPONSE: [name: string, km: number, start: number, work: number][] = [
   ['1100도로', 28.0, 15, 19], ['평화로', 25.4, 19, 22], ['5·16도로', 35.0, 24, 28], ['번영로', 27.5, 22, 33],
   ['비자림로', 27.9, 32, 31], ['일주동로', 32.6, 38, 32], ['남조로', 22.7, 45, 38],
 ]
+// 노선 → 관할 (목업). DB 연결 뒤에는 구간 기준자료의 관할 코드로 바꾼다
+const ROUTE_JUR: Record<string, string> = {
+  '1100도로': '도청', '5·16도로': '도청', 평화로: '제주시', 번영로: '제주시', 비자림로: '제주시', 산록도로: '서귀포시', 일주동로: '서귀포시', 남조로: '서귀포시',
+}
+// [조회] 조건에 맞는지 — 관할 · 노선 (기간은 건마다 날짜로 따로 본다)
+const matchRoute = (route: string, f: string[]) => (f[0] === '전체' || ROUTE_JUR[route] === f[0]) && (f[1] === '전체 노선' || route === f[1])
+const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
 // 구간 색 — 착수(기다린 시간)는 옅게, 작업은 진하게
 const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
   ['착수', '특보·지시', '작업 시작', '#c9c6ee', '#1c1a52'],
@@ -277,30 +284,42 @@ export default function Fusion() {
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
   const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 분석 기준 문구에 표시
   const [compare, setCompare] = useState(COMPARE[0])
+  const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할 · 노선 · 기상 조건
+  // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할 · 노선. 기상 조건은 기상 탭 집계에만 쓴다
+  const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchRoute(r.route, appliedF) })
+  const shownKey = shown.map((r) => r.id).join(',')
+  // 기상 탭 집계는 목업 고정값 — 기본 조건과 다르면 알린다
+  const mockFixed = applied[0] !== DEFAULT_PERIOD[0] || applied[1] !== DEFAULT_PERIOD[1] || appliedF.some((v, i) => v !== FILTERS[i][1][0])
   const [today] = useState(() => isoOf(new Date())) // 오늘 — 미래 날짜 안내·집계 기준일
   const mmdd = (iso: string) => iso.slice(5).replace('-', '.')
-  const selRoad = ROADS.find((r) => r.id === sel)
+  const selRoad = shown.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
-  const response = [...RESPONSE].sort((a, b) => rankValue(a) - rankValue(b))
+  const response = RESPONSE.filter((r) => matchRoute(r[0], appliedF)).sort((a, b) => rankValue(a) - rankValue(b))
   // 선택 건 운행 궤적 레이어 (목록·마커로 고르면 채운다)
   const trackSrc = useRef(new VectorSource())
+  // 노선 강조 — 조회 조건에 맞는 건의 노선만 핀 색으로 (style 함수가 ref 를 읽고, 조건이 바뀌면 다시 그린다)
+  const routeSrc = useRef(new VectorSource())
+  const hitRef = useRef<FusionRoad[]>(ROADS)
   // 교차 분석 지도 — 노선 라인(취약구간 노선 강조) · 차량 궤적(점선)
   const { elRef, mapRef, tick, pixelOf, sizeOf } = useOlMap({
     center: JEJU_CENTER,
     zoom: 10,
     layers: () => {
       const base = createBaseLayers()
-      const src = new VectorSource()
+      const src = routeSrc.current
+      const plain = new Style({ stroke: new Stroke({ color: 'rgba(72,128,255,0.8)', width: 4, lineCap: 'round' }) })
       ROUTES.forEach((route) => {
-        const hit = ROADS.find((r) => r.route === route.name)
         const f = new Feature(new LineString(route.coords.map((c) => fromLonLat(c))))
-        f.setStyle(hit
-          ? [new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }), new Style({ stroke: new Stroke({ color: hit.pin.color, width: 5, lineCap: 'round' }) })]
-          : new Style({ stroke: new Stroke({ color: 'rgba(72,128,255,0.8)', width: 4, lineCap: 'round' }) }))
+        f.setStyle(() => {
+          const hit = hitRef.current.find((r) => r.route === route.name)
+          return hit
+            ? [new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }), new Style({ stroke: new Stroke({ color: hit.pin.color, width: 5, lineCap: 'round' }) })]
+            : plain
+        })
         src.addFeature(f)
       })
       ROADS.filter((r) => r.vehicle && WORKING_MAP_IDS.has(r.vehicle)).forEach((r) => {
-        const v = VEHICLES_GEO.find((x) => x.id === r.vehicle)! // ROADS 의 차량 번호는 모두 VEHICLES_GEO 에 있다
+        const v = VEHICLES_GEO.find((x) => x.id === r.vehicle)! // ROADS 의 차량 번호는 모두 VEHICLES_GEO 에 있다 (현재 차량 궤적 — 조회 조건과 무관)
         const f = new Feature(new LineString(vehicleTrack(v).trail.map((c) => fromLonLat(c))))
         f.setStyle(new Style({ stroke: new Stroke({ color: '#222', width: 2, lineDash: [5, 5] }) }))
         src.addFeature(f)
@@ -308,6 +327,12 @@ export default function Fusion() {
       return [...base.normal, new VectorLayer({ source: src }), new VectorLayer({ source: trackSrc.current, zIndex: 5 })]
     },
   })
+  // 조회 조건이 바뀌면 — 노선 강조 다시 그리고, 고른 건이 빠졌으면 선택 해제
+  useEffect(() => {
+    hitRef.current = ROADS.filter((r) => shownKey.split(',').includes(String(r.id)))
+    routeSrc.current.changed()
+    if (sel != null && !hitRef.current.some((r) => r.id === sel)) setSel(null)
+  }, [shownKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const stacked = useMedia(BP.tablet) // 태블릿·모바일: 지도 위, 분석 패널 아래로 쌓음
   // 데스크톱에서 분석 조건 카드는 지도 위에 떠 있고, 화면이 좁으면 줄바꿈돼 높이가 바뀐다 — 그 높이만큼 지도 맞춤·카드 영역을 내린다
   const condRef = useRef<HTMLElement>(null)
@@ -400,7 +425,7 @@ export default function Fusion() {
   type Box = { left: number; top: number; w: number; h: number }
   const overlaps = (a: Box, b: Box) => a.left < b.left + b.w + 6 && b.left < a.left + a.w + 6 && a.top < b.top + b.h + 6 && b.top < a.top + a.h + 6
   const placed = new Map<number, Box>()
-  ;[...ROADS].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : a.id - b.id)).forEach((r) => {
+  ;[...shown].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : a.id - b.id)).forEach((r) => {
     // 고른 건이 있으면 그 카드만 — 지도 왼쪽 위에 고정해 궤적을 가리지 않는다
     if (sel != null && sel !== r.id) return
     if (sel === r.id) { placed.set(r.id, { left: stacked ? GAP : 24, top: bounds.top, w: SEL_W, h: SEL_H }); return }
@@ -413,7 +438,7 @@ export default function Fusion() {
   const cardShown = (r: FusionRoad) => placed.has(r.id)
   const cardPos = (r: FusionRoad) => placed.get(r.id) ?? place(r, r.card.dy)
   // 지연·누락 건 — 오래 늦은 순
-  const weak = ROADS.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
+  const weak = shown.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
 
   return (
     <div className={`fusion${sel ? " has-sel" : ""}`}>
@@ -421,7 +446,7 @@ export default function Fusion() {
       <div ref={elRef} className="fusion__ol" />
       <div className="fusion__overlays">
         <svg className="fusion__links" width="100%" height="100%">
-          {ROADS.filter(cardShown).filter((r) => r.id !== sel).map((r) => {
+          {shown.filter(cardShown).filter((r) => r.id !== sel).map((r) => {
             const p = px(r)
             const c = cardPos(r)
             const x2 = Math.max(c.left, Math.min(c.left + c.w, p[0]))
@@ -439,7 +464,7 @@ export default function Fusion() {
           return <VehicleIcon key={r.id} type={v.type} color={vehicleTypeColor(v.type)} className="fusion__veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg)${Math.abs(rot) > 90 ? ' scaleY(-1)' : ''}` }} />
         })}
         {selRoad && <img className="fusion__halo" src={A.fusionHalo} alt="" style={{ left: px(selRoad)[0] - 18, top: px(selRoad)[1] - 18 }} />}
-        {ROADS.map((r) => {
+        {shown.map((r) => {
           const p = px(r)
           return (
             <button
@@ -460,7 +485,7 @@ export default function Fusion() {
           <span><i className="target" style={{ background: selRoad.pin.color === '#dc2638' ? 'rgba(220,38,56,.32)' : 'rgba(255,176,32,.45)' }} />대상 구간</span>
         </div>
       )}
-      {ROADS.filter(cardShown).map((r) => {
+      {shown.filter(cardShown).map((r) => {
         const c = cardPos(r)
         const head = (
           <span className="fcard__head">
@@ -525,8 +550,8 @@ export default function Fusion() {
           </div>
         ))}
         <div className="fcond__actions">
-          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCompare(COMPARE[0]); setCell(null) }}>초기화</button>
-          <button className="btn btn--primary" onClick={() => { setApplied(period); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
+          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCompare(COMPARE[0]); setCell(null) }}>초기화</button>
+          <button className="btn btn--primary" onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
         </div>
         </div>
         <p className="fcond__hint">
@@ -549,6 +574,7 @@ export default function Fusion() {
           <>
             <p className="fside__basis">
               {fmtDate(applied[0])} ~ {fmtDate(applied[1])}{applied[1] > today && ` (${mmdd(today)} 기준 집계)`} · 위험요소(결빙) {ICE_TOTAL}건 · 제설 출동 {DISPATCH_DAYS}일
+              {mockFixed && <em className="fside__mock">목업 고정값 — 조건별 집계는 DB 연결 후</em>}
             </p>
             <div className="fside__head">
               <p className="fside__title">기상조건별 위험요소(결빙) 발생</p>
@@ -633,6 +659,11 @@ export default function Fusion() {
           </>
         ) : (
           <>
+            <p className="fside__basis">
+              {fmtDate(applied[0])} ~ {fmtDate(applied[1])}{applied[1] > today && ` (${mmdd(today)} 기준 집계)`}
+              {appliedF[0] !== '전체' && ` · ${appliedF[0]}`}{appliedF[1] !== '전체 노선' && ` · ${appliedF[1]}`}
+              {` · 지연\u00a0${weak.filter((r) => r.kind === '지연').length}건 · 누락\u00a0${weak.filter((r) => r.kind === '누락').length}건`}
+            </p>
             <div className="fside__head">
               <p className="fside__title">제설 대응시간 분석</p>
             </div>
@@ -681,6 +712,7 @@ export default function Fusion() {
                   </div>
                 )
               })}
+              {response.length === 0 && <p className="fside__empty">조회 조건에 맞는 노선이 없습니다.</p>}
             </div>
             <hr className="fside__hr" />
             <div className="fside__head">
@@ -719,6 +751,7 @@ export default function Fusion() {
                   })}
                 </tbody>
               </table>
+              {weak.length === 0 && <p className="fside__empty">조회 조건에 맞는 지연·누락 건이 없습니다.</p>}
             </div>
           </>
         )}
