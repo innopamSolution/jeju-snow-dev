@@ -101,12 +101,6 @@ function Kpi({ label, value, unit, sub, bar }: KpiProps) {
 
 // STA-001 핵심 지표
 function KpiRow({ kpi }: { kpi: StatsData['kpi'] }) {
-  const recv = ({ ok, warn, miss }: { ok: number; warn: number; miss: number }) => {
-    const tot = ok + warn + miss
-    return { rate: (((ok + warn) / tot) * 100).toFixed(1), bar: ([[ok, '#169c55'], [warn, '#ffb020'], [miss, '#d0d5dd']] satisfies [number, string][]).filter(([w]) => w), tot }
-  }
-  const sensor = recv(kpi.sensor)
-  const vehicle = recv(kpi.vehicle)
   const up = Number(kpi.prevDelta) >= 0
   const rate = Number(kpi.rate)
   return (
@@ -116,8 +110,6 @@ function KpiRow({ kpi }: { kpi: StatsData['kpi'] }) {
       <Kpi label="평균 조치 소요시간" value={`${kpi.avg.h}시간 ${kpi.avg.m}`} unit="분" sub="발생 → 조치 완료 기준" />
       <Kpi label="장기 미조치" value={kpi.unresolved} unit="건" sub={`장기 미조치(2시간↑) ${kpi.longUnresolved}건`} />
       <Kpi label="제설 작업 실적" value={kpi.works.toLocaleString()} unit="회" sub={`작업 연장 ${kpi.length.toLocaleString()}km · 구간 완료율 ${kpi.segRate}%`} />
-      <Kpi label={`노면 센서 수신율 · ${sensor.tot}대`} value={sensor.rate} unit="%" bar={sensor.bar} sub={`정상 ${kpi.sensor.ok} · 이상 ${kpi.sensor.warn} · 미수신 ${kpi.sensor.miss}`} />
-      <Kpi label={`제설차량 단말 수신율 · ${vehicle.tot}대`} value={vehicle.rate} unit="%" bar={vehicle.bar} sub={`정상 ${kpi.vehicle.ok} · 이상 ${kpi.vehicle.warn} · 미수신 ${kpi.vehicle.miss}`} />
     </div>
   )
 }

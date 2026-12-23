@@ -92,8 +92,6 @@ export function statsData(f: StatsFilter) {
     avg: { h: Math.floor(mins / 60), m: mins % 60 },
     unresolved, longUnresolved: Math.round(unresolved * 0.36), inProgress: Math.round(unresolved * 1.07),
     works, length: Math.round(works * 7.4), segRate: (93 + r() * 5).toFixed(1),
-    sensor: { ok: 21, warn: 2, miss: 1 },
-    vehicle: { ok: 23, warn: 0, miss: 1 },
   }
 
   return { labels, series, shown, types, action, kpi, dongTable: dongTable(f, r, period), hazard, grade }
