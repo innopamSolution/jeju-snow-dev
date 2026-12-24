@@ -274,7 +274,6 @@ const SUMMARY: [item: string, cond: string, value: string][] = [
 const FILTERS: [label: string, options: string[]][] = [
   ['관할', ['전체', '도청', '제주시', '서귀포시']],
   ['노선', ['전체 노선', '1100도로', '5·16도로', '평화로', '번영로', '비자림로', '산록도로', '남조로']],
-  ['기상 조건', ['전체', ...ICE_ROWS.filter(([, , , etc]) => !etc).map(([l]) => l)]],
 ]
 
 // 제설 대응시간 분석 — 분석 기간 작업 평균
@@ -315,14 +314,14 @@ export default function Fusion() {
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
   const [bar, setBar] = useState<number | null>(null) // 기상조건별 결빙 막대에서 고른 조건 (ICE_ROWS 순번)
   const wx = tab === 'weather'
-  // 기상 탭 지도 — 고른 조건(막대 또는 칸)의 구간별 결빙 건수
-  const iceRows = ICE_SEGS.map((g) => { const v = segCount(g, bar, cell); return { g, v, rate: segRate(g, v, bar, cell) } }).sort((a, b) => b.rate - a.rate)
-  const iceKey = `${wx}|${bar}|${cell?.join('-')}`
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
   const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 목록·지도·대응시간에 적용
-  const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할 · 노선 · 기상 조건
-  // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할 · 노선. 기상 조건은 기상 탭 집계에만 쓴다
+  const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할 · 노선
+  // 기상 탭 지도 — 조회한 관할 · 노선 안에서, 고른 조건(막대 또는 칸)의 구간별 결빙 건수. 목업 구간에 날짜가 없어 기간은 DB 연결 후 적용
+  const iceRows = ICE_SEGS.filter((g) => matchRoute(g.route, appliedF)).map((g) => { const v = segCount(g, bar, cell); return { g, v, rate: segRate(g, v, bar, cell) } }).sort((a, b) => b.rate - a.rate)
+  const iceKey = `${wx}|${bar}|${cell?.join('-')}|${appliedF.join('|')}`
+  // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할 · 노선
   const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchRoute(r.route, appliedF) })
   const shownKey = shown.map((r) => r.id).join(',')
   const selRoad = shown.find((r) => r.id === sel)
@@ -602,7 +601,7 @@ export default function Fusion() {
           </div>
         ))}
         <div className="fcond__actions">
-          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCell(null) }}>초기화</button>
+          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCell(null); setBar(null) }}>초기화</button>
           <button className="btn btn--primary" onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
         </div>
         </div>
