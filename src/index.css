@@ -196,6 +196,7 @@ button:hover > .radio.on { border-color: #2457d6; }
 }
 .daterange__inputs { display: flex; align-items: center; gap: 6px; }
 .daterange__presets { gap: 8px; }
+.label-tabs.daterange__presets button { border-color: var(--g200); color: var(--g700); font-size: 12px; } /* 테두리로 버튼임을 표시 */
 .daterange__err { margin: 0; font-size: 12px; color: var(--danger); }
 .daterange__note { margin: 0; font-size: 12px; color: #777; }
 .daterange__actions { display: flex; justify-content: flex-end; gap: 6px; }
@@ -257,6 +258,9 @@ button:hover > .radio.on { border-color: #2457d6; }
 .chips button.on { border-color: var(--p600); }
 .chips button:hover:not(.on) { background: var(--g50); }
 .chips strong { font-weight: 800; color: var(--p600); }
+/* 패널·드롭다운 안의 칩 — 작은 크기 */
+.type-chips, .wlog__chips, .alert-dd__chips { gap: 6px; }
+.type-chips button, .wlog__chips button, .alert-dd__chips button { min-height: 30px; padding: 3px 11px; font-size: 12px; line-height: 18px; }
 .chips strong.count--danger { color: #d62233; }
 .chips strong.count--warning { color: #d47a00; }
 .chips strong.count--info { color: #3979ee; }

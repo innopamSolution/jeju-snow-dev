@@ -178,11 +178,11 @@ export default function Monitoring() {
             <Dropdown value={draft.result} options={RESULTS} onChange={(result) => setDraft((d) => ({ ...d, result }))} width={112} />
             <SearchField style={{ width: 200 }} placeholder="배치 ID · 항목명 검색" value={draft.q} onChange={(q) => setDraft((d) => ({ ...d, q }))} onKeyDown={(e) => e.key === 'Enter' && search()} />
             <span className="mfilter__spacer" />
+            <button className="btn btn--gray" onClick={reset}>초기화</button>
             <button className="btn btn--primary" onClick={search}>
               <Icon name="search" />
               조회
             </button>
-            <button className="btn btn--outline" onClick={reset}>초기화</button>
           </div>
           {err && <p className="mfilter__err" role="alert">{err}</p>}
           <p className="mresult">

@@ -68,7 +68,7 @@
 .xtbl th, .xtbl td { padding: 8px 5px; border-right: 1px solid var(--g100); border-bottom: 1px solid var(--g200); text-align: center; vertical-align: middle; }
 .xtbl th:last-child, .xtbl td:last-child { border-right: 0; }
 .xtbl tbody tr:last-child > * { border-bottom: 0; }
-.xtbl thead th { height: 56px; background: #f0f1f4; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.xtbl thead th { height: 40px; background: #f0f1f4; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .xtbl thead th i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: 1px; }
 .xtbl thead th:first-child { text-align: left; padding-left: 8px; }
 .xtbl tbody tr { cursor: pointer; }
