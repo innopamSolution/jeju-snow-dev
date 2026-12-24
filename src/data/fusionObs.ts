@@ -39,7 +39,7 @@ export const tempCol = (t: number) => (t > 0 ? 0 : t > -2 ? 1 : t > -4 ? 2 : 3)
 export const condOf = (o: Obs) => (o.t > 0 ? 3 : o.snow >= 5 ? 0 : o.p > 0 ? 1 : 2)
 
 // 목업 생성용 결빙 확률(%) — [강수][최저기온]. 화면 값이 아니라 기록을 만들 때만 쓴다
-const ICE_PROB = [[2, 12, 24, 36], [6, 33, 52, 64], [9, 41, 62, 79]]
+const ICE_PROB = [[0.5, 3, 8, 14], [1, 8, 17, 26], [1.5, 11, 24, 40]]
 
 function rng(seed: number) {
   let a = seed
@@ -55,13 +55,14 @@ function rng(seed: number) {
 type Day = [date: string, p: number, snow: number, t: number]
 // 2026-27 겨울 초반은 취약구간 목록(12.16~12.18)과 날씨가 맞게 직접 적는다
 const DAYS_NOW: Day[] = [
-  ['2026-11-18', 1, 0, -0.6], ['2026-11-27', 2, 2.5, -2.4], ['2026-11-28', 0, 0, -2.8],
-  ['2026-12-02', 1, 0, -1.8], ['2026-12-03', 0, 0, -3.4], ['2026-12-07', 2, 6.5, -4.2], ['2026-12-08', 0, 0, -4.8],
-  ['2026-12-11', 1, 0, -3.2], ['2026-12-14', 0, 0, -2.2], ['2026-12-16', 2, 2.0, -2.6], ['2026-12-17', 2, 5.5, -3.6],
-  ['2026-12-18', 2, 7.5, -4.6], ['2026-12-19', 0, 0, -4.4], ['2026-12-22', 1, 0, -4.6], ['2026-12-23', 0, 0, -1.6],
+  ['2026-11-27', 2, 1.0, -1.2], ['2026-12-03', 0, 0, -2.4], ['2026-12-07', 2, 3.0, -2.8], ['2026-12-08', 0, 0, -3.2],
+  ['2026-12-14', 1, 0, -1.6], ['2026-12-16', 2, 1.5, -2.2], ['2026-12-17', 2, 3.5, -3.0], ['2026-12-18', 2, 6.5, -3.8], ['2026-12-19', 0, 0, -3.4],
 ]
+// 제설대책기간(2024-25·2025-26: 12.01~03.15, 2026-27: 11.15~03.15) 밖 — 산간에만 잠깐 눈이 온 날. 산간 구간(고도 OFF_ELEV 이상)만 출동한다
+const DAYS_OFF: Day[] = [['2024-03-20', 2, 1.0, -0.6], ['2024-11-28', 2, 1.5, -0.8], ['2025-03-17', 2, 2.0, -1.0], ['2025-11-19', 1, 0, -0.4], ['2026-03-18', 2, 1.0, -0.6]]
+const OFF_ELEV = 700
 // 나머지 겨울 — 달마다 출동 확률 · 평균 기온을 달리해 만든다
-const MONTH: Record<number, [prob: number, temp: number]> = { 12: [0.24, -2.4], 1: [0.4, -3.6], 2: [0.32, -3.0], 3: [0.14, -1.4] }
+const MONTH: Record<number, [prob: number, temp: number]> = { 12: [0.18, -2.0], 1: [0.3, -2.8], 2: [0.22, -2.4], 3: [0.08, -1.0] }
 function makeDays(from: string, to: string, rand: () => number): Day[] {
   const out: Day[] = []
   for (let d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -69,29 +70,39 @@ function makeDays(from: string, to: string, rand: () => number): Day[] {
     const [go, kind, amount, dev] = [rand(), rand(), rand(), rand()]
     if (go >= prob) continue
     const p = kind < 0.36 ? 0 : kind < 0.58 ? 1 : 2
-    out.push([d.toISOString().slice(0, 10), p, p === 2 ? Math.round((1 + amount * 10) * 10) / 10 : 0, Math.round((temp + (dev - 0.5) * 4) * 10) / 10])
+    out.push([d.toISOString().slice(0, 10), p, p === 2 ? Math.round((0.5 + amount * amount * 9) * 10) / 10 : 0, Math.round((temp + (dev - 0.5) * 4) * 10) / 10])
   }
   return out
 }
 
-function makeObs(): Obs[] {
+let dayCache: Day[] | null = null
+const allDays = () => (dayCache ??= (() => {
   const rand = rng(20261224)
-  const days = [
+  return [
     ...makeDays('2023-12-01', '2024-03-15', rand), ...makeDays('2024-12-01', '2025-03-15', rand), ...makeDays('2025-12-01', '2026-03-15', rand),
-    ...DAYS_NOW, ...makeDays('2026-12-25', '2027-03-15', rand),
-  ]
+    ...DAYS_NOW, ...makeDays('2026-12-25', '2027-03-15', rand), ...DAYS_OFF,
+  ].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+})())
+const offSeason = new Set(DAYS_OFF.map(([d]) => d))
+const dtOf = (elev: number) => Math.max(-2, Math.min(3.6, ((600 - elev) / 100) * 0.6)) // 중산간 기준 기온과의 차이
+
+function makeObs(): Obs[] {
+  const rand = rng(1224)
+  const days = allDays()
   const out: Obs[] = []
   // 구간마다 기온 차 · 적설 배율(고도) · 결빙이 잘 생기는 정도(그늘 · 경사 등, 0.7~1.3)
   const links = ICE_LINKS.map((g) => ({
     g,
-    dt: Math.max(-2, Math.min(3.6, ((600 - g.elev) / 100) * 0.6)),
+    dt: dtOf(g.elev),
     snow: Math.max(0.2, Math.min(1.4, g.elev / 600)),
     prone: 0.7 + rand() * 0.6,
   }))
   days.forEach(([date, dp, dsnow, dayT]) => links.forEach(({ g, dt, snow: ratio, prone }) => {
-    // 추운 구간은 하루 2~5번, 따뜻한 저지대는 셋 중 하나만 한 번 지난다. 지나간 때에만 센서 기록이 남는다
+    // 제설 차량은 얼 만한 곳에 나간다 — 영하권 구간은 하루 4~7번, 0℃ 안팎은 1~3번, 더 따뜻한 저지대는 출동 없음. 지나간 때에만 센서 기록이 남는다
     const visit = rand()
-    const passes = dayT + dt <= 1 ? 2 + Math.floor(visit * 4) : visit < 0.35 ? 1 : 0
+    const cold = dayT + dt
+    const off = offSeason.has(date)
+    const passes = off ? (g.elev >= OFF_ELEV ? 1 + Math.floor(visit * 2) : 0) : cold <= -1 ? 4 + Math.floor(visit * 4) : cold <= 0.5 ? 1 + Math.floor(visit * 3) : 0
     for (let h = 0; h < passes; h++) {
       const [dev, hit, wait] = [rand(), rand(), rand()]
       const t = Math.round((dayT + dt + (dev - 0.5) * 2.4) * 10) / 10
@@ -143,3 +154,30 @@ export function byLink(obs: Obs[], bar: number | null, cell: [number, number] | 
   return out
 }
 export const rateOf = (c: Cell) => (c.n ? Math.round((c.ice / c.n) * 100) : 0)
+
+// 제설 대응 단위 — 노선 × 관할. 같은 노선도 관할마다 따로 작업한다(예: 1100도로 = 도청 · 서귀포시). 연장은 노선.shp 실제 길이
+// 서귀포시 관할은 노선명이 없는 구간이 많아 행정동으로 묶는다
+export const JURS = ['도청', '제주시', '서귀포시']
+export type Unit = { key: string; road: string; jur: string; km: number; links: IceLink[]; start: number; perKm: number }
+const UNIT_DEFS: [road: string, jur: string, start: number, perKm: number][] = [ // start = 평소 착수(분), perKm = km당 작업(분) — 목업
+  ['1100도로', '도청', 18, 2.5], ['5·16도로', '도청', 22, 2.6], ['평화로', '도청', 20, 2.3], ['번영로', '도청', 24, 2.6],
+  ['남조로', '도청', 38, 2.7], ['비자림로', '도청', 26, 2.9], ['제1산록도로', '도청', 28, 2.6], ['제2산록도로', '도청', 34, 2.7],
+  ['명림로', '제주시', 14, 2.8], ['연북로', '제주시', 20, 2.6], ['번영로', '제주시', 11, 2.4],
+  ['1100도로', '서귀포시', 8, 2.7], ['5·16도로', '서귀포시', 13, 2.6], ['예래동', '서귀포시', 21, 2.8],
+]
+export const UNITS: Unit[] = UNIT_DEFS.map(([road, jur, start, perKm]) => {
+  const links = ICE_LINKS.filter((g) => g.jur === jur && (g.short === road || g.short.startsWith(`${road} `)))
+  return { key: `${road}|${jur}`, road, jur, links, km: Math.round(links.reduce((a, g) => a + g.km, 0) * 10) / 10, start, perKm }
+})
+// 작업 기록 — 출동일마다 단위별 1건 [착수(분), 작업(분)]. 단위에서 가장 높은 구간이 영하권인 날만 출동한다
+export type Work = { date: string; key: string; start: number; work: number }
+let workCache: Work[] | null = null
+export const allWorks = () => (workCache ??= (() => {
+  const rand = rng(77)
+  return allDays().flatMap(([date, , , t]) => UNITS.flatMap((u) => {
+    const [a, b] = [rand(), rand()]
+    const elev = Math.max(...u.links.map((g) => g.elev))
+    if (t + dtOf(elev) > 0 || (offSeason.has(date) && elev < OFF_ELEV)) return []
+    return [{ date, key: u.key, start: Math.round(u.start * (0.75 + a * 0.5)), work: Math.round(u.km * u.perKm * (0.9 + b * 0.2)) }]
+  }))
+})())

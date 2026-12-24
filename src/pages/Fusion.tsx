@@ -15,7 +15,8 @@ import { A } from '../assets'
 import Icon from '../components/Icon'
 import { JEJU_CENTER, ROUTES, SEGMENTS_GEO } from '../data/geo'
 import type { LonLat } from '../data/geo'
-import { allObs, byLink, condOf, ICE_LINKS, PRECIP, rateOf, summarize, TEMPS } from '../data/fusionObs'
+import { allObs, allWorks, byLink, condOf, ICE_LINKS, JURS, PRECIP, rateOf, summarize, TEMPS, UNITS } from '../data/fusionObs'
+import type { Unit } from '../data/fusionObs'
 import { createBaseLayers } from '../map/basemap'
 import { fromLonLat, useOlMap } from '../map/useOlMap'
 import { BP, useMedia } from '../useMedia'
@@ -42,11 +43,24 @@ const SRC_LABEL = ['기상', '차량', '노면'] as const
 const SRC_COLOR = ['#6546c7', '#222', '#2878ee'] // 기상 · 차량 · 노면 (UI-006 데이터 레이어 색)
 const SURF_BG: Record<string, string> = { 건조: '#e5e7eb', 젖음: '#bfdbfe', 적설: '#f8e7f4', 아이스: '#ffe4e7', 슬러시: '#ffead8' }
 const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+// 취약구간 지점 — 'L-번호'는 노선.shp 링크의 가운데 점
+const segGeo = (seg: string): LonLat => (seg.startsWith('L-') ? ICE_LINKS.find((g) => g.id === Number(seg.slice(2)))!.mid : SEGMENTS_GEO[seg])
+// 화면 노선 데이터에 없는 노선은 링크를 끝점끼리 이어 선형을 만든다
+const CHAINS: Record<string, number[]> = { 명림로: [232, 231, 230, 229], 연북로: [259, 282, 374, 283, 291, 343, 375, 234, 346, 233] }
+function lineOf(name: string): LonLat[] | undefined {
+  const ids = CHAINS[name]
+  if (!ids) return ROUTES.find((x) => x.name === name)?.coords
+  const d = (p: LonLat, q: LonLat) => Math.hypot(p[0] - q[0], p[1] - q[1])
+  const cs = ids.map((id) => ICE_LINKS.find((g) => g.id === id)!.coords)
+  const near = (p: LonLat, c: LonLat[]) => Math.min(d(p, c[0]), d(p, c[c.length - 1]))
+  let out = near(cs[0][0], cs[1]) < near(cs[0][cs[0].length - 1], cs[1]) ? [...cs[0]].reverse() : cs[0]
+  cs.slice(1).forEach((c) => { const end = out[out.length - 1]; out = out.concat(d(end, c[0]) <= d(end, c[c.length - 1]) ? c : [...c].reverse()) })
+  return out
+}
 // 노선 위에서 대상 구간 지점 기준 a~b km 를 잘라 낸다 (b < a 면 거꾸로 지나간 궤적)
 function routeSlice(routeName: string, at: LonLat, a: number, b: number): LonLat[] {
-  const route = ROUTES.find((x) => x.name === routeName)
-  if (!route) return []
-  const c = route.coords
+  const c = lineOf(routeName)
+  if (!c) return []
   const km = (p: LonLat, q: LonLat) => Math.hypot((p[0] - q[0]) * 93.1, (p[1] - q[1]) * 111.0)
   const acc = [0]
   for (let i = 1; i < c.length; i++) acc.push(acc[i - 1] + km(c[i - 1], c[i]))
@@ -70,7 +84,7 @@ const ROADS = [
     id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
     passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [] as Surf[],
-    seg: 'K-12', route: '1100도로', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
+    seg: 'K-12', route: '1100도로', jur: '도청', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
     wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
   },
   {
@@ -79,7 +93,7 @@ const ROADS = [
     win: [240, 480], snow: [0.2, 1.6, 2.1, 0.8], temp: [-1.0, -2.2, -3.0, -2.8],
     passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
     surf: [{ from: 410, to: 440, st: '아이스' }, { from: 440, to: 470, st: '젖음' }] as Surf[],
-    seg: 'V-2', route: '비자림로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
+    seg: 'V-2', route: '비자림로', jur: '도청', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
     wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '06:50 첫 관측'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
   },
   {
@@ -88,7 +102,7 @@ const ROADS = [
     win: [360, 540], snow: [1.2, 1.8, 0.9], temp: [-2.0, -2.6, -2.4],
     passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
     surf: [{ from: 465, to: 485, st: '적설' }, { from: 485, to: 520, st: '젖음' }] as Surf[],
-    seg: 'K-16-2', route: '5·16도로', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
+    seg: 'K-16-2', route: '5·16도로', jur: '도청', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
     wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '07:45 첫 관측'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
   },
   {
@@ -96,7 +110,7 @@ const ROADS = [
     id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
-    seg: 'B-4', route: '번영로', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
+    seg: 'B-4', route: '번영로', jur: '도청', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
     wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['', '', '', ''], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
   },
   {
@@ -105,8 +119,41 @@ const ROADS = [
     win: [390, 570], snow: [0.3, 0.5, 0.2], temp: [-1.0, -1.5, -1.3],
     passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
     surf: [{ from: 485, to: 505, st: '슬러시' }, { from: 505, to: 530, st: '젖음' }] as Surf[],
-    seg: 'P-2', route: '평화로', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
+    seg: 'P-2', route: '평화로', jur: '도청', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
     wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '08:05 첫 관측'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
+  },
+  // 제주시 · 서귀포시 관할 — 노선.shp 실제 관할 구간
+  {
+    track: [{ car: '11호', a: -2, b: 2.5, spray: true, from: 432, to: 455 }] as Track[],
+    id: 6, name: '명림로 · 봉개', kind: '지연', adv: null as Adv, ord: 360 as number | null, date: '12.18', t0: 360, t1: 432 as number | null, t2: 455 as number | null, end: 455,
+    win: [300, 480], snow: [0.6, 1.4, 0.7], temp: [-1.6, -2.4, -2.1],
+    passes: [{ t: 432, car: '11호', spray: true }] as Pass[], surf: [{ from: 432, to: 455, st: '적설' }] as Surf[],
+    seg: 'L-230', route: '명림로', jur: '제주시', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -100, dy: -150, w: 222 },
+    wx: ['-2.4℃', '적설 1.4cm · 풍속 5m/s'], road: ['-2.0℃', '적설', '#ec4899', '07:12 첫 관측'], car: ['11호', '지시 72분 뒤 작업 시작', '#d92332'],
+  },
+  {
+    track: [{ car: '12호', a: -3, b: 4, spray: true, from: 466, to: 504 }] as Track[],
+    id: 7, name: '연북로 · 아라', kind: '지연', adv: null as Adv, ord: 400 as number | null, date: '12.17', t0: 400, t1: 466 as number | null, t2: 504 as number | null, end: 504,
+    win: [360, 540], snow: [0.3, 0.6, 0.2], temp: [-0.4, -0.8, -0.6],
+    passes: [{ t: 466, car: '12호', spray: true }] as Pass[], surf: [{ from: 466, to: 504, st: '슬러시' }] as Surf[],
+    seg: 'L-343', route: '연북로', jur: '제주시', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -150, w: 222 },
+    wx: ['-0.8℃', '적설 0.6cm · 풍속 4m/s'], road: ['-0.5℃', '슬러시', '#f97316', '07:46 첫 관측'], car: ['12호', '지시 66분 뒤 작업 시작', '#d92332'],
+  },
+  {
+    track: [{ car: '21호', a: -2, b: 2.5, spray: true, from: 385, to: 399 }] as Track[],
+    id: 8, name: '1100도로 · 중문', kind: '지연', adv: { t: 300, name: '대설주의보', obs: '적설 0.8cm/h' } as Adv, ord: 330 as number | null, date: '12.18', t0: 300, t1: 385 as number | null, t2: 399 as number | null, end: 399,
+    win: [240, 420], snow: [0.2, 0.8, 0.5], temp: [-1.0, -1.8, -1.6],
+    passes: [{ t: 385, car: '21호', spray: true }] as Pass[], surf: [{ from: 385, to: 399, st: '적설' }] as Surf[],
+    seg: 'L-211', route: '1100도로', jur: '서귀포시', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -240, dy: 20, w: 222 },
+    wx: ['-1.8℃', '적설 0.8cm · 풍속 6m/s'], road: ['-1.5℃', '적설', '#ec4899', '06:25 첫 관측'], car: ['21호', '지시 +30분 · 착수 +55분', '#d92332'],
+  },
+  {
+    track: [{ car: '22호', a: -2, b: 3, spray: false, from: 520, to: 535, label: '22호 통과 08:45 (살포 없음)' }] as Track[],
+    id: 9, name: '5·16도로 · 영천', kind: '누락', adv: null as Adv, ord: 450 as number | null, date: '12.17', t0: 450, t1: null as number | null, t2: null as number | null, end: 600,
+    win: [420, 600], snow: [0.4, 0.3, 0], temp: [-1.2, -1.4, -0.9],
+    passes: [{ t: 525, car: '22호', spray: false }] as Pass[], surf: [] as Surf[],
+    seg: 'L-186', route: '5·16도로', jur: '서귀포시', vehicle: null, pin: { size: 18, color: '#dc2638' }, card: { dx: 20, dy: 20, w: 232 },
+    wx: ['-1.4℃', '적설 0.4cm · 습도 88%'], road: ['', '', '', ''], car: ['22호', '지시 후 통과 1회 · 살포 없음', '#d92332'],
   },
 ]
 type Road = (typeof ROADS)[number]
@@ -218,13 +265,11 @@ const ICE_ROWS: [label: string, rule: string, etc?: boolean][] = [
 // 강수 × 최저기온별 결빙 발생률(%) = 결빙 발생 구간·시간 ÷ 제설 차량이 센서값을 수집한 구간·시간(n)
 const PRECIP_OBS = ['', '강수량 관측', '적설량 관측']
 const MIN_N = 30 // 표본이 이보다 적으면 '표본 부족'
-// 지도 — 실제 노선 구간을 발생률 5단계(표의 농도 구간과 같음)로 칠한다. 낮음(파랑) → 높음(빨강)
-const RATE_STEPS: [min: number, label: string, color: string][] = [[80, '80~', '#dc2638'], [60, '60~79', '#df7300'], [40, '40~59', '#ffb020'], [20, '20~39', '#2563eb'], [0, '0~19', '#93c5fd']]
-const rateColor = (v: number) => RATE_STEPS.find(([min]) => v >= min)![2]
+// 발생률 5단계 — 표의 칸과 지도의 노선 구간이 같은 구간 · 같은 색을 쓴다. 등급 이름 없이 진하기로만 구분
+const RATE_STEPS: [min: number, label: string, color: string, fg: string][] = [[40, '40~', '#172b7a', '#fff'], [30, '30~39', '#1d4fd7', '#fff'], [20, '20~29', '#4b8df8', '#fff'], [10, '10~19', '#8fbcfb', '#101828'], [0, '0~9', '#c9defe', '#101828']]
+const stepOf = (v: number) => RATE_STEPS.find(([min]) => v >= min)! // 발생률은 0 이상이라 마지막 칸(0)에서 반드시 걸린다
+const FEW = '#98a2b3' // 표본 부족 — 표 · 지도 모두 발생률 색을 쓰지 않는다
 const TOP_LABELS = 10 // 지도에 이름을 적는 상위 구간 수 — 나머지는 마우스를 올리거나 눌러서 본다
-// 발생률 농도 — 등급 이름 없이 진하기로만 구분
-const SHADE: [min: number, bg: string, fg: string][] = [[80, '#1e3a8a', '#fff'], [60, '#2563eb', '#fff'], [40, '#93c5fd', '#101828'], [20, '#dbeafe', '#101828'], [0, '#eff6ff', '#101828']]
-const shadeOf = (v: number) => SHADE.find(([min]) => v >= min)! // 발생률은 0 이상이라 마지막 칸(0)에서 반드시 걸린다
 // 분석 요약 — 서술 없이 값만 [항목, 조건, 값]. 조회한 기록의 집계에서 계산
 const summaryRows = ({ conds, total, matrix }: ReturnType<typeof summarize>): [item: string, cond: string, value: string][] => {
   const top = matrix.flatMap((cells, r) => cells.map((c, k) => ({ r, k, n: c.n, v: rateOf(c) }))).filter((x) => x.n >= MIN_N && x.v > 0).sort((a, b) => b.v - a.v)[0]
@@ -244,29 +289,34 @@ const FILTERS: [label: string, options: string[]][] = [
 // 기준 시각(T0) = 대설특보(실측 있을 때) · 작업 지시 중 먼저 온 시각 → 작업 시작(T1) → 작업 종료(T2)
 // 차량 시동·이동 시각은 받을 수 있는 데이터가 없어 나누지 않는다
 // 대응시간 = 착수 + 작업 = 기준 시각 → 작업 종료 (12/23 확정). 노선 비교는 km당 대응시간(대응시간 ÷ 제설 대상 연장)으로 한다
-// [노선, 제설 대상 연장(km), 착수(T1−T0, 분), 작업(T2−T1, 분)] — 목업 값. 작업은 연장 × km당 2.3~2.9분(살포 주행 약 20~25km/h)
-const RESPONSE: [name: string, km: number, start: number, work: number][] = [
-  ['1100도로', 28.0, 15, 70], ['평화로', 25.4, 19, 58], ['5·16도로', 35.0, 24, 92], ['번영로', 27.5, 22, 75],
-  ['비자림로', 27.9, 32, 80], ['일주동로', 32.6, 38, 82], ['남조로', 22.7, 45, 66],
-]
-// 노선 → 관할 (목업). DB 연결 뒤에는 구간 기준자료의 관할 코드로 바꾼다
-const ROUTE_JUR: Record<string, string> = {
-  '1100도로': '도청', '5·16도로': '도청', 평화로: '제주시', 번영로: '제주시', 비자림로: '제주시', 산록도로: '서귀포시', 일주동로: '서귀포시', 남조로: '서귀포시',
-}
-// [조회] 조건에 맞는지 — 관할 (기간은 건마다 날짜로 따로 본다)
-const matchRoute = (route: string, f: string[]) => f[0] === '전체' || ROUTE_JUR[route] === f[0]
+// 비교 단위 = 노선 × 관할(UNITS). 조회 기간의 작업 기록 평균이며, 지연 건은 취약구간 목록의 값을 그대로 쓴다. 작업이 없었던 누락 건은 뺀다
+type Resp = { u: Unit; start: number; work: number; count: number }
+const matchJur = (jur: string, f: string[]) => f[0] === '전체' || jur === f[0]
 const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
+const unitKey = (r: { route: string; jur: string }) => `${r.route}|${r.jur}`
+function responseOf(from: string, to: string, f: string[]): Resp[] {
+  const today = todayIso()
+  const byCase = new Map(ROADS.map((r) => [`${isoOfRoad(r.date)}|${unitKey(r)}`, r]))
+  return UNITS.filter((u) => matchJur(u.jur, f)).flatMap((u) => {
+    const list = allWorks().filter((w) => w.key === u.key && w.date >= from && w.date <= to && w.date <= today).flatMap((w) => {
+      const c = byCase.get(`${w.date}|${w.key}`)
+      if (!c) return [[w.start, w.work]]
+      return c.t1 != null && c.t2 != null ? [[c.t1 - c.t0, c.t2 - c.t1]] : []
+    })
+    if (!list.length) return []
+    const avg = (k: number) => Math.round(list.reduce((a, x) => a + x[k], 0) / list.length)
+    return [{ u, start: avg(0), work: avg(1), count: list.length }]
+  })
+}
 // 구간 색 — 착수(기다린 시간)는 옅게, 작업은 진하게
 const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
   ['착수', '특보·지시', '작업 시작', '#c2c1eb', '#1c1a52'],
   ['작업', '작업 시작', '작업 종료', '#312f82', '#fff'],
 ]
-const RANK_SCALE = 5 // 막대 전체 폭 = km당 5분
-const RANK_TICKS = [0, 1, 2, 3, 4, 5]
 // 순위 기준 — 기본은 km당 대응시간. 착수만 따로 보려면 착수 빠른 순
 const RANK_BY = [
-  { key: 'perKm', label: 'km당 대응시간 빠른 순', value: (r: (typeof RESPONSE)[number]) => (r[2] + r[3]) / r[1] },
-  { key: 'start', label: '착수 빠른 순', value: (r: (typeof RESPONSE)[number]) => r[2] },
+  { key: 'perKm', label: 'km당 대응시간 빠른 순', value: (r: Resp) => (r.start + r.work) / r.u.km },
+  { key: 'start', label: '착수 빠른 순', value: (r: Resp) => r.start },
 ] as const
 type FusionRoad = (typeof ROADS)[number]
 
@@ -292,17 +342,21 @@ export default function Fusion() {
   const iceMax = Math.max(1, ...stat.conds)
   // 지도 — 고른 조건(막대 또는 칸)의 노선 구간별 결빙 건수 · 발생률
   const linkStat = useMemo(() => byLink(obs, bar, cell), [obs, bar, cell])
+  const pick = [...linkStat.values()].reduce((a, c) => ({ n: a.n + c.n, ice: a.ice + c.ice }), { n: 0, ice: 0 }) // 지도 범례 — 패널에서 고른 조건의 합계
   const [hover, setHover] = useState<number | null>(null) // 마우스를 올린 구간
   const [pin, setPin] = useState<number | null>(null) // 눌러서 고정한 구간
   const infoId = pin ?? hover
   const info = wx && infoId != null ? ICE_LINKS.find((g) => g.id === infoId && (appliedF[0] === '전체' || g.jur === appliedF[0])) : undefined
   const iceKey = `${wx}|${bar}|${cell?.join('-')}|${queryKey}`
   // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할
-  const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchRoute(r.route, appliedF) })
+  const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchJur(r.jur, appliedF) })
   const shownKey = shown.map((r) => r.id).join(',')
   const selRoad = shown.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
-  const response = RESPONSE.filter((r) => matchRoute(r[0], appliedF)).sort((a, b) => rankValue(a) - rankValue(b))
+  const response = useMemo(() => responseOf(applied[0], applied[1], appliedF), [applied, appliedF])
+  const rankScale = Math.max(5, Math.ceil(Math.max(0, ...response.map((r) => (r.start + r.work) / r.u.km)))) // 막대 전체 폭(km당 분)
+  const rankTicks = Array.from({ length: rankScale + 1 }, (_, i) => i)
+  const rankGroups = JURS.map((jur) => ({ jur, rows: response.filter((r) => r.u.jur === jur).sort((a, b) => rankValue(a) - rankValue(b)) })).filter((g) => g.rows.length)
   // 선택 건 운행 궤적 레이어 (목록·마커로 고르면 채운다)
   const trackSrc = useRef(new VectorSource())
   // 노선 강조 — 조회 조건에 맞는 건의 노선만 핀 색으로 (style 함수가 ref 를 읽고, 조건이 바뀌면 다시 그린다)
@@ -310,6 +364,7 @@ export default function Fusion() {
   const hitRef = useRef<FusionRoad[]>([])
   const iceSrc = useRef(new VectorSource()) // 기상 탭 노선 구간(발생률 색)
   const iceTagSrc = useRef(new VectorSource()) // 기상 탭 상위 구간 이름
+  const jurRef = useRef('전체') // 지도 style 함수가 읽는 조회 관할
   const wxRef = useRef(true) // 지도 style 함수가 읽는 현재 탭(기상 여부)
   // 교차 분석 지도 — 노선 라인(취약구간 노선 강조) · 차량 궤적(점선)
   const { elRef, mapRef, tick, pixelOf, sizeOf } = useOlMap({
@@ -319,17 +374,18 @@ export default function Fusion() {
       const base = createBaseLayers()
       const src = routeSrc.current
       const plain = new Style({ stroke: new Stroke({ color: 'rgba(72,128,255,0.8)', width: 4, lineCap: 'round' }) })
-      ROUTES.forEach((route) => {
-        const f = new Feature(new LineString(route.coords.map((c) => fromLonLat(c))))
+      UNITS.forEach((unit) => unit.links.forEach((g) => {
+        const f = new Feature(new LineString(g.coords.map((c) => fromLonLat(c))))
         f.setStyle(() => {
-          const hit = hitRef.current.find((r) => r.route === route.name)
+          const hit = hitRef.current.find((r) => unitKey(r) === unit.key)
           if (wxRef.current) return undefined // 기상 탭 — 취약 노선 선은 숨기고 발생률 구간만
+          if (jurRef.current !== '전체' && jurRef.current !== unit.jur) return undefined // 조회한 관할의 노선만
           return hit
             ? [new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }), new Style({ stroke: new Stroke({ color: hit.pin.color, width: 5, lineCap: 'round' }) })]
             : plain
         })
         src.addFeature(f)
-      })
+      }))
       return [...base.normal, new VectorLayer({ source: src }), new VectorLayer({ source: iceSrc.current, zIndex: 3 }), new VectorLayer({ source: iceTagSrc.current, zIndex: 4, declutter: true }), new VectorLayer({ source: trackSrc.current, zIndex: 5 })]
     },
   })
@@ -338,10 +394,11 @@ export default function Fusion() {
     const hit = ROADS.filter((r) => shownKey.split(',').includes(String(r.id)))
     hitRef.current = wx ? [] : hit // 기상 탭에서는 취약 노선 강조를 끈다
     wxRef.current = wx
+    jurRef.current = appliedF[0]
     routeSrc.current.changed()
     if (sel != null && !hit.some((r) => r.id === sel)) setSel(null)
-  }, [shownKey, wx]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 기상 탭 — 실제 노선 구간을 발생률 색으로. 표본이 적은 구간은 얇고 옅게, 관측이 없거나 다른 관할이면 회색
+  }, [shownKey, wx, appliedF]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 기상 탭 — 실제 노선 구간을 발생률 색으로. 표본이 적은 구간은 회색 점선, 관측이 없거나 다른 관할이면 가는 회색
   useEffect(() => {
     const src = iceSrc.current
     const tags = iceTagSrc.current
@@ -358,8 +415,8 @@ export default function Fusion() {
         return f
       }
       const rate = rateOf(c)
-      const color = rateColor(rate)
-      if (c.n < MIN_N) f.setStyle(new Style({ zIndex: 1, stroke: new Stroke({ color: `${color}80`, width: 2.5 }) }))
+      const color = stepOf(rate)[2]
+      if (c.n < MIN_N) f.setStyle(new Style({ zIndex: 1, stroke: new Stroke({ color: FEW, width: 2.5, lineDash: [5, 5] }) }))
       else {
         f.setStyle([new Style({ zIndex: 2, stroke: new Stroke({ color: '#fff', width: 7 }) }), new Style({ zIndex: 3 + rate, stroke: new Stroke({ color, width: 4.5, lineCap: 'round' }) })])
         if (rate > 0) top.push({ name: g.short, at: g.mid, rate })
@@ -418,7 +475,7 @@ export default function Fusion() {
       const pick = ROADS.find((r) => r.id === sel)
       if (pick) {
         // 고른 건 — 운행 궤적과 대상 구간이 다 보이게 확대. 왼쪽 위 상세 카드 자리는 비운다
-        const pts = pick.track.flatMap((t) => routeSlice(pick.route, SEGMENTS_GEO[pick.seg], t.a, t.b)).concat([SEGMENTS_GEO[pick.seg]])
+        const pts = pick.track.flatMap((t) => routeSlice(pick.route, segGeo(pick.seg), t.a, t.b)).concat([segGeo(pick.seg)])
         map.getView().fit(boundingExtent(pts.map((c) => fromLonLat(c))), { padding: stacked ? [SEL_H + 40, 40, 60, 40] : [condH + 60, 480, 80, SEL_W + 80], maxZoom: 14, duration: 400 })
         return
       }
@@ -437,7 +494,7 @@ export default function Fusion() {
     src.clear()
     const pick = ROADS.find((r) => r.id === sel)
     if (!pick) return
-    const at = SEGMENTS_GEO[pick.seg]
+    const at = segGeo(pick.seg)
     const target = new Feature(new LineString(routeSlice(pick.route, at, -1.2, 1.2).map((c) => fromLonLat(c))))
     target.setStyle(new Style({ stroke: new Stroke({ color: pick.pin.color === '#dc2638' ? 'rgba(220,38,56,.32)' : 'rgba(255,176,32,.45)', width: 20, lineCap: 'round' }), zIndex: 1 }))
     src.addFeature(target)
@@ -465,7 +522,7 @@ export default function Fusion() {
     })
   }, [sel])
   void tick
-  const px = (r: FusionRoad) => pixelOf(SEGMENTS_GEO[r.seg]) ?? [-999, -999]
+  const px = (r: FusionRoad) => pixelOf(segGeo(r.seg)) ?? [-999, -999]
   // 상세 카드 위치 — 마커 기준 오프셋에 두되, 지도 보이는 영역(데스크톱은 오른쪽 분석 패널·아래 차트 제외) 밖으로 나가지 않게 고정
   const CARD_H = 104
   // 선택한 건은 지도 위 큰 카드(단일 뷰: 타임라인 + 원인)로 연다
@@ -549,9 +606,10 @@ export default function Fusion() {
       {wx && (
         <div className="ftrack-legend ice-legend" aria-label="결빙 발생 구간 범례">
           <b>결빙 발생률(%)</b>
+          <span className="cond">{bar != null ? ICE_ROWS[bar][0] : cell ? `${PRECIP[cell[0]]} · 최저기온 ${TEMPS[cell[1]]}` : '전체 기상조건'} · 결빙 {pick.ice.toLocaleString()}건 / 관측 {pick.n.toLocaleString()}건</span>
           {[...RATE_STEPS].reverse().map(([min, label, color]) => <span key={min}><i style={{ background: color }} />{label}</span>)}
-          <span><i className="few" />옅은 선 표본 부족(n {MIN_N} 미만)</span>
-          <span><i className="none" />조회 대상 아님 · 관측 없음</span>
+          <span><i className="few" />표본 부족(n {MIN_N} 미만)</span>
+          <span><i className="none" />관측 없음</span>
         </div>
       )}
       {info && (() => {
@@ -688,7 +746,7 @@ export default function Fusion() {
                       const n = x.n
                       const v = rateOf(x)
                       const few = n < MIN_N
-                      const [, bg, fg] = few ? [0, '#f8f8f8', '#667085'] : shadeOf(v)
+                      const [, , bg, fg] = few ? [0, '', '#f8f8f8', '#667085'] : stepOf(v)
                       const on = cell?.[0] === r && cell?.[1] === c
                       return (
                         <td key={c}>
@@ -714,9 +772,7 @@ export default function Fusion() {
             <div className="fside__legend fside__legend--shade">
               <span>발생률</span>
               <span className="shade">
-                {[...SHADE].reverse().map(([min, bg, fg], i, arr) => (
-                  <i key={min} style={{ background: bg, color: fg }}>{i === arr.length - 1 ? `${min}~` : `${min}~${arr[i + 1][0] - 1}`}</i>
-                ))}
+                {[...RATE_STEPS].reverse().map(([min, label, bg, fg]) => <i key={min} style={{ background: bg, color: fg }}>{label}</i>)}
               </span>
             </div>
             <div className="flag">
@@ -757,37 +813,42 @@ export default function Fusion() {
               <div className="rank__axis" aria-hidden>
                 <span>노선 · 연장</span>
                 <span className="rank__ticks">
-                  {RANK_TICKS.map((m) => (
-                    <i key={m} style={{ left: `${(m / RANK_SCALE) * 100}%` }}>{m}</i>
+                  {rankTicks.map((m) => (
+                    <i key={m} style={{ left: `${(m / rankScale) * 100}%` }}>{m}</i>
                   ))}
                 </span>
                 <span>km당 대응(분)</span>
               </div>
-              {response.map((r, i) => {
-                const [name, km, start, work] = r
-                // 막대 = km당 착수 + km당 작업 (합 = km당 대응시간)
-                const sK = start / km, wK = work / km, perKm = sK + wK
-                const pct = (m: number) => `${(Math.min(m, RANK_SCALE) / RANK_SCALE) * 100}%`
-                return (
-                  <div key={name} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${name} ${km}km · km당 대응시간 ${perKm.toFixed(1)}분 = 대응시간 ${start + work}분(착수 ${start}분 + 작업 ${work}분) ÷ ${km}km`}>
-                    <span className="rank-row__name">
-                      <b>{name}</b>
-                      <small>{km.toFixed(1)}km</small>
-                    </span>
-                    <span className="rank-row__bar">
-                      {RANK_TICKS.slice(1, -1).map((m) => <i key={m} className="grid" style={{ left: pct(m) }} />)}
-                      <i style={{ left: 0, width: pct(sK), background: STAGES[0][3], color: STAGES[0][4] }}>{sK >= 0.6 ? sK.toFixed(1) : ''}</i>
-                      <i style={{ left: pct(sK), width: pct(wK), background: STAGES[1][3], color: STAGES[1][4] }}>{wK.toFixed(1)}</i>
-                    </span>
-                    <span className="rank-row__val">
-                      {/* 결과 = 대응시간(착수 + 작업). 아래 줄은 정렬 기준에 맞춰 보조값 */}
-                      <b>{perKm.toFixed(1)}<small>분/km</small></b>
-                      <small>{rankBy === 'start' ? `착수 ${start}분` : `대응 ${durText(start + work)}`}</small>
-                    </span>
-                  </div>
-                )
-              })}
-              {response.length === 0 && <p className="fside__empty">조회 조건에 맞는 노선이 없습니다.</p>}
+              {rankGroups.map(({ jur, rows }) => (
+                <div key={jur} className="rank__group">
+                  <p className="rank__jur"><b>{jur}</b><span>노선 {rows.length}개 · 평균 {(rows.reduce((a, r) => a + r.start + r.work, 0) / rows.reduce((a, r) => a + r.u.km, 0)).toFixed(1)}분/km</span></p>
+                  {rows.map((r, i) => {
+                    const { u, start, work, count } = r
+                    // 막대 = km당 착수 + km당 작업 (합 = km당 대응시간)
+                    const sK = start / u.km, wK = work / u.km, perKm = sK + wK
+                    const pct = (m: number) => `${(m / rankScale) * 100}%`
+                    return (
+                      <div key={u.key} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${u.road}(${jur}) ${u.km}km · 작업 ${count}건 평균 · km당 대응시간 ${perKm.toFixed(1)}분 = 대응시간 ${start + work}분(착수 ${start}분 + 작업 ${work}분) ÷ ${u.km}km`}>
+                        <span className="rank-row__name">
+                          <b>{u.road}</b>
+                          <small>{u.km.toFixed(1)}km · {count}건</small>
+                        </span>
+                        <span className="rank-row__bar">
+                          {rankTicks.slice(1, -1).map((m) => <i key={m} className="grid" style={{ left: pct(m) }} />)}
+                          <i style={{ left: 0, width: pct(sK), background: STAGES[0][3], color: STAGES[0][4] }}>{sK >= 0.6 ? sK.toFixed(1) : ''}</i>
+                          <i style={{ left: pct(sK), width: pct(wK), background: STAGES[1][3], color: STAGES[1][4] }}>{wK.toFixed(1)}</i>
+                        </span>
+                        <span className="rank-row__val">
+                          {/* 결과 = 대응시간(착수 + 작업). 아래 줄은 정렬 기준에 맞춰 보조값 */}
+                          <b>{perKm.toFixed(1)}<small>분/km</small></b>
+                          <small>{rankBy === 'start' ? `착수 ${start}분` : `대응 ${durText(start + work)}`}</small>
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
+              {response.length === 0 && <p className="fside__empty">조회 조건에 맞는 제설 작업 기록이 없습니다.</p>}
             </div>
             <hr className="fside__hr" />
             <div className="fside__head">
@@ -814,7 +875,7 @@ export default function Fusion() {
                         <th scope="row">
                           <button type="button" aria-pressed={sel === r.id}>
                             <i style={{ background: r.pin.color }}>{noOf(r)}</i>
-                            <span><b>{road}</b><small>{place}</small></span>
+                            <span><b>{road}</b><small>{place} · {r.jur}</small></span>
                           </button>
                         </th>
                         <td><em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em></td>
