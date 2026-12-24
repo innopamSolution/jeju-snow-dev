@@ -156,8 +156,16 @@
 /* 폭이 모자라면 칸을 줄이지 않고 다음 줄로 넘긴다 (기간 글자가 잘리지 않게) */
 .fcond__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .fcond__field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 96px; min-width: 0; max-width: 180px; }
-.fcond__field:first-child { flex: 1.6 1 248px; min-width: 248px; max-width: 290px; }
-.fcond__field .daterange { width: 100%; }
+.fcond__field:first-child { flex: 1.6 1 290px; min-width: 290px; max-width: 320px; }
+/* 기간 — 시작일 ~ 종료일과 「최근 N년」을 창 없이 바로 보인다 */
+.fcond__period { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fcond__dates { display: flex; align-items: center; gap: 4px; }
+.fcond__dates > span { flex: none; color: #667085; }
+.fcond__dates > .calendar { flex: 1; }
+.fcond__years { display: flex; gap: 6px; }
+.fcond__years button { flex: 1; min-width: 0; height: 26px; min-height: 26px; padding: 0; font-size: 12px; border-color: var(--g200); color: var(--g700); }
+.fcond__years button.on { border-color: var(--navy); color: #111; }
+.fcond__err { margin: 0; font-size: 12px; line-height: 1.4; color: var(--danger); }
 .fcond__hint { margin: 0; font-size: 12px; line-height: 1.4; color: #777; }
 .fcond__field .calendar, .fcond__field .dropdown { width: 100% !important; min-width: 0; }
 .fcond__field small { font-size: 12px; font-weight: 500; line-height: 1; color: #999; letter-spacing: -0.12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -171,18 +179,24 @@
   .fcond__field:not(:first-child) { min-width: 96px; }
   .fcond__actions .btn { min-width: 60px; padding-left: 10px; padding-right: 10px; }
 }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .fcond__row { align-items: flex-start; }
+  .fcond__actions { margin-top: 18px; }
+}
 /* 데스크톱 — 지도를 덜 가리게 왼쪽 위 작은 카드에 기간 / 관할 / 초기화·조회 세 줄로 쌓는다 */
 @media (min-width: 1280px) {
   .fcond { right: auto; width: 320px; padding: 12px; }
   .fcond__row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
   .fcond__field, .fcond__field:first-child { flex: none; flex-direction: row; align-items: center; gap: 10px; min-width: 0; max-width: none; }
   .fcond__field small { flex: none; width: 24px; color: #667085; }
-  .fcond__field > .daterange, .fcond__field > .dropdown { flex: 1; min-width: 0; }
-  .fcond__field .calendar, .fcond__field .dropdown { height: 36px; min-height: 36px; padding: 0 8px 0 10px; font-size: 13px; }
+  .fcond__field.fcond__field--period { align-items: flex-start; }
+  .fcond__field--period > small { line-height: 34px; }
+  .fcond__field > .fcond__period, .fcond__field > .dropdown { flex: 1; min-width: 0; }
+  .fcond__field .calendar, .fcond__field .dropdown { height: 34px; min-height: 34px; padding: 0 8px 0 10px; font-size: 13px; }
   .fcond__field .calendar > .icon, .fcond__field .dropdown > .icon { width: 16px; height: 16px; flex: none; }
-  .fcond__field .daterange__pop .calendar { height: 42px; }
-  .fcond__actions { width: 100%; height: 36px; margin: 0; }
-  .fcond__actions .btn { flex: 1; min-width: 0; height: 36px; min-height: 36px; }
+  .fcond__field .calendar { padding: 0 6px 0 8px; gap: 2px; font-size: 12.5px; }
+  .fcond__actions { width: 100%; height: 34px; margin: 0; }
+  .fcond__actions .btn { flex: 1; min-width: 0; height: 34px; min-height: 34px; }
 }
 
 /* ── 우측 분석 패널 (890:31141 · 898:31786) — 380px 패널을 1.12배 확대 ─── */

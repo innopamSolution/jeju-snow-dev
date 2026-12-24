@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Dropdown } from '../components/Controls'
-import DateRange from '../components/DateRange'
+import { CalendarField, Dropdown } from '../components/Controls'
 import type { RangeError } from '../components/DateRange'
 import type { LayoutContext } from '../components/Layout'
 import Feature from 'ol/Feature.js'
@@ -244,9 +243,14 @@ const DEFAULT_PERIOD: [from: string, to: string] = ['2026-11-15', '2027-03-15']
 // 조회 기간 길이 제한 없음 — 기간이 길수록 칸마다 표본이 늘어 발생률이 안정된다. 속도는 일 단위 사전 집계를 전제로 한다
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const todayIso = () => isoOf(new Date())
+// 최근 N년 — 오늘을 종료일로 하는 꼭 N년 (예: 오늘 2026-12-24 → 1년 = 2025-12-25 ~ 2026-12-24)
+function lastYears(n: number): [from: string, to: string] {
+  const now = new Date()
+  return [isoOf(new Date(now.getFullYear() - n, now.getMonth(), now.getDate() + 1)), isoOf(now)]
+}
 // YYYY-MM-DD 이고 실제 있는 날짜인지 (2027-02-30 같은 날짜는 Date 가 다음 달로 넘기므로 되돌려 비교)
 const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && isoOf(new Date(`${s}T00:00:00`)) === s
-// 기간 입력 검수 — 오류가 여러 개면 E1 → E3 순서로 첫 번째 하나만 돌려준다. 기간 선택 창에서 오류 칸을 빨갛게 하고 [적용]을 막는다
+// 기간 입력 검수 — 오류가 여러 개면 E1 → E3 순서로 첫 번째 하나만 돌려준다. 오류 칸을 빨갛게 하고 [조회]를 막는다
 function checkPeriod(from: string, to: string): RangeError | null {
   if (!from || !to) return { field: !from && !to ? 'both' : !from ? 'from' : 'to', message: '시작일과 종료일을 모두 입력하세요.' } // E1
   if (!isValidDate(from)) return { field: 'from', message: '올바른 날짜를 입력하세요. (예: 2026-11-15)' } // E2
@@ -339,6 +343,7 @@ export default function Fusion() {
   const wx = tab === 'weather'
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
+  const periodErr = checkPeriod(period[0], period[1])
   const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 목록·지도·대응시간에 적용
   const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할
   // 기상 탭 — 조회한 기간 · 관할의 관측 기록(오늘까지)에서 패널 집계와 지도를 함께 계산한다
@@ -685,7 +690,21 @@ export default function Fusion() {
         <div className="fcond__row">
         <div className="fcond__field fcond__field--period">
           <small>기간</small>
-          <DateRange from={period[0]} to={period[1]} onChange={(f, t) => setPeriod([f, t])} validate={checkPeriod} live presets={[]} yearPresets={[1, 2, 3]} />
+          <div className="fcond__period">
+            <div className="fcond__dates">
+              <CalendarField value={period[0]} onChange={(v) => setPeriod([v, period[1]])} label="시작일" width="100%" invalid={periodErr?.field === 'from' || periodErr?.field === 'both'} />
+              <span>~</span>
+              <CalendarField value={period[1]} onChange={(v) => setPeriod([period[0], v])} label="종료일" width="100%" invalid={periodErr?.field === 'to' || periodErr?.field === 'both'} />
+            </div>
+            <div className="label-tabs label-tabs--sm fcond__years">
+              {[1, 2, 3].map((n) => {
+                const [yf, yt] = lastYears(n)
+                const on = period[0] === yf && period[1] === yt
+                return <button key={n} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => setPeriod([yf, yt])}>최근 {n}년</button>
+              })}
+            </div>
+            {periodErr && <p className="fcond__err" role="alert">{periodErr.message}</p>}
+          </div>
         </div>
         {FILTERS.map(([label, options], i) => (
           <div key={label} className="fcond__field">
@@ -695,7 +714,7 @@ export default function Fusion() {
         ))}
         <div className="fcond__actions">
           <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCell(null); setBar(null); setPin(null) }}>초기화</button>
-          <button className="btn btn--primary" onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
+          <button className="btn btn--primary" disabled={!!periodErr} onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
         </div>
         </div>
       </section>
