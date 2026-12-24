@@ -466,7 +466,7 @@ export default function Fusion() {
     }
   }, [wx, mapRef])
   const stacked = useMedia(BP.tablet) // 태블릿·모바일: 지도 위, 분석 패널 아래로 쌓음
-  // 데스크톱에서 분석 조건 카드는 지도 위에 떠 있고, 화면이 좁으면 줄바꿈돼 높이가 바뀐다 — 그 높이만큼 지도 맞춤·카드 영역을 내린다
+  // 데스크톱에서 분석 조건 카드는 지도 왼쪽 위에 떠 있다 — 그 높이만큼 고른 건의 상세 카드를 아래에 놓는다
   const condRef = useRef<HTMLElement>(null)
   const [condH, setCondH] = useState(92)
   useEffect(() => {
@@ -486,18 +486,18 @@ export default function Fusion() {
       if (pick) {
         // 고른 건 — 운행 궤적과 대상 구간이 다 보이게 확대. 왼쪽 위 상세 카드 자리는 비운다
         const pts = pick.track.flatMap((t) => routeSlice(pick.route, segGeo(pick.seg), t.a, t.b)).concat([segGeo(pick.seg)])
-        map.getView().fit(boundingExtent(pts.map((c) => fromLonLat(c))), { padding: stacked ? [SEL_H + 40, 40, 60, 40] : [condH + 60, 480, 80, SEL_W + 80], maxZoom: 14, duration: 400 })
+        map.getView().fit(boundingExtent(pts.map((c) => fromLonLat(c))), { padding: stacked ? [SEL_H + 40, 40, 60, 40] : [60, 480, 80, SEL_W + 80], maxZoom: 14, duration: 400 })
         return
       }
       const all = ROUTES.flatMap((r) => r.coords).concat([[126.18, 33.3], [126.93, 33.45]])
-      map.getView().fit(boundingExtent(all.map((c) => fromLonLat(c))), { padding: stacked ? [40, 30, 30, 30] : [condH + 40, 470, 50, 40] })
+      map.getView().fit(boundingExtent(all.map((c) => fromLonLat(c))), { padding: stacked ? [40, 30, 30, 30] : [40, 470, 50, 40] })
     }
     fit()
     let t = 0
     const onResize = () => { clearTimeout(t); t = setTimeout(fit, 150) }
     window.addEventListener('resize', onResize)
     return () => { clearTimeout(t); window.removeEventListener('resize', onResize) }
-  }, [stacked, mapRef, condH, sel])
+  }, [stacked, mapRef, sel])
   // 고른 건의 운행 궤적 — 살포한 구간은 진한 실선, 이동·살포 없이 지난 구간은 점선, 구간마다 차량 · 시각 꼬리표
   useEffect(() => {
     const src = trackSrc.current
@@ -539,9 +539,9 @@ export default function Fusion() {
   const hOf = (id: number) => (sel === id ? SEL_H : CARD_H)
   const GAP = 10
   const [mw, mh] = sizeOf() ?? [1246, 919]
-  // 데스크톱: 위 조회 조건 카드(높이 condH)와 오른쪽 분석 패널(426px)을 피하고, 아래는 저작권 표기·축척 막대(약 40px)를 비운다
+  // 데스크톱: 오른쪽 분석 패널(426px)을 피하고, 아래는 저작권 표기·축척 막대(약 40px)를 비운다
   const BOTTOM = 44
-  const bounds = stacked ? { top: GAP, right: mw - GAP, bottom: mh - BOTTOM } : { top: 16 + condH + GAP, right: mw - 426 - GAP, bottom: mh - BOTTOM }
+  const bounds = stacked ? { top: GAP, right: mw - GAP, bottom: mh - BOTTOM } : { top: 16, right: mw - 426 - GAP, bottom: mh - BOTTOM }
   // 지도 보이는 영역이 좁으면 선택한 구간 카드만 표시
   const compact = bounds.right < 700 || bounds.bottom - bounds.top < 320
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -557,16 +557,17 @@ export default function Fusion() {
   type Box = { left: number; top: number; w: number; h: number }
   const overlaps = (a: Box, b: Box) => a.left < b.left + b.w + 6 && b.left < a.left + a.w + 6 && a.top < b.top + b.h + 6 && b.top < a.top + a.h + 6
   const placed = new Map<number, Box>()
+  const condBox: Box | null = stacked ? null : { left: 24, top: 16, w: 320, h: condH } // 왼쪽 위 조회 조건 카드 자리 — 구간 카드가 겹치지 않게
   ;[...shown].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : a.id - b.id)).forEach((r) => {
     // 고른 건이 있으면 그 카드만 — 지도 왼쪽 위에 고정해 궤적을 가리지 않는다
     if (sel != null && sel !== r.id) return
-    if (sel === r.id) { placed.set(r.id, { left: stacked ? GAP : 24, top: bounds.top, w: SEL_W, h: SEL_H }); return }
+    if (sel === r.id) { placed.set(r.id, { left: stacked ? GAP : 24, top: condBox ? condBox.top + condBox.h + GAP : bounds.top, w: SEL_W, h: SEL_H }); return }
     if (compact && sel !== r.id) return
     const flip = r.card.dy > 0 ? -hOf(r.id) - 24 : 24 // 마커 아래 ↔ 위
     const tries = [place(r, r.card.dy), place(r, flip)]
     // 다른 구간의 핀을 가리지 않게 핀 자리도 피한다
     const pinBoxes = shown.filter((o) => o.id !== r.id).map((o) => { const q = px(o); return { left: q[0] - 12, top: q[1] - 12, w: 24, h: 24 } })
-    const ok = tries.find((c) => [...placed.values()].every((q) => !overlaps(c, q)) && pinBoxes.every((q) => !overlaps(c, q)))
+    const ok = tries.find((c) => (!condBox || !overlaps(c, condBox)) && [...placed.values()].every((q) => !overlaps(c, q)) && pinBoxes.every((q) => !overlaps(c, q)))
     if (ok || sel === r.id) placed.set(r.id, ok ?? tries[0])
   })
   const cardShown = (r: FusionRoad) => placed.has(r.id)
