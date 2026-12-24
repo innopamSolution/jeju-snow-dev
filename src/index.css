@@ -187,6 +187,7 @@ button:hover > .radio.on { border-color: #2457d6; }
 .calendar { position: relative; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 9px 0 13px; border: 1px solid #b8b8b8; border-radius: 7px; background: #fff; color: #333; font-size: 13px; line-height: 20px; cursor: pointer; }
 .calendar:focus-within { border-color: #111; }
 .calendar.is-error { border-color: var(--danger); }
+.calendar:has(> input:focus-visible) { outline: 3px solid var(--p300); outline-offset: 3px; } /* 키보드 초점 — 안쪽 입력칸이 투명이라 틀에 표시 */
 
 /* 기간 선택 (DateRange) — 한 칸에서 시작일 ~ 종료일 */
 .daterange { position: relative; }
