@@ -278,7 +278,14 @@
 button.wxbars__item { width: 100%; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); border: 0; border-radius: 8px; background: none; text-align: left; font: inherit; cursor: pointer; }
 button.wxbars__item:hover { background: rgba(0, 0, 0, .03); }
 button.wxbars__item.on { background: #e7f1ff; }
-
-.ice-legend__grad { display: inline-flex; align-items: center; gap: 5px; }
-.ice-legend__grad i { width: 90px !important; height: 8px !important; border-radius: 4px; }
-.ice-legend__grad small { font-size: 10px; color: #667085; }
+.ice-legend { flex-wrap: wrap; row-gap: 4px; }
+.ice-legend i.few { height: 3px; background: rgba(255, 176, 32, .5); }
+.ice-legend i.none { height: 1.5px; background: rgba(102, 112, 133, .7); }
+/* 기상 탭 지도 — 노선 구간 상세 */
+.fcard--link { padding: 10px 12px; }
+.fcard--link .fcard__head > b { font-size: 12px; }
+.fcard--link .fcard__head strong { font-size: 13px; }
+.fcard--link > small { font-size: 11px; color: #667085; }
+.fcard--link ul { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.fcard--link li { display: grid; grid-template-columns: 1fr auto 44px; gap: 8px; font-size: 11px; color: #222; }
+.fcard--link li small { color: #667085; text-align: right; }

@@ -8,7 +8,6 @@ import Feature from 'ol/Feature.js'
 import LineString from 'ol/geom/LineString.js'
 import VectorLayer from 'ol/layer/Vector.js'
 import VectorSource from 'ol/source/Vector.js'
-import HeatmapLayer from 'ol/layer/Heatmap.js'
 import { boundingExtent } from 'ol/extent.js'
 import Point from 'ol/geom/Point.js'
 import { Fill, Stroke, Style, Text } from 'ol/style.js'
@@ -16,8 +15,7 @@ import { A } from '../assets'
 import Icon from '../components/Icon'
 import { JEJU_CENTER, ROUTES, SEGMENTS_GEO } from '../data/geo'
 import type { LonLat } from '../data/geo'
-import { bySegment, ICE_SEGS, OBS, PRECIP, rateOf, summarize, TEMPS } from '../data/fusionObs'
-import type { IceSeg } from '../data/fusionObs'
+import { allObs, byLink, condOf, ICE_LINKS, PRECIP, rateOf, summarize, TEMPS } from '../data/fusionObs'
 import { createBaseLayers } from '../map/basemap'
 import { fromLonLat, useOlMap } from '../map/useOlMap'
 import { BP, useMedia } from '../useMedia'
@@ -220,9 +218,10 @@ const ICE_ROWS: [label: string, rule: string, etc?: boolean][] = [
 // 강수 × 최저기온별 결빙 발생률(%) = 결빙 발생 구간·시간 ÷ 제설 차량이 센서값을 수집한 구간·시간(n)
 const PRECIP_OBS = ['', '강수량 관측', '적설량 관측']
 const MIN_N = 30 // 표본이 이보다 적으면 '표본 부족'
-const segAt = (g: IceSeg): LonLat => { const c = ROUTES.find((x) => x.name === g.route)?.coords ?? [[126.53, 33.38]]; return c[Math.floor(g.f * (c.length - 1))] }
-// 히트맵 색 — 낮음(파랑) → 높음(빨강), 위험 등급색 계열
-const HEAT_GRADIENT = ['#93c5fd', '#2563eb', '#ffb020', '#df7300', '#dc2638']
+// 지도 — 실제 노선 구간을 발생률 5단계(표의 농도 구간과 같음)로 칠한다. 낮음(파랑) → 높음(빨강)
+const RATE_STEPS: [min: number, label: string, color: string][] = [[80, '80~', '#dc2638'], [60, '60~79', '#df7300'], [40, '40~59', '#ffb020'], [20, '20~39', '#2563eb'], [0, '0~19', '#93c5fd']]
+const rateColor = (v: number) => RATE_STEPS.find(([min]) => v >= min)![2]
+const TOP_LABELS = 10 // 지도에 이름을 적는 상위 구간 수 — 나머지는 마우스를 올리거나 눌러서 본다
 // 발생률 농도 — 등급 이름 없이 진하기로만 구분
 const SHADE: [min: number, bg: string, fg: string][] = [[80, '#1e3a8a', '#fff'], [60, '#2563eb', '#fff'], [40, '#93c5fd', '#101828'], [20, '#dbeafe', '#101828'], [0, '#eff6ff', '#101828']]
 const shadeOf = (v: number) => SHADE.find(([min]) => v >= min)! // 발생률은 0 이상이라 마지막 칸(0)에서 반드시 걸린다
@@ -233,8 +232,8 @@ const summaryRows = ({ conds, total, matrix }: ReturnType<typeof summarize>): [i
   const after = conds[0] + conds[1] // 폭설 후 + 강수 후 영하권
   return [
     ['결빙 발생률 최고', top ? `${PRECIP[top.r]} · 최저기온 ${TEMPS[top.k]}` : '표본 부족', top ? `${top.v}%` : '-'],
-    ['결빙 최다 기상조건', conds[most] ? ICE_ROWS[most][0] : '해당 없음', conds[most] ? `${conds[most]}건` : '-'],
-    ['강수 후 영하권 비중', '폭설 후 + 강수 후', total ? `${after}건 (${Math.round((after / total) * 100)}%)` : '-'],
+    ['결빙 최다 기상조건', conds[most] ? ICE_ROWS[most][0] : '해당 없음', conds[most] ? `${conds[most].toLocaleString()}건` : '-'],
+    ['강수 후 영하권 비중', '폭설 후 + 강수 후', total ? `${after.toLocaleString()}건 (${Math.round((after / total) * 100)}%)` : '-'],
   ]
 }
 const FILTERS: [label: string, options: string[]][] = [
@@ -287,13 +286,16 @@ export default function Fusion() {
   const queryKey = [...applied, ...appliedF].join('|')
   const { obs, stat } = useMemo(() => {
     const today = todayIso()
-    const list = OBS.filter((o) => o.date >= applied[0] && o.date <= applied[1] && o.date <= today && matchRoute(o.route, appliedF))
+    const list = allObs().filter((o) => o.date >= applied[0] && o.date <= applied[1] && o.date <= today && (appliedF[0] === '전체' || o.jur === appliedF[0]))
     return { obs: list, stat: summarize(list) }
   }, [applied, appliedF])
   const iceMax = Math.max(1, ...stat.conds)
-  // 지도 — 고른 조건(막대 또는 칸)의 구간별 결빙 건수 · 발생률
-  const segStat = bySegment(obs, bar, cell)
-  const iceRows = ICE_SEGS.flatMap((g) => { const c = segStat.get(g.id); return c ? [{ g, c, rate: rateOf(c) }] : [] }).sort((a, b) => b.rate - a.rate)
+  // 지도 — 고른 조건(막대 또는 칸)의 노선 구간별 결빙 건수 · 발생률
+  const linkStat = useMemo(() => byLink(obs, bar, cell), [obs, bar, cell])
+  const [hover, setHover] = useState<number | null>(null) // 마우스를 올린 구간
+  const [pin, setPin] = useState<number | null>(null) // 눌러서 고정한 구간
+  const infoId = pin ?? hover
+  const info = wx && infoId != null ? ICE_LINKS.find((g) => g.id === infoId && (appliedF[0] === '전체' || g.jur === appliedF[0])) : undefined
   const iceKey = `${wx}|${bar}|${cell?.join('-')}|${queryKey}`
   // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할
   const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchRoute(r.route, appliedF) })
@@ -306,8 +308,8 @@ export default function Fusion() {
   // 노선 강조 — 조회 조건에 맞는 건의 노선만 핀 색으로 (style 함수가 ref 를 읽고, 조건이 바뀌면 다시 그린다)
   const routeSrc = useRef(new VectorSource())
   const hitRef = useRef<FusionRoad[]>([])
-  const iceSrc = useRef(new VectorSource()) // 기상 탭 결빙 발생 구간
-  const heatSrc = useRef(new VectorSource()) // 기상 탭 발생률 히트맵 점
+  const iceSrc = useRef(new VectorSource()) // 기상 탭 노선 구간(발생률 색)
+  const iceTagSrc = useRef(new VectorSource()) // 기상 탭 상위 구간 이름
   const wxRef = useRef(true) // 지도 style 함수가 읽는 현재 탭(기상 여부)
   // 교차 분석 지도 — 노선 라인(취약구간 노선 강조) · 차량 궤적(점선)
   const { elRef, mapRef, tick, pixelOf, sizeOf } = useOlMap({
@@ -321,14 +323,14 @@ export default function Fusion() {
         const f = new Feature(new LineString(route.coords.map((c) => fromLonLat(c))))
         f.setStyle(() => {
           const hit = hitRef.current.find((r) => r.route === route.name)
-          if (wxRef.current) return undefined // 기상 탭 — 노선 선은 숨기고 히트맵만
+          if (wxRef.current) return undefined // 기상 탭 — 취약 노선 선은 숨기고 발생률 구간만
           return hit
             ? [new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }), new Style({ stroke: new Stroke({ color: hit.pin.color, width: 5, lineCap: 'round' }) })]
             : plain
         })
         src.addFeature(f)
       })
-      return [...base.normal, new VectorLayer({ source: src }), new HeatmapLayer({ source: heatSrc.current, zIndex: 3, blur: 24, radius: 13, gradient: HEAT_GRADIENT, weight: (f) => f.get('w') as number }), new VectorLayer({ source: iceSrc.current, zIndex: 4 }), new VectorLayer({ source: trackSrc.current, zIndex: 5 })]
+      return [...base.normal, new VectorLayer({ source: src }), new VectorLayer({ source: iceSrc.current, zIndex: 3 }), new VectorLayer({ source: iceTagSrc.current, zIndex: 4, declutter: true }), new VectorLayer({ source: trackSrc.current, zIndex: 5 })]
     },
   })
   // 조회 조건이 바뀌면 — 노선 강조 다시 그리고, 고른 건이 빠졌으면 선택 해제
@@ -339,36 +341,63 @@ export default function Fusion() {
     routeSrc.current.changed()
     if (sel != null && !hit.some((r) => r.id === sel)) setSel(null)
   }, [shownKey, wx]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 기상 탭 — 결빙 발생 구간을 노선 위에 건수 진하기로. 조건을 고르면 해당 건수로 다시 칠하고, 0건 구간은 회색
+  // 기상 탭 — 실제 노선 구간을 발생률 색으로. 표본이 적은 구간은 얇고 옅게, 관측이 없거나 다른 관할이면 회색
   useEffect(() => {
     const src = iceSrc.current
-    const heat = heatSrc.current
+    const tags = iceTagSrc.current
     src.clear()
-    heat.clear()
+    tags.clear()
     if (!wx) return
-    iceRows.forEach(({ g, c, rate }) => {
-      const line = routeSlice(g.route, segAt(g), -g.half, g.half)
-      if (line.length < 2) return
-      // 구간을 촘촘한 점으로 나눠 발생률을 무게로 — 높을수록 빨갛게 번진다
-        if (rate <= 0) return
-        line.slice(1).forEach((q, i) => {
-          const p = line[i]
-          for (let k = 0; k < 6; k++) {
-            const t = k / 6
-            const pt = new Feature(new Point(fromLonLat([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t])))
-            pt.set('w', Math.pow(rate / 100, 1.6) * 0.32) // 점이 겹쳐 쌓이므로 무게는 작게 — 발생률이 높을수록 빨강
-            heat.addFeature(pt)
-          }
-        })
-        // 표본이 적으면 발생률 대신 건수와 n 을 적는다 (표의 '표본 부족'과 같은 기준)
-        const tag = new Feature(new Point(fromLonLat(line[Math.floor(line.length / 2)])))
-        tag.setStyle(new Style({ zIndex: 3, text: new Text({
-          text: `${g.name.split(' · ')[1]} ${c.n < MIN_N ? `${c.ice}건 (n=${c.n})` : `${rate}%`}`, font: '700 11px Pretendard, sans-serif', fill: new Fill({ color: '#101828' }),
-          backgroundFill: new Fill({ color: '#fff' }), backgroundStroke: new Stroke({ color: '#d0d5dd', width: 1 }), padding: [3, 6, 2, 6], offsetY: -22,
-        }) }))
-        src.addFeature(tag)
+    const top: { name: string; at: LonLat; rate: number }[] = []
+    src.addFeatures(ICE_LINKS.map((g) => {
+      const f = new Feature(new LineString(g.coords.map((c) => fromLonLat(c))))
+      const c = linkStat.get(g.id)
+      f.set('link', g.id)
+      if (!c) {
+        f.setStyle(new Style({ stroke: new Stroke({ color: 'rgba(102,112,133,.55)', width: 1.2 }) }))
+        return f
+      }
+      const rate = rateOf(c)
+      const color = rateColor(rate)
+      if (c.n < MIN_N) f.setStyle(new Style({ zIndex: 1, stroke: new Stroke({ color: `${color}80`, width: 2.5 }) }))
+      else {
+        f.setStyle([new Style({ zIndex: 2, stroke: new Stroke({ color: '#fff', width: 7 }) }), new Style({ zIndex: 3 + rate, stroke: new Stroke({ color, width: 4.5, lineCap: 'round' }) })])
+        if (rate > 0) top.push({ name: g.short, at: g.mid, rate })
+      }
+      return f
+    }))
+    top.sort((a, b) => b.rate - a.rate).slice(0, TOP_LABELS).forEach((x) => {
+      const tag = new Feature(new Point(fromLonLat(x.at)))
+      tag.setStyle(new Style({ zIndex: -x.rate, text: new Text({
+        text: `${x.name} ${x.rate}%`, font: '700 11px Pretendard, sans-serif', fill: new Fill({ color: '#101828' }),
+        backgroundFill: new Fill({ color: '#fff' }), backgroundStroke: new Stroke({ color: '#d0d5dd', width: 1 }), padding: [3, 6, 2, 6], offsetY: -18,
+      }) }))
+      tags.addFeature(tag)
     })
   }, [iceKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 기상 탭 — 구간에 마우스를 올리면 상세, 누르면 고정(빈 곳을 누르면 해제)
+  useEffect(() => {
+    const map = mapRef.current
+    const el = map?.getTargetElement()
+    if (!map || !el || !wx) return
+    const hit = (pixel: number[]) => map.forEachFeatureAtPixel(pixel, (f): number | undefined => f.get('link'), { hitTolerance: 5 }) ?? null
+    const move = (e: { pixel: number[]; dragging: boolean }) => {
+      if (e.dragging) return
+      const id = hit(e.pixel)
+      el.style.cursor = id != null ? 'pointer' : ''
+      setHover(id)
+    }
+    const click = (e: { pixel: number[] }) => setPin(hit(e.pixel))
+    map.on('pointermove', move)
+    map.on('click', click)
+    return () => {
+      map.un('pointermove', move)
+      map.un('click', click)
+      el.style.removeProperty('cursor')
+      setHover(null)
+      setPin(null)
+    }
+  }, [wx, mapRef])
   const stacked = useMedia(BP.tablet) // 태블릿·모바일: 지도 위, 분석 패널 아래로 쌓음
   // 데스크톱에서 분석 조건 카드는 지도 위에 떠 있고, 화면이 좁으면 줄바꿈돼 높이가 바뀐다 — 그 높이만큼 지도 맞춤·카드 영역을 내린다
   const condRef = useRef<HTMLElement>(null)
@@ -519,10 +548,30 @@ export default function Fusion() {
       {/* 기상 탭 — 결빙 발생률 범례 */}
       {wx && (
         <div className="ftrack-legend ice-legend" aria-label="결빙 발생 구간 범례">
-          <b>결빙 발생률</b>
-          <span className="ice-legend__grad"><small>낮음</small><i style={{ background: `linear-gradient(90deg, ${HEAT_GRADIENT.join(', ')})` }} /><small>높음</small></span>
+          <b>결빙 발생률(%)</b>
+          {[...RATE_STEPS].reverse().map(([min, label, color]) => <span key={min}><i style={{ background: color }} />{label}</span>)}
+          <span><i className="few" />옅은 선 표본 부족(n {MIN_N} 미만)</span>
+          <span><i className="none" />조회 대상 아님 · 관측 없음</span>
         </div>
       )}
+      {info && (() => {
+        const p = pixelOf(info.mid) ?? [-999, -999]
+        const c = linkStat.get(info.id)
+        const mine = [0, 1, 2, 3].map(() => ({ n: 0, ice: 0 }))
+        obs.forEach((o) => { if (o.link === info.id) { const m = mine[condOf(o)]; m.n++; if (o.ice) m.ice++ } })
+        const W = 250, H = 178
+        const left = clamp(p[0] + 14, GAP, Math.max(GAP, bounds.right - W))
+        const top = clamp(p[1] + 14, bounds.top, Math.max(bounds.top, bounds.bottom - H))
+        return (
+          <section className="fcard fcard--link" style={{ left, top, width: W, pointerEvents: pin != null ? 'auto' : 'none' }} aria-label={`${info.name} 결빙 발생률`}>
+            <span className="fcard__head"><b>{info.name}</b><span style={{ flex: 1 }} /><strong>{!c ? '관측 없음' : c.n < MIN_N ? '표본 부족' : `${rateOf(c)}%`}</strong></span>
+            <small>{info.jur} 관할 · {info.dong} · {info.km.toFixed(1)}km</small>
+            <hr />
+            <small>{bar != null ? `${ICE_ROWS[bar][0]} ` : cell ? `${PRECIP[cell[0]]} · ${TEMPS[cell[1]]} ` : ''}결빙 {c?.ice ?? 0}건 / 관측 {c?.n ?? 0}건</small>
+            <ul>{ICE_ROWS.map(([label], k) => <li key={label}><span>{label}</span><b>{mine[k].ice}건</b><small>n={mine[k].n}</small></li>)}</ul>
+          </section>
+        )
+      })()}
       {!wx && shown.filter(cardShown).map((r) => {
         const c = cardPos(r)
         const head = (
@@ -576,7 +625,7 @@ export default function Fusion() {
           </div>
         ))}
         <div className="fcond__actions">
-          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCell(null); setBar(null) }}>초기화</button>
+          <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCell(null); setBar(null); setPin(null) }}>초기화</button>
           <button className="btn btn--primary" onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
         </div>
         </div>
@@ -612,7 +661,7 @@ export default function Fusion() {
                     <span className="wxbars__bar">
                       <i style={{ width: `${(count / iceMax) * 100}%`, background: etc ? '#d0d5dd' : '#3b82f6' }} />
                     </span>
-                    <b>{count}</b>
+                    <b>{count.toLocaleString()}</b>
                   </div>
                 </button>
                 )
