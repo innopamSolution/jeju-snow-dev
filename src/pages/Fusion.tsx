@@ -593,7 +593,7 @@ export default function Fusion() {
         <div className="fcond__row">
         <div className="fcond__field fcond__field--period">
           <small>기간</small>
-          <DateRange from={period[0]} to={period[1]} onChange={(f, t) => setPeriod([f, t])} validate={checkPeriod} live presets={[]} />
+          <DateRange from={period[0]} to={period[1]} onChange={(f, t) => setPeriod([f, t])} validate={checkPeriod} live presets={[]} yearPresets={[1, 2, 3]} />
         </div>
         {FILTERS.map(([label, options], i) => (
           <div key={label} className="fcond__field">

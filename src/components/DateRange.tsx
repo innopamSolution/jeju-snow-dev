@@ -11,6 +11,13 @@ function defaultRangeCheck(f: string, t: string): RangeError | null {
   if ((new Date(t).getTime() - new Date(f).getTime()) / 86400000 > 366) return { field: 'both', message: '분석 기간은 최대 1년입니다.' }
   return null
 }
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+// 최근 N년 — 오늘을 종료일로 하는 꼭 N년 (예: 오늘 2026-12-24 → 1년 = 2025-12-25 ~ 2026-12-24)
+function lastYears(n: number): [string, string] {
+  const now = new Date()
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  return [iso(new Date(next.getFullYear() - n, next.getMonth(), next.getDate())), iso(now)]
+}
 interface DateRangeProps {
   from: string
   to: string
@@ -18,10 +25,11 @@ interface DateRangeProps {
   validate?: (from: string, to: string) => RangeError | null
   live?: boolean // true: 고르는 즉시 검수해 오류 칸을 빨갛게 하고 [적용]을 막는다. false: [적용]을 누를 때 검수
   presets?: number[] // 「최근 N일」 단추. 빈 배열이면 없음
+  yearPresets?: number[] // 「최근 N년」 단추 — 종료일도 오늘로 바꾼다
   note?: string // 창 아래 안내 한 줄
   width?: number | string
 }
-export default function DateRange({ from, to, onChange, validate = defaultRangeCheck, live = false, presets = [7, 30, 90], note, width = 290 }: DateRangeProps) {
+export default function DateRange({ from, to, onChange, validate = defaultRangeCheck, live = false, presets = [7, 30, 90], yearPresets = [], note, width = 290 }: DateRangeProps) {
   const [open, setOpen] = useState(false)
   const [f, setF] = useState(from)
   const [t, setT] = useState(to)
@@ -65,6 +73,15 @@ export default function DateRange({ from, to, onChange, validate = defaultRangeC
               {presets.map((n) => (
                 <button key={n} type="button" onClick={() => preset(n)}>최근 {n}일</button>
               ))}
+            </div>
+          )}
+          {yearPresets.length > 0 && (
+            <div className="label-tabs label-tabs--sm daterange__presets">
+              {yearPresets.map((n) => {
+                const [yf, yt] = lastYears(n)
+                const on = f === yf && t === yt
+                return <button key={n} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => { setF(yf); setT(yt); setShown(null) }}>최근 {n}년</button>
+              })}
             </div>
           )}
           {err ? <p className="daterange__err" role="alert">⚠ {err.message}</p> : note && <p className="daterange__note">{note}</p>}
