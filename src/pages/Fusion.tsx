@@ -15,8 +15,7 @@ import { A } from '../assets'
 import Icon from '../components/Icon'
 import { JEJU_CENTER, ROUTES, SEGMENTS_GEO } from '../data/geo'
 import type { LonLat } from '../data/geo'
-import { allObs, allWorks, byLink, condOf, ICE_LINKS, JURS, PRECIP, rateOf, summarize, TEMPS, UNITS } from '../data/fusionObs'
-import type { Unit } from '../data/fusionObs'
+import { allObs, allWorks, byLink, condOf, ICE_LINKS, PRECIP, rateOf, summarize, TEMPS, UNITS } from '../data/fusionObs'
 import { createBaseLayers } from '../map/basemap'
 import { fromLonLat, useOlMap } from '../map/useOlMap'
 import { BP, useMedia } from '../useMedia'
@@ -290,14 +289,16 @@ const FILTERS: [label: string, options: string[]][] = [
 // 차량 시동·이동 시각은 받을 수 있는 데이터가 없어 나누지 않는다
 // 대응시간 = 착수 + 작업 = 기준 시각 → 작업 종료 (12/23 확정). 노선 비교는 km당 대응시간(대응시간 ÷ 제설 대상 연장)으로 한다
 // 비교 단위 = 노선 × 관할(UNITS). 조회 기간의 작업 기록 평균이며, 지연 건은 취약구간 목록의 값을 그대로 쓴다. 작업이 없었던 누락 건은 뺀다
-type Resp = { u: Unit; start: number; work: number; count: number }
+// 조회한 관할 안에서 같은 노선은 한 줄로 합친다 — 연장 · 작업은 더하고, 착수는 연장으로 가중 평균
+type Resp = { road: string; km: number; start: number; work: number; count: number }
+const RANK_MAX = 8 // 순위 표시 개수
 const matchJur = (jur: string, f: string[]) => f[0] === '전체' || jur === f[0]
 const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
 const unitKey = (r: { route: string; jur: string }) => `${r.route}|${r.jur}`
 function responseOf(from: string, to: string, f: string[]): Resp[] {
   const today = todayIso()
   const byCase = new Map(ROADS.map((r) => [`${isoOfRoad(r.date)}|${unitKey(r)}`, r]))
-  return UNITS.filter((u) => matchJur(u.jur, f)).flatMap((u) => {
+  const rows = UNITS.filter((u) => matchJur(u.jur, f)).flatMap((u): Resp[] => {
     const list = allWorks().filter((w) => w.key === u.key && w.date >= from && w.date <= to && w.date <= today).flatMap((w) => {
       const c = byCase.get(`${w.date}|${w.key}`)
       if (!c) return [[w.start, w.work]]
@@ -305,8 +306,16 @@ function responseOf(from: string, to: string, f: string[]): Resp[] {
     })
     if (!list.length) return []
     const avg = (k: number) => Math.round(list.reduce((a, x) => a + x[k], 0) / list.length)
-    return [{ u, start: avg(0), work: avg(1), count: list.length }]
+    return [{ road: u.road, km: u.km, start: avg(0), work: avg(1), count: list.length }]
   })
+  const byRoad = new Map<string, Resp>()
+  rows.forEach((x) => {
+    const m = byRoad.get(x.road)
+    if (!m) { byRoad.set(x.road, x); return }
+    const km = Math.round((m.km + x.km) * 10) / 10
+    byRoad.set(x.road, { road: x.road, km, start: Math.round((m.start * m.km + x.start * x.km) / (m.km + x.km)), work: m.work + x.work, count: m.count + x.count })
+  })
+  return [...byRoad.values()]
 }
 // 구간 색 — 착수(기다린 시간)는 옅게, 작업은 진하게
 const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
@@ -315,7 +324,7 @@ const STAGES: [label: string, from: string, to: string, bg: string, fg: string][
 ]
 // 순위 기준 — 기본은 km당 대응시간. 착수만 따로 보려면 착수 빠른 순
 const RANK_BY = [
-  { key: 'perKm', label: 'km당 대응시간 빠른 순', value: (r: Resp) => (r.start + r.work) / r.u.km },
+  { key: 'perKm', label: 'km당 대응시간 빠른 순', value: (r: Resp) => (r.start + r.work) / r.km },
   { key: 'start', label: '착수 빠른 순', value: (r: Resp) => r.start },
 ] as const
 type FusionRoad = (typeof ROADS)[number]
@@ -353,10 +362,11 @@ export default function Fusion() {
   const shownKey = shown.map((r) => r.id).join(',')
   const selRoad = shown.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
-  const response = useMemo(() => responseOf(applied[0], applied[1], appliedF), [applied, appliedF])
-  const rankScale = Math.max(5, Math.ceil(Math.max(0, ...response.map((r) => (r.start + r.work) / r.u.km)))) // 막대 전체 폭(km당 분)
+  const responseAll = useMemo(() => responseOf(applied[0], applied[1], appliedF), [applied, appliedF])
+  const response = [...responseAll].sort((a, b) => rankValue(a) - rankValue(b)).slice(0, RANK_MAX)
+  const rankScale = Math.max(5, Math.ceil(Math.max(0, ...response.map((r) => (r.start + r.work) / r.km)))) // 막대 전체 폭(km당 분)
   const rankTicks = Array.from({ length: rankScale + 1 }, (_, i) => i)
-  const rankGroups = JURS.map((jur) => ({ jur, rows: response.filter((r) => r.u.jur === jur).sort((a, b) => rankValue(a) - rankValue(b)) })).filter((g) => g.rows.length)
+
   // 선택 건 운행 궤적 레이어 (목록·마커로 고르면 채운다)
   const trackSrc = useRef(new VectorSource())
   // 노선 강조 — 조회 조건에 맞는 건의 노선만 핀 색으로 (style 함수가 ref 를 읽고, 조건이 바뀌면 다시 그린다)
@@ -819,35 +829,30 @@ export default function Fusion() {
                 </span>
                 <span>km당 대응(분)</span>
               </div>
-              {rankGroups.map(({ jur, rows }) => (
-                <div key={jur} className="rank__group">
-                  <p className="rank__jur"><b>{jur}</b><span>노선 {rows.length}개 · 평균 {(rows.reduce((a, r) => a + r.start + r.work, 0) / rows.reduce((a, r) => a + r.u.km, 0)).toFixed(1)}분/km</span></p>
-                  {rows.map((r, i) => {
-                    const { u, start, work, count } = r
-                    // 막대 = km당 착수 + km당 작업 (합 = km당 대응시간)
-                    const sK = start / u.km, wK = work / u.km, perKm = sK + wK
-                    const pct = (m: number) => `${(m / rankScale) * 100}%`
-                    return (
-                      <div key={u.key} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${u.road}(${jur}) ${u.km}km · 작업 ${count}건 평균 · km당 대응시간 ${perKm.toFixed(1)}분 = 대응시간 ${start + work}분(착수 ${start}분 + 작업 ${work}분) ÷ ${u.km}km`}>
-                        <span className="rank-row__name">
-                          <b>{u.road}</b>
-                          <small>{u.km.toFixed(1)}km · {count}건</small>
-                        </span>
-                        <span className="rank-row__bar">
-                          {rankTicks.slice(1, -1).map((m) => <i key={m} className="grid" style={{ left: pct(m) }} />)}
-                          <i style={{ left: 0, width: pct(sK), background: STAGES[0][3], color: STAGES[0][4] }}>{sK >= 0.6 ? sK.toFixed(1) : ''}</i>
-                          <i style={{ left: pct(sK), width: pct(wK), background: STAGES[1][3], color: STAGES[1][4] }}>{wK.toFixed(1)}</i>
-                        </span>
-                        <span className="rank-row__val">
-                          {/* 결과 = 대응시간(착수 + 작업). 아래 줄은 정렬 기준에 맞춰 보조값 */}
-                          <b>{perKm.toFixed(1)}<small>분/km</small></b>
-                          <small>{rankBy === 'start' ? `착수 ${start}분` : `대응 ${durText(start + work)}`}</small>
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              ))}
+              {response.map((r, i) => {
+                const { road, km, start, work, count } = r
+                // 막대 = km당 착수 + km당 작업 (합 = km당 대응시간)
+                const sK = start / km, wK = work / km, perKm = sK + wK
+                const pct = (m: number) => `${(m / rankScale) * 100}%`
+                return (
+                  <div key={road} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${road} ${km}km · 작업 ${count}건 평균 · km당 대응시간 ${perKm.toFixed(1)}분 = 대응시간 ${start + work}분(착수 ${start}분 + 작업 ${work}분) ÷ ${km}km`}>
+                    <span className="rank-row__name">
+                      <b>{road}</b>
+                      <small>{km.toFixed(1)}km</small>
+                    </span>
+                    <span className="rank-row__bar">
+                      {rankTicks.slice(1, -1).map((m) => <i key={m} className="grid" style={{ left: pct(m) }} />)}
+                      <i style={{ left: 0, width: pct(sK), background: STAGES[0][3], color: STAGES[0][4] }}>{sK >= 0.6 ? sK.toFixed(1) : ''}</i>
+                      <i style={{ left: pct(sK), width: pct(wK), background: STAGES[1][3], color: STAGES[1][4] }}>{wK.toFixed(1)}</i>
+                    </span>
+                    <span className="rank-row__val">
+                      {/* 결과 = 대응시간(착수 + 작업). 아래 줄은 정렬 기준에 맞춰 보조값 */}
+                      <b>{perKm.toFixed(1)}<small>분/km</small></b>
+                      <small>{rankBy === 'start' ? `착수 ${start}분` : `대응 ${durText(start + work)}`}</small>
+                    </span>
+                  </div>
+                )
+              })}
               {response.length === 0 && <p className="fside__empty">조회 조건에 맞는 제설 작업 기록이 없습니다.</p>}
             </div>
             <hr className="fside__hr" />
@@ -875,7 +880,7 @@ export default function Fusion() {
                         <th scope="row">
                           <button type="button" aria-pressed={sel === r.id}>
                             <i style={{ background: r.pin.color }}>{noOf(r)}</i>
-                            <span><b>{road}</b><small>{place} · {r.jur}</small></span>
+                            <span><b>{road}</b><small>{place}</small></span>
                           </button>
                         </th>
                         <td><em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em></td>

@@ -157,7 +157,6 @@ export const rateOf = (c: Cell) => (c.n ? Math.round((c.ice / c.n) * 100) : 0)
 
 // 제설 대응 단위 — 노선 × 관할. 같은 노선도 관할마다 따로 작업한다(예: 1100도로 = 도청 · 서귀포시). 연장은 노선.shp 실제 길이
 // 서귀포시 관할은 노선명이 없는 구간이 많아 행정동으로 묶는다
-export const JURS = ['도청', '제주시', '서귀포시']
 export type Unit = { key: string; road: string; jur: string; km: number; links: IceLink[]; start: number; perKm: number }
 const UNIT_DEFS: [road: string, jur: string, start: number, perKm: number][] = [ // start = 평소 착수(분), perKm = km당 작업(분) — 목업
   ['1100도로', '도청', 18, 2.5], ['5·16도로', '도청', 22, 2.6], ['평화로', '도청', 20, 2.3], ['번영로', '도청', 24, 2.6],
