@@ -239,7 +239,6 @@ const summaryRows = ({ conds, total, matrix }: ReturnType<typeof summarize>): [i
 }
 const FILTERS: [label: string, options: string[]][] = [
   ['관할', ['전체', '도청', '제주시', '서귀포시']],
-  ['노선', ['전체 노선', '1100도로', '5·16도로', '평화로', '번영로', '비자림로', '산록도로', '남조로']],
 ]
 
 // 제설 대응시간 분석 — 분석 기간 작업 평균
@@ -255,8 +254,8 @@ const RESPONSE: [name: string, km: number, start: number, work: number][] = [
 const ROUTE_JUR: Record<string, string> = {
   '1100도로': '도청', '5·16도로': '도청', 평화로: '제주시', 번영로: '제주시', 비자림로: '제주시', 산록도로: '서귀포시', 일주동로: '서귀포시', 남조로: '서귀포시',
 }
-// [조회] 조건에 맞는지 — 관할 · 노선 (기간은 건마다 날짜로 따로 본다)
-const matchRoute = (route: string, f: string[]) => (f[0] === '전체' || ROUTE_JUR[route] === f[0]) && (f[1] === '전체 노선' || route === f[1])
+// [조회] 조건에 맞는지 — 관할 (기간은 건마다 날짜로 따로 본다)
+const matchRoute = (route: string, f: string[]) => f[0] === '전체' || ROUTE_JUR[route] === f[0]
 const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
 // 구간 색 — 착수(기다린 시간)는 옅게, 작업은 진하게
 const STAGES: [label: string, from: string, to: string, bg: string, fg: string][] = [
@@ -283,8 +282,8 @@ export default function Fusion() {
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
   const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 목록·지도·대응시간에 적용
-  const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할 · 노선
-  // 기상 탭 — 조회한 기간 · 관할 · 노선의 관측 기록(오늘까지)에서 패널 집계와 지도를 함께 계산한다
+  const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할
+  // 기상 탭 — 조회한 기간 · 관할의 관측 기록(오늘까지)에서 패널 집계와 지도를 함께 계산한다
   const queryKey = [...applied, ...appliedF].join('|')
   const { obs, stat } = useMemo(() => {
     const today = todayIso()
@@ -296,7 +295,7 @@ export default function Fusion() {
   const segStat = bySegment(obs, bar, cell)
   const iceRows = ICE_SEGS.flatMap((g) => { const c = segStat.get(g.id); return c ? [{ g, c, rate: rateOf(c) }] : [] }).sort((a, b) => b.rate - a.rate)
   const iceKey = `${wx}|${bar}|${cell?.join('-')}|${queryKey}`
-  // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할 · 노선
+  // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할
   const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchRoute(r.route, appliedF) })
   const shownKey = shown.map((r) => r.id).join(',')
   const selRoad = shown.find((r) => r.id === sel)
