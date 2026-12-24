@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Dropdown } from '../components/Controls'
-import DateRange from '../components/DateRange'
+import { CalendarField, Dropdown } from '../components/Controls'
 import type { RangeError } from '../components/DateRange'
 import type { LayoutContext } from '../components/Layout'
 import Feature from 'ol/Feature.js'
@@ -244,9 +243,14 @@ const DEFAULT_PERIOD: [from: string, to: string] = ['2026-11-15', '2027-03-15']
 // 조회 기간 길이 제한 없음 — 기간이 길수록 칸마다 표본이 늘어 발생률이 안정된다. 속도는 일 단위 사전 집계를 전제로 한다
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const todayIso = () => isoOf(new Date())
+// 최근 N년 — 오늘을 종료일로 하는 꼭 N년 (예: 오늘 2026-12-24 → 1년 = 2025-12-25 ~ 2026-12-24)
+function lastYears(n: number): [from: string, to: string] {
+  const now = new Date()
+  return [isoOf(new Date(now.getFullYear() - n, now.getMonth(), now.getDate() + 1)), isoOf(now)]
+}
 // YYYY-MM-DD 이고 실제 있는 날짜인지 (2027-02-30 같은 날짜는 Date 가 다음 달로 넘기므로 되돌려 비교)
 const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && isoOf(new Date(`${s}T00:00:00`)) === s
-// 기간 입력 검수 — 오류가 여러 개면 E1 → E3 순서로 첫 번째 하나만 돌려준다. 기간 선택 창에서 오류 칸을 빨갛게 하고 [적용]을 막는다
+// 기간 입력 검수 — 오류가 여러 개면 E1 → E3 순서로 첫 번째 하나만 돌려준다. 오류 칸을 빨갛게 하고 [조회]를 막는다
 function checkPeriod(from: string, to: string): RangeError | null {
   if (!from || !to) return { field: !from && !to ? 'both' : !from ? 'from' : 'to', message: '시작일과 종료일을 모두 입력하세요.' } // E1
   if (!isValidDate(from)) return { field: 'from', message: '올바른 날짜를 입력하세요. (예: 2026-11-15)' } // E2
@@ -339,6 +343,7 @@ export default function Fusion() {
   const wx = tab === 'weather'
   const [filters, setFilters] = useState(() => FILTERS.map(([, o]) => o[0]))
   const [period, setPeriod] = useState<[string, string]>(DEFAULT_PERIOD) // 기간 칸에 고른 기간
+  const periodErr = checkPeriod(period[0], period[1])
   const [applied, setApplied] = useState<[string, string]>(DEFAULT_PERIOD) // [조회]로 적용한 기간 — 목록·지도·대응시간에 적용
   const [appliedF, setAppliedF] = useState(() => FILTERS.map(([, o]) => o[0])) // [조회]로 적용한 관할
   // 기상 탭 — 조회한 기간 · 관할의 관측 기록(오늘까지)에서 패널 집계와 지도를 함께 계산한다
@@ -466,7 +471,7 @@ export default function Fusion() {
     }
   }, [wx, mapRef])
   const stacked = useMedia(BP.tablet) // 태블릿·모바일: 지도 위, 분석 패널 아래로 쌓음
-  // 데스크톱에서 분석 조건 카드는 지도 위에 떠 있고, 화면이 좁으면 줄바꿈돼 높이가 바뀐다 — 그 높이만큼 지도 맞춤·카드 영역을 내린다
+  // 데스크톱에서 분석 조건 카드는 지도 왼쪽 위에 떠 있다 — 그 높이만큼 고른 건의 상세 카드를 아래에 놓는다
   const condRef = useRef<HTMLElement>(null)
   const [condH, setCondH] = useState(92)
   useEffect(() => {
@@ -486,18 +491,18 @@ export default function Fusion() {
       if (pick) {
         // 고른 건 — 운행 궤적과 대상 구간이 다 보이게 확대. 왼쪽 위 상세 카드 자리는 비운다
         const pts = pick.track.flatMap((t) => routeSlice(pick.route, segGeo(pick.seg), t.a, t.b)).concat([segGeo(pick.seg)])
-        map.getView().fit(boundingExtent(pts.map((c) => fromLonLat(c))), { padding: stacked ? [SEL_H + 40, 40, 60, 40] : [condH + 60, 480, 80, SEL_W + 80], maxZoom: 14, duration: 400 })
+        map.getView().fit(boundingExtent(pts.map((c) => fromLonLat(c))), { padding: stacked ? [SEL_H + 40, 40, 60, 40] : [60, 480, 80, SEL_W + 80], maxZoom: 14, duration: 400 })
         return
       }
       const all = ROUTES.flatMap((r) => r.coords).concat([[126.18, 33.3], [126.93, 33.45]])
-      map.getView().fit(boundingExtent(all.map((c) => fromLonLat(c))), { padding: stacked ? [40, 30, 30, 30] : [condH + 40, 470, 50, 40] })
+      map.getView().fit(boundingExtent(all.map((c) => fromLonLat(c))), { padding: stacked ? [40, 30, 30, 30] : [40, 470, 50, 40] })
     }
     fit()
     let t = 0
     const onResize = () => { clearTimeout(t); t = setTimeout(fit, 150) }
     window.addEventListener('resize', onResize)
     return () => { clearTimeout(t); window.removeEventListener('resize', onResize) }
-  }, [stacked, mapRef, condH, sel])
+  }, [stacked, mapRef, sel])
   // 고른 건의 운행 궤적 — 살포한 구간은 진한 실선, 이동·살포 없이 지난 구간은 점선, 구간마다 차량 · 시각 꼬리표
   useEffect(() => {
     const src = trackSrc.current
@@ -539,9 +544,9 @@ export default function Fusion() {
   const hOf = (id: number) => (sel === id ? SEL_H : CARD_H)
   const GAP = 10
   const [mw, mh] = sizeOf() ?? [1246, 919]
-  // 데스크톱: 위 조회 조건 카드(높이 condH)와 오른쪽 분석 패널(426px)을 피하고, 아래는 저작권 표기·축척 막대(약 40px)를 비운다
+  // 데스크톱: 오른쪽 분석 패널(426px)을 피하고, 아래는 저작권 표기·축척 막대(약 40px)를 비운다
   const BOTTOM = 44
-  const bounds = stacked ? { top: GAP, right: mw - GAP, bottom: mh - BOTTOM } : { top: 16 + condH + GAP, right: mw - 426 - GAP, bottom: mh - BOTTOM }
+  const bounds = stacked ? { top: GAP, right: mw - GAP, bottom: mh - BOTTOM } : { top: 16, right: mw - 426 - GAP, bottom: mh - BOTTOM }
   // 지도 보이는 영역이 좁으면 선택한 구간 카드만 표시
   const compact = bounds.right < 700 || bounds.bottom - bounds.top < 320
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -557,16 +562,17 @@ export default function Fusion() {
   type Box = { left: number; top: number; w: number; h: number }
   const overlaps = (a: Box, b: Box) => a.left < b.left + b.w + 6 && b.left < a.left + a.w + 6 && a.top < b.top + b.h + 6 && b.top < a.top + a.h + 6
   const placed = new Map<number, Box>()
+  const condBox: Box | null = stacked ? null : { left: 24, top: 16, w: 320, h: condH } // 왼쪽 위 조회 조건 카드 자리 — 구간 카드가 겹치지 않게
   ;[...shown].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : a.id - b.id)).forEach((r) => {
     // 고른 건이 있으면 그 카드만 — 지도 왼쪽 위에 고정해 궤적을 가리지 않는다
     if (sel != null && sel !== r.id) return
-    if (sel === r.id) { placed.set(r.id, { left: stacked ? GAP : 24, top: bounds.top, w: SEL_W, h: SEL_H }); return }
+    if (sel === r.id) { placed.set(r.id, { left: stacked ? GAP : 24, top: condBox ? condBox.top + condBox.h + GAP : bounds.top, w: SEL_W, h: SEL_H }); return }
     if (compact && sel !== r.id) return
     const flip = r.card.dy > 0 ? -hOf(r.id) - 24 : 24 // 마커 아래 ↔ 위
     const tries = [place(r, r.card.dy), place(r, flip)]
     // 다른 구간의 핀을 가리지 않게 핀 자리도 피한다
     const pinBoxes = shown.filter((o) => o.id !== r.id).map((o) => { const q = px(o); return { left: q[0] - 12, top: q[1] - 12, w: 24, h: 24 } })
-    const ok = tries.find((c) => [...placed.values()].every((q) => !overlaps(c, q)) && pinBoxes.every((q) => !overlaps(c, q)))
+    const ok = tries.find((c) => (!condBox || !overlaps(c, condBox)) && [...placed.values()].every((q) => !overlaps(c, q)) && pinBoxes.every((q) => !overlaps(c, q)))
     if (ok || sel === r.id) placed.set(r.id, ok ?? tries[0])
   })
   const cardShown = (r: FusionRoad) => placed.has(r.id)
@@ -684,7 +690,21 @@ export default function Fusion() {
         <div className="fcond__row">
         <div className="fcond__field fcond__field--period">
           <small>기간</small>
-          <DateRange from={period[0]} to={period[1]} onChange={(f, t) => setPeriod([f, t])} validate={checkPeriod} live presets={[]} yearPresets={[1, 2, 3]} />
+          <div className="fcond__period">
+            <div className="fcond__dates">
+              <CalendarField value={period[0]} onChange={(v) => setPeriod([v, period[1]])} label="시작일" width="100%" invalid={periodErr?.field === 'from' || periodErr?.field === 'both'} />
+              <span>~</span>
+              <CalendarField value={period[1]} onChange={(v) => setPeriod([period[0], v])} label="종료일" width="100%" invalid={periodErr?.field === 'to' || periodErr?.field === 'both'} />
+            </div>
+            <div className="label-tabs label-tabs--sm fcond__years">
+              {[1, 2, 3].map((n) => {
+                const [yf, yt] = lastYears(n)
+                const on = period[0] === yf && period[1] === yt
+                return <button key={n} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => setPeriod([yf, yt])}>최근 {n}년</button>
+              })}
+            </div>
+            {periodErr && <p className="fcond__err" role="alert">{periodErr.message}</p>}
+          </div>
         </div>
         {FILTERS.map(([label, options], i) => (
           <div key={label} className="fcond__field">
@@ -694,7 +714,7 @@ export default function Fusion() {
         ))}
         <div className="fcond__actions">
           <button className="btn btn--gray" onClick={() => { setFilters(FILTERS.map(([, o]) => o[0])); setAppliedF(FILTERS.map(([, o]) => o[0])); setPeriod(DEFAULT_PERIOD); setApplied(DEFAULT_PERIOD); setCell(null); setBar(null); setPin(null) }}>초기화</button>
-          <button className="btn btn--primary" onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
+          <button className="btn btn--primary" disabled={!!periodErr} onClick={() => { setApplied(period); setAppliedF(filters); setToast?.('조회 조건을 적용했습니다 (목업 데이터).') }}>조회</button>
         </div>
         </div>
       </section>
