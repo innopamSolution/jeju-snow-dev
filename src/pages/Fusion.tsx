@@ -269,7 +269,7 @@ const ICE_ROWS: [label: string, rule: string, etc?: boolean][] = [
 const PRECIP_OBS = ['', '강수량 관측', '적설량 관측']
 const MIN_N = 30 // 표본이 이보다 적으면 '표본 부족'
 // 발생률 5단계 — 표의 칸과 지도의 노선 구간이 같은 구간 · 같은 색을 쓴다. 등급 이름 없이 진하기로만 구분
-const RATE_STEPS: [min: number, label: string, color: string, fg: string][] = [[40, '40~', '#172b7a', '#fff'], [30, '30~39', '#1d4fd7', '#fff'], [20, '20~29', '#4b8df8', '#fff'], [10, '10~19', '#8fbcfb', '#101828'], [0, '0~9', '#c9defe', '#101828']]
+const RATE_STEPS: [min: number, label: string, color: string, fg: string][] = [[40, '40~', '#1e3a8a', '#fff'], [30, '30~39', '#1d4ed8', '#fff'], [20, '20~29', '#3b82f6', '#101828'], [10, '10~19', '#93c5fd', '#101828'], [0, '0~9', '#bfdbfe', '#101828']]
 const stepOf = (v: number) => RATE_STEPS.find(([min]) => v >= min)! // 발생률은 0 이상이라 마지막 칸(0)에서 반드시 걸린다
 const FEW = '#98a2b3' // 표본 부족 — 표 · 지도 모두 발생률 색을 쓰지 않는다
 const TOP_LABELS = 10 // 지도에 이름을 적는 상위 구간 수 — 나머지는 마우스를 올리거나 눌러서 본다
@@ -692,9 +692,9 @@ export default function Fusion() {
           <small>기간</small>
           <div className="fcond__period">
             <div className="fcond__dates">
-              <CalendarField value={period[0]} onChange={(v) => setPeriod([v, period[1]])} label="시작일" width="100%" invalid={periodErr?.field === 'from' || periodErr?.field === 'both'} />
+              <CalendarField value={period[0]} onChange={(v) => setPeriod([v, period[1]])} label="시작일" width="100%" focusable invalid={periodErr?.field === 'from' || periodErr?.field === 'both'} />
               <span>~</span>
-              <CalendarField value={period[1]} onChange={(v) => setPeriod([period[0], v])} label="종료일" width="100%" invalid={periodErr?.field === 'to' || periodErr?.field === 'both'} />
+              <CalendarField value={period[1]} onChange={(v) => setPeriod([period[0], v])} label="종료일" width="100%" focusable invalid={periodErr?.field === 'to' || periodErr?.field === 'both'} />
             </div>
             <div className="label-tabs label-tabs--sm fcond__years">
               {[1, 2, 3].map((n) => {

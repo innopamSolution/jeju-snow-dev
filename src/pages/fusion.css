@@ -163,7 +163,7 @@
 .fcond__dates > span { flex: none; color: #667085; }
 .fcond__dates > .calendar { flex: 1; }
 .fcond__years { display: flex; gap: 6px; }
-.fcond__years button { flex: 1; min-width: 0; height: 26px; min-height: 26px; padding: 0; font-size: 12px; border-color: var(--g200); color: var(--g700); }
+.fcond__years button { flex: 1; min-width: 0; height: 30px; min-height: 30px; padding: 0; font-size: 12px; border-color: var(--g200); color: var(--g700); }
 .fcond__years button.on { border-color: var(--navy); color: #111; }
 .fcond__err { margin: 0; font-size: 12px; line-height: 1.4; color: var(--danger); }
 .fcond__hint { margin: 0; font-size: 12px; line-height: 1.4; color: #777; }
@@ -192,11 +192,13 @@
   .fcond__field.fcond__field--period { align-items: flex-start; }
   .fcond__field--period > small { line-height: 34px; }
   .fcond__field > .fcond__period, .fcond__field > .dropdown { flex: 1; min-width: 0; }
-  .fcond__field .calendar, .fcond__field .dropdown { height: 34px; min-height: 34px; padding: 0 8px 0 10px; font-size: 13px; }
-  .fcond__field .calendar > .icon, .fcond__field .dropdown > .icon { width: 16px; height: 16px; flex: none; }
-  .fcond__field .calendar { padding: 0 6px 0 8px; gap: 2px; font-size: 12.5px; }
-  .fcond__actions { width: 100%; height: 34px; margin: 0; }
-  .fcond__actions .btn { flex: 1; min-width: 0; height: 34px; min-height: 34px; }
+  /* 라이브러리 Small — 높이 34 · 글자 12 */
+  .fcond__field .calendar, .fcond__field .dropdown { height: 34px; font-size: 12px; }
+  .fcond__field .dropdown { padding: 0 9px 0 10px; }
+  .fcond__field .calendar { padding: 0 6px 0 8px; gap: 2px; }
+  .fcond__field .dropdown__list li { font-size: 12px; }
+  .fcond__actions { width: 100%; height: auto; margin: 0; } /* 버튼은 라이브러리 Medium 38 그대로 */
+  .fcond__actions .btn { flex: 1; min-width: 0; }
 }
 
 /* ── 우측 분석 패널 (890:31141 · 898:31786) — 380px 패널을 1.12배 확대 ─── */
@@ -308,7 +310,7 @@ button.wxbars__item.on { background: #e7f1ff; }
 .ice-legend { flex-wrap: wrap; row-gap: 4px; max-width: calc(100% - 180px); } /* 축척 막대를 가리지 않게 */
 @media (min-width: 1280px) { .ice-legend { max-width: calc(100% - 426px - 32px); } } /* 오른쪽 분석 패널에 가리지 않게 줄바꿈 */
 .ice-legend i.few { height: 0; border-top: 2.5px dashed #98a2b3; border-radius: 0; }
-.ice-legend .cond { color: #475467; padding-right: 8px; border-right: 1px solid #e4e7ec; }
+.ice-legend .cond { color: var(--g700); padding-right: 8px; border-right: 1px solid #e4e7ec; }
 .ice-legend i.none { height: 1.5px; background: rgba(102, 112, 133, .7); }
 /* 기상 탭 지도 — 노선 구간 상세 */
 .fcard--link { padding: 10px 12px; }
@@ -318,3 +320,5 @@ button.wxbars__item.on { background: #e7f1ff; }
 .fcard--link ul { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
 .fcard--link li { display: grid; grid-template-columns: 1fr auto 44px; gap: 8px; font-size: 11px; color: #222; }
 .fcard--link li small { color: #667085; text-align: right; }
+/* 모바일 — 고른 조건 글자가 범례 카드 밖으로 넘치지 않게 줄바꿈 */
+@media (max-width: 767px) { .ice-legend .cond { white-space: normal; padding-right: 0; border-right: 0; } }
