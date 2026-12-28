@@ -185,7 +185,7 @@
 }
 /* 데스크톱 — 지도를 덜 가리게 왼쪽 위 작은 카드에 기간 / 관할 / 초기화·조회를 쌓는다. 라벨은 칸 위 (Figma 1282:26140) */
 @media (min-width: 1280px) {
-  .fcond { right: auto; width: 322px; padding: 13px; }
+  .fcond { right: auto; width: 288px; padding: 13px; }
   .fcond__row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
   .fcond__field, .fcond__field:first-child { flex: none; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; max-width: none; }
   .fcond__field small { line-height: 17px; color: #667085; }
