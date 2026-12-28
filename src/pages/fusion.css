@@ -183,15 +183,13 @@
   .fcond__row { align-items: flex-start; }
   .fcond__actions { margin-top: 18px; }
 }
-/* 데스크톱 — 지도를 덜 가리게 왼쪽 위 작은 카드에 기간 / 관할 / 초기화·조회 세 줄로 쌓는다 */
+/* 데스크톱 — 지도를 덜 가리게 왼쪽 위 작은 카드에 기간 / 관할 / 초기화·조회를 쌓는다. 라벨은 칸 위 (Figma 1282:26140) */
 @media (min-width: 1280px) {
-  .fcond { right: auto; width: 320px; padding: 12px; }
-  .fcond__row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
-  .fcond__field, .fcond__field:first-child { flex: none; flex-direction: row; align-items: center; gap: 10px; min-width: 0; max-width: none; }
-  .fcond__field small { flex: none; width: 24px; color: #667085; }
-  .fcond__field.fcond__field--period { align-items: flex-start; }
-  .fcond__field--period > small { line-height: 34px; }
-  .fcond__field > .fcond__period, .fcond__field > .dropdown { flex: 1; min-width: 0; }
+  .fcond { right: auto; width: 322px; padding: 13px; }
+  .fcond__row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+  .fcond__field, .fcond__field:first-child { flex: none; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; max-width: none; }
+  .fcond__field small { line-height: 17px; color: #667085; }
+  .fcond__dates { gap: 5px; }
   /* 라이브러리 Small — 높이 34 · 글자 12 */
   .fcond__field .calendar, .fcond__field .dropdown { height: 34px; font-size: 12px; }
   .fcond__field .dropdown { padding: 0 9px 0 10px; }
