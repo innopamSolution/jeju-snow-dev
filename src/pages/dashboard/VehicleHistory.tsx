@@ -5,14 +5,14 @@ import { A } from '../../assets'
 import Icon from '../../components/Icon'
 import { VEHICLE_STATUS } from '../../data/dashboard'
 import type { Vehicle } from '../../data/dashboard'
-import AddOrder from './AddOrder'
-import type { AddOrderItem } from './AddOrder'
-import { SECTIONS } from './WorkOrder'
+import AddOrder, { ADD_ORDER_TONE } from './AddOrder'
+import type { AddOrderItem, AddOrderStatus } from './AddOrder'
+import CancelOrder from './CancelOrder'
 import type { WorkOrderData } from './WorkOrder'
 import WorkLog, { TimelineList } from './WorkLog'
 import { pastWorkLog, workView } from './pastWork'
 import type { OnWorkView } from './pastWork'
-import WorkTimeline from './WorkTimeline'
+import WorkTimeline, { NOW, START, clock, workMarks } from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
 import { CLIP_SEC, currentWork, historyClips, removeHistoryClip, useWorkVideo } from './workVideoStore'
@@ -54,17 +54,37 @@ export function historyOf(vehicle: Vehicle) {
 // 작업 지시 없이 작업자가 제설을 시작한 차량 (목업)
 export const SELF_START = new Set(['3호차', '3666'])
 
-// 작업 단계 — Done=체크 · Current=4px 링 · Upcoming=회색 번호 · Off=비활성(지시 없음) (Figma Step Item)
-function Steps({ steps }: { steps: [label: string, sub: string, state: 'done' | 'current' | 'upcoming' | 'off'][] }) {
+// 지시 내용 — 추가 지시와 최초 지시를 최신순 한 목록으로. 최근 3건만 보이고, 더 있으면 맨 아래 버튼으로 펼친다
+const ORDER_SHOWN = 3
+function OrderList({ memo, at = clock(0), vehicle, addOrders, canceled, onCancel }: { memo?: string; at?: string; vehicle: string; addOrders: AddOrderItem[]; canceled: boolean; onCancel: () => void }) {
+  const [all, setAll] = useState(false)
+  const rows = workMarks(vehicle, addOrders)
+    .flatMap((m) => (m.kind === 'order' ? [{ id: m.id, first: false, at: m.at, text: m.note, status: m.status as AddOrderStatus | null }] : []))
+    .reverse()
+  if (memo != null) rows.push({ id: 'first', first: true, at: 0, text: memo, status: null })
+  if (rows.length === 0) return null
+  const rest = rows.length - ORDER_SHOWN
   return (
-    <div className="steps">
-      {steps.map(([label, sub, st], i) => (
-        <div key={label} className={`steps__item ${st}`}>
-          <span className="steps__dot">{st === 'done' ? <Icon name="check" size={10} /> : st === 'upcoming' ? i + 1 : st === 'off' ? '–' : null}</span>
-          <b>{label}</b>
-          <small>{sub}</small>
-        </div>
-      ))}
+    <div className={`vh__order${rest > 0 ? ' has-more' : ''}`}>
+      <div>
+        <b>지시 내용 <em>{rows.length}</em></b>
+        {memo != null && (canceled ? <span className="pbadge tone-red">지시 취소됨</span> : <button className="btn btn--outline" onClick={onCancel}>지시 취소</button>)}
+      </div>
+      <ul className="vh__orders">
+        {(all ? rows : rows.slice(0, ORDER_SHOWN)).map((o) => (
+          <li key={o.id}>
+            <span className={`wtl__chip ${o.first ? 'is-first' : 'ev-order'}`}>{o.first ? '최초' : '추가'}</span>
+            <time>{o.first ? at : clock(o.at)}</time>
+            <p>{o.text || '전달 메모 없음'}</p>
+            {o.status && <span className={`pbadge tone-${ADD_ORDER_TONE[o.status]}`}>{o.status}</span>}
+          </li>
+        ))}
+      </ul>
+      {rest > 0 && (
+        <button type="button" className="vh__more" onClick={() => setAll((v) => !v)} aria-expanded={all}>
+          {all ? '접기' : `이전 지시 ${rest}건`}<Icon name="chevron-down" size={14} />
+        </button>
+      )}
     </div>
   )
 }
@@ -73,20 +93,23 @@ interface VehicleHistoryProps {
   vehicle: Vehicle
   mode: 'work' | 'history' // work = 현재 작업만, history = 작업 이력만
   order?: WorkOrderData // 이 화면에서 보낸 작업 지시 (목업)
+  canceled: boolean // 제설 시작 후 지시를 취소함 — 차량에서 작업을 종료할 때까지 제설 중으로 본다 (목업)
   addOrders: AddOrderItem[] // 보낸 추가 지시, 최근 순 (목업)
   onBack: () => void
   onOrder: () => void
+  onCancelOrder: () => void
   onAddOrder: (text: string) => void
   onClipView?: OnClipView // 재생 중인 영상의 촬영 구간 → 지도
   onWorkView?: OnWorkView // 작업 이력에서 고른 작업의 경로·시작·종료·이벤트 → 지도
 }
-export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack, onOrder, onAddOrder, onClipView, onWorkView }: VehicleHistoryProps) {
+export default function VehicleHistory({ vehicle, mode, order, canceled, addOrders, onBack, onOrder, onCancelOrder, onAddOrder, onClipView, onWorkView }: VehicleHistoryProps) {
   const list = useMemo(() => historyOf(vehicle), [vehicle])
   const [open, setOpen] = useState<number | null>(null)
   const [playReq, setPlayReq] = useState<{ id: number; n: number } | null>(null) // 작업 진행 목록의 [재생 ›]
   const seed = useMemo(() => [...vehicle.name].reduce((h, c) => h + c.charCodeAt(0), 0), [vehicle.name])
   // 펼친 작업 → 지도에 작업 경로 · 시작 · 종료 · 이벤트 신고 지점 (접거나 화면을 떠나면 지운다)
   const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
+  const [canceling, setCanceling] = useState(false) // 지시 취소 확인 팝업
   const [big, setBig] = useState<{ title: string; video?: ClipVideo } | null>(null) // 크게 보기 제목 · 영상
   const videos = useWorkVideo()
   const openRow = mode === 'history' ? list.find((w) => w.id === open && !(vehicle.status === 'working' && w.id === 0)) : undefined
@@ -105,8 +128,6 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
   const working = vehicle.status === 'working'
   const self = working && SELF_START.has(vehicle.name) // 지시 없이 제설 시작
   const st = VEHICLE_STATUS[vehicle.status]
-  const road = vehicle.info.split(' · ')[0]
-  const section = vehicle.name === '11호차' ? '1100도로 · 성판악 (K-12)' : (SECTIONS[road]?.[0] ?? road).replace(' ~ ', ' · ')
 
   return (
     <div className="vh">
@@ -123,25 +144,28 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
         <>
         {working ? (
           <div className="vh__now vh__now--work">
-            <div className="vh__now-top">
-              <b>진행 중인 작업</b>
-              <button className="btn btn--sm btn--blue-outline" onClick={() => setAdding(true)}><Icon name="plus" />지시 추가</button>
+            <div className="vh__hero">
+              <div className="vh__now-top">
+                <strong>진행 중인 작업</strong>
+                <button className="btn btn--sm btn--blue-outline" onClick={() => setAdding(true)}><Icon name="plus" />지시 추가</button>
+              </div>
+              {vehicle.delayed && <small>단말 수신 지연</small>}
+              <div className="vh__num"><span>작업 <b>{Math.floor((NOW - START) / 60)}</b>분째</span><span>이동 <b>2.1</b>km</span></div>
+              <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} self={self} />
             </div>
-            <strong>{section}</strong>
-            <small>작업자 김제설 · {vehicle.delayed ? '수신 지연 · ' : ''}진행 2.1 / 4.2km</small>
-            <Steps steps={[self ? ['지시', '지시 없음', 'off'] : ['지시', '14:20:08', 'done'], ['제설 시작', '14:32:05', 'done'], ['제설 종료', '진행 중 · 18분째', 'current']]} />
-            <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} self={self} />
-            {!self && <small className="vh__memo">전달 메모 : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>}
+            <OrderList memo={self ? undefined : '노면 결빙 구간이 많습니다. 제설제 살포 병행 바랍니다.'} vehicle={vehicle.name} addOrders={addOrders} canceled={canceled} onCancel={() => setCanceling(true)} />
             <WorkVideo vehicle={vehicle} onClipView={onClipView} onExpand={(c) => setBig({ title: `${vehicle.name} (${vehicle.type}) · 진행 중인 작업 · ${c.at} 작업 영상`, video: c.video })} />
           </div>
         ) : order ? (
           <div className="vh__now vh__now--work">
-            <div className="vh__now-top">
-              <b>지시한 작업</b>
-              <span className="pbadge tone-etc">{order.kind} · {order.priority}</span>
+            <div className="vh__hero">
+              <div className="vh__now-top">
+                <strong>지시한 작업</strong>
+                <span className="pbadge tone-etc">{order.priority}</span>
+              </div>
+              <div className="vh__num"><span>지시 <b>{order.at.slice(0, 5)}</b></span><span>제설 시작 대기 중</span></div>
             </div>
-            <Steps steps={[['지시', order.at, 'done'], [`${order.kind} 시작`, '대기 중', 'current'], [`${order.kind} 종료`, '-', 'upcoming']]} />
-            {order.memo && <small className="vh__memo">전달 메모 : {order.memo}</small>}
+            <OrderList memo={order.memo} at={order.at.slice(0, 5)} vehicle={vehicle.name} addOrders={addOrders} canceled={false} onCancel={() => setCanceling(true)} />
           </div>
         ) : (
           <div className="vh__now">
@@ -149,7 +173,8 @@ export default function VehicleHistory({ vehicle, mode, order, addOrders, onBack
             <button className="btn btn--primary" onClick={onOrder}>작업 지시</button>
           </div>
         )}
-          {working && <WorkLog vehicle={vehicle} section={section} addOrders={addOrders} self={self} />}
+          {working && <WorkLog vehicle={vehicle} addOrders={addOrders} self={self} canceled={canceled} />}
+          {canceling && <CancelOrder vehicle={vehicle.name} working={working} onClose={() => setCanceling(false)} onConfirm={() => { setCanceling(false); onCancelOrder() }} />}
         </>
       )}
 

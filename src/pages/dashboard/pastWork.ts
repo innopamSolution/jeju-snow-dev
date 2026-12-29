@@ -48,7 +48,7 @@ export function pastWorkLog(seed: number, w: PastWork, clips: Clip[], onPlay: (i
   const marks: { id: string; code: EventCode; at: string; t: number }[] = []
   if (ordered) {
     const wait = 300 + ((w.id * 97 + seed) % 420)
-    items.push({ id: 'order', kind: 'base', at: fmt(start - wait), sort: start - wait, title: '작업 지시', note: '관제 → 작업자 김제설' })
+    items.push({ id: 'order', kind: 'base', at: fmt(start - wait), sort: start - wait, title: '작업 지시' })
     items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: '제설 시작', note: `작업 지시 후 ${dur(wait)}` })
   } else {
     items.push({ id: 'start', kind: 'base', at: fmt(start), sort: start, title: snow ? '제설 시작' : '운행 시작', note: snow ? undefined : '제설 없이 이동' })

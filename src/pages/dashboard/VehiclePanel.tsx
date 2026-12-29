@@ -32,6 +32,7 @@ export default function VehiclePanel({ selected, onSelect, onClipView, onWorkVie
   const [ordering, setOrdering] = useState(false) // 작업 지시 양식
   const [orders, setOrders] = useState<Record<string, WorkOrderData>>({}) // 보낸 작업 지시 (목업)
   const [addOrders, setAddOrders] = useState<Record<string, AddOrderItem[]>>(sampleAddOrders) // 차량별 추가 지시, 최근 순 (목업)
+  const [canceled, setCanceled] = useState<Record<string, boolean>>({}) // 제설 시작 후 지시를 취소한 차량 (목업)
   const addSeq = useRef(0)
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const keepView = useRef(false) // 목록의 상태·이력 버튼으로 고른 차량이면 화면을 유지
@@ -88,11 +89,17 @@ export default function VehiclePanel({ selected, onSelect, onClipView, onWorkVie
         vehicle={vh}
         mode={mode}
         order={orders[vh.name]}
+        canceled={!!canceled[vh.name]}
         addOrders={addOrders[vh.name] ?? []}
         onClipView={onClipView}
         onWorkView={onWorkView}
         onBack={() => setHistory(null)}
         onOrder={() => setOrdering(true)}
+        onCancelOrder={() => {
+          if (vh.status === 'working') setCanceled((m) => ({ ...m, [vh.name]: true }))
+          else setOrders(({ [vh.name]: _, ...rest }) => rest)
+          setToast?.(`${vh.name}에 보낸 작업 지시를 취소했습니다 (목업).`)
+        }}
         onAddOrder={(text) => {
           const id = ++addSeq.current
           setAddOrders((m) => ({ ...m, [vh.name]: [{ id, text, status: '전송중' }, ...(m[vh.name] ?? [])] }))

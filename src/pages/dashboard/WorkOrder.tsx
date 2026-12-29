@@ -3,21 +3,10 @@ import { Radio } from '../../components/Controls'
 import Icon from '../../components/Icon'
 import type { Vehicle } from '../../data/dashboard'
 
-// UI-001-04-03 제설 작업 지시 — 작업 유형 · 우선순위 · 전달 메모 (12/23 대상 구간 선택 삭제)
-// 노선 구간 표시명 = [이름, 길이(km)] — 작업 이력·진행 중 작업 카드에서 씀
-export const SECTIONS: Record<string, [name: string, km: number]> = {
-  '1100도로': ['1100도로 ~ 성판악 (K-12)', 6.8],
-  평화로: ['평화로 ~ 어승생 (P-2)', 5.2],
-  '5·16도로': ['5·16도로 ~ 숲터널 (K-16-2)', 12.0],
-  번영로: ['번영로 ~ 봉개 (B-3)', 7.4],
-  산록도로: ['산록도로 ~ 관음사 (S-5)', 9.1],
-  비자림로: ['비자림로 ~ 교래 (J-4)', 8.3],
-  남조로: ['남조로 ~ 수망 (N-2)', 10.6],
-}
+// UI-001-04-03 제설 작업 지시 — 우선순위 · 전달 메모 (12/23 대상 구간 선택, 12/29 작업 유형 삭제)
 const MEMO_MAX = 200
 
 export interface WorkOrderData {
-  kind: string
   priority: string
   memo: string
   at: string // 지시 시각 HH:MM:SS
@@ -29,13 +18,11 @@ interface WorkOrderProps {
   onSend: (order: WorkOrderData) => void
 }
 export default function WorkOrder({ vehicle, onCancel, onSend }: WorkOrderProps) {
-  const [kind, setKind] = useState('제설')
   const [priority, setPriority] = useState('긴급')
   const [memo, setMemo] = useState('')
 
   const send = () =>
     onSend({
-      kind,
       priority,
       memo: memo.trim(),
       at: new Date().toTimeString().slice(0, 8),
@@ -56,18 +43,16 @@ export default function WorkOrder({ vehicle, onCancel, onSend }: WorkOrderProps)
       <div className="wo__body">
         <section className="wo__sec">
           <p className="section-title">작업 내용</p>
-          {([['작업 유형', ['제설', '순찰'], kind, setKind], ['우선순위', ['긴급', '일반'], priority, setPriority]] as const).map(([label, opts, val, set]) => (
-            <div key={label} className="wo__row" role="radiogroup" aria-label={label}>
-              <span>{label}</span>
-              {opts.map((o) => (
-                <label key={o} className="wo__radio">
-                  <input type="radio" className="sr-only" name={label} checked={val === o} onChange={() => set(o)} />
-                  <Radio checked={val === o} />
-                  {o}
-                </label>
-              ))}
-            </div>
-          ))}
+          <div className="wo__row" role="radiogroup" aria-label="우선순위">
+            <span>우선순위</span>
+            {['긴급', '일반'].map((o) => (
+              <label key={o} className="wo__radio">
+                <input type="radio" className="sr-only" name="우선순위" checked={priority === o} onChange={() => setPriority(o)} />
+                <Radio checked={priority === o} />
+                {o}
+              </label>
+            ))}
+          </div>
         </section>
 
         <section className="wo__sec">

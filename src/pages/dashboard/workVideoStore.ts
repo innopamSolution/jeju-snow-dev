@@ -42,7 +42,12 @@ interface Db {
   float: string | null // 지도 위 미니 플레이어를 연 목록 (한 번에 하나)
 }
 
-let db: Db = { cur: {}, hist: {}, float: null }
+// 목업: 9965 는 작업 영상 2건을 받은 상태로 시작한다
+const SEED: Clip[] = [
+  { id: 1002, at: '14:46', path: clipPathOnRoad('1100도로', 12), video: CLIP_VIDEOS[1] },
+  { id: 1001, at: '14:41', path: clipPathOnRoad('1100도로', 7), video: CLIP_VIDEOS[0] },
+]
+let db: Db = { cur: { '9965': { clips: SEED, req: null, fresh: null } }, hist: {}, float: null }
 const listeners = new Set<() => void>()
 const commit = (next: Db) => {
   db = next
