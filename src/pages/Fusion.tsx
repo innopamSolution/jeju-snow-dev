@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { CalendarField, Dropdown } from '../components/Controls'
+import { CalendarField, Dropdown, Pagination } from '../components/Controls'
 import type { RangeError } from '../components/DateRange'
 import type { LayoutContext } from '../components/Layout'
 import Feature from 'ol/Feature.js'
@@ -291,11 +291,12 @@ const FILTERS: [label: string, options: string[]][] = [
 // 제설 대응시간 분석 — 분석 기간 작업 평균
 // 기준 시각(T0) = 대설특보(실측 있을 때) · 작업 지시 중 먼저 온 시각 → 작업 시작(T1) → 작업 종료(T2)
 // 차량 시동·이동 시각은 받을 수 있는 데이터가 없어 나누지 않는다
-// 대응시간 = 착수 + 작업 = 기준 시각 → 작업 종료 (12/23 확정). 노선 비교는 km당 대응시간(대응시간 ÷ 제설 대상 연장)으로 한다
+// 대응시간 = 착수 + 작업 = 기준 시각 → 작업 종료 (12/23 확정). 막대는 실제 걸린 시간(시간 단위), 연장 차이를 감안한 비교는 km당 값(대응시간 ÷ 제설 대상 연장)을 함께 보인다
 // 비교 단위 = 노선 × 관할(UNITS). 조회 기간의 작업 기록 평균이며, 지연 건은 취약구간 목록의 값을 그대로 쓴다. 작업이 없었던 누락 건은 뺀다
 // 조회한 관할 안에서 같은 노선은 한 줄로 합친다 — 연장 · 작업은 더하고, 착수는 연장으로 가중 평균
 type Resp = { road: string; km: number; start: number; work: number; count: number }
 const RANK_MAX = 8 // 순위 표시 개수
+const WEAK_PAGE = 10 // 미제설(취약) 구간 목록 한 쪽 건수
 const matchJur = (jur: string, f: string[]) => f[0] === '전체' || jur === f[0]
 const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
 const unitKey = (r: { route: string; jur: string }) => `${r.route}|${r.jur}`
@@ -326,16 +327,26 @@ const STAGES: [label: string, from: string, to: string, bg: string, fg: string][
   ['착수', '특보·지시', '작업 시작', '#c2c1eb', '#1c1a52'],
   ['작업', '작업 시작', '작업 종료', '#312f82', '#fff'],
 ]
-// 순위 기준 — 기본은 km당 대응시간. 착수만 따로 보려면 착수 빠른 순
+// 막대 축 — 눈금이 5칸을 넘지 않게 간격(시간)을 고른다. 값이 커져도 숫자가 겹치지 않는다
+const AXIS_STEPS = [1, 2, 3, 4, 6, 8, 12, 24]
+function hourAxis(maxMin: number) {
+  const h = maxMin / 60
+  const step = AXIS_STEPS.find((x) => h / x <= 5) ?? Math.ceil(h / 5 / 24) * 24
+  const max = Math.max(step, Math.ceil(h / step) * step)
+  return { max, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step) }
+}
+// 순위 기준 — 기본은 대응시간
 const RANK_BY = [
-  { key: 'perKm', label: 'km당 대응시간 빠른 순', value: (r: Resp) => (r.start + r.work) / r.km },
+  { key: 'total', label: '대응시간 빠른 순', value: (r: Resp) => r.start + r.work },
+  { key: 'perKm', label: 'km당 빠른 순', value: (r: Resp) => (r.start + r.work) / r.km },
   { key: 'start', label: '착수 빠른 순', value: (r: Resp) => r.start },
 ] as const
 type FusionRoad = (typeof ROADS)[number]
 
 export default function Fusion() {
   const [sel, setSel] = useState<number | null>(null) // 처음엔 아무 건도 고르지 않은 제주 전체 보기
-  const [rankBy, setRankBy] = useState<(typeof RANK_BY)[number]['key']>('perKm')
+  const [rankBy, setRankBy] = useState<(typeof RANK_BY)[number]['key']>('total')
+  const [weakPage, setWeakPage] = useState(1) // 미제설(취약) 구간 목록 쪽
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
@@ -369,8 +380,7 @@ export default function Fusion() {
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
   const responseAll = useMemo(() => responseOf(applied[0], applied[1], appliedF), [applied, appliedF])
   const response = [...responseAll].sort((a, b) => rankValue(a) - rankValue(b)).slice(0, RANK_MAX)
-  const rankScale = Math.max(5, Math.ceil(Math.max(0, ...response.map((r) => (r.start + r.work) / r.km)))) // 막대 전체 폭(km당 분)
-  const rankTicks = Array.from({ length: rankScale + 1 }, (_, i) => i)
+  const rankAxis = hourAxis(Math.max(0, ...response.map((r) => r.start + r.work))) // 막대 전체 폭(시간)
 
   // 선택 건 운행 궤적 레이어 (목록·마커로 고르면 채운다)
   const trackSrc = useRef(new VectorSource())
@@ -580,6 +590,13 @@ export default function Fusion() {
   // 지연·누락 건 — 오래 늦은 순
   const weak = shown.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
   // 표시 번호 = 목록 순서(늦은 시간이 긴 순). 목록 · 지도 핀 · 카드가 같은 번호를 쓴다
+  // 목록은 10건씩. 지도에서 고르면 그 건이 있는 쪽으로, 조회 조건이 바뀌면 첫 쪽으로
+  const weakPages = Math.max(1, Math.ceil(weak.length / WEAK_PAGE))
+  const weakCur = Math.min(weakPage, weakPages)
+  const weakShown = weak.slice((weakCur - 1) * WEAK_PAGE, weakCur * WEAK_PAGE)
+  const selIdx = weak.findIndex((r) => r.id === sel)
+  useEffect(() => { if (selIdx >= 0) setWeakPage(Math.floor(selIdx / WEAK_PAGE) + 1) }, [selIdx])
+  useEffect(() => { setWeakPage(1) }, [queryKey])
   const noOf = (r: FusionRoad) => weak.indexOf(r) + 1
 
   return (
@@ -843,32 +860,33 @@ export default function Fusion() {
               <div className="rank__axis" aria-hidden>
                 <span>노선 · 연장</span>
                 <span className="rank__ticks">
-                  {rankTicks.map((m) => (
-                    <i key={m} style={{ left: `${(m / rankScale) * 100}%` }}>{m}</i>
+                  {rankAxis.ticks.map((h) => (
+                    <i key={h} style={{ left: `${(h / rankAxis.max) * 100}%` }}>{h === rankAxis.max ? `${h}시간` : h}</i>
                   ))}
                 </span>
-                <span>km당 대응(분)</span>
+                <span>대응시간</span>
               </div>
               {response.map((r, i) => {
                 const { road, km, start, work, count } = r
-                // 막대 = km당 착수 + km당 작업 (합 = km당 대응시간)
-                const sK = start / km, wK = work / km, perKm = sK + wK
-                const pct = (m: number) => `${(m / rankScale) * 100}%`
+                // 막대 = 착수 + 작업 (합 = 대응시간). 글자는 막대 폭이 될 때만
+                const perKm = (start + work) / km
+                const pct = (min: number) => `${(min / 60 / rankAxis.max) * 100}%`
+                const inBar = (min: number) => (min / 60 / rankAxis.max >= 0.11 ? (min / 60).toFixed(1) : '')
                 return (
-                  <div key={road} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${road} ${km}km · 작업 ${count}건 평균 · km당 대응시간 ${perKm.toFixed(1)}분 = 대응시간 ${start + work}분(착수 ${start}분 + 작업 ${work}분) ÷ ${km}km`}>
+                  <div key={road} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${road} ${km}km · 작업 ${count}건 평균 · 대응시간 ${durText(start + work)} = 착수 ${durText(start)} + 작업 ${durText(work)} · km당 ${perKm.toFixed(1)}분`}>
                     <span className="rank-row__name">
                       <b>{road}</b>
                       <small>{km.toFixed(1)}km</small>
                     </span>
                     <span className="rank-row__bar">
-                      {rankTicks.slice(1, -1).map((m) => <i key={m} className="grid" style={{ left: pct(m) }} />)}
-                      <i style={{ left: 0, width: pct(sK), background: STAGES[0][3], color: STAGES[0][4] }}>{sK >= 0.6 ? sK.toFixed(1) : ''}</i>
-                      <i style={{ left: pct(sK), width: pct(wK), background: STAGES[1][3], color: STAGES[1][4] }}>{wK.toFixed(1)}</i>
+                      {rankAxis.ticks.slice(1, -1).map((h) => <i key={h} className="grid" style={{ left: pct(h * 60) }} />)}
+                      <i className="s" style={{ left: 0, width: pct(start), background: STAGES[0][3], color: STAGES[0][4] }}>{inBar(start)}</i>
+                      <i className="w" style={{ left: pct(start), width: pct(work), background: STAGES[1][3], color: STAGES[1][4] }}>{inBar(work)}</i>
                     </span>
                     <span className="rank-row__val">
                       {/* 결과 = 대응시간(착수 + 작업). 아래 줄은 정렬 기준에 맞춰 보조값 */}
-                      <b>{perKm.toFixed(1)}<small>분/km</small></b>
-                      <small>{rankBy === 'start' ? `착수 ${start}분` : `대응 ${durText(start + work)}`}</small>
+                      <b>{durText(start + work)}</b>
+                      <small>{rankBy === 'start' ? `착수 ${durText(start)}` : `${perKm.toFixed(1)}분/km`}</small>
                     </span>
                   </div>
                 )
@@ -878,6 +896,7 @@ export default function Fusion() {
             <hr className="fside__hr" />
             <div className="fside__head">
               <p className="fside__title">미제설(취약) 구간 교차 분석</p>
+              <small>총 {weak.length}건</small>
             </div>
             {/* 지연·누락 건 — 컴포넌트 라이브러리 Table (머리 #f0f1f4 · 짝수 행 #f8f8f8 · 선택 #e7f1ff · 폭을 넘으면 가로 스크롤) */}
             <div className="xtbl-wrap">
@@ -892,7 +911,7 @@ export default function Fusion() {
                   </tr>
                 </thead>
                 <tbody>
-                  {weak.map((r) => {
+                  {weakShown.map((r) => {
                     const [road, place] = r.name.split(' · ')
                     return (
                       <tr key={r.id} className={sel === r.id ? 'selected' : ''} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
@@ -914,6 +933,7 @@ export default function Fusion() {
               </table>
               {weak.length === 0 && <p className="fside__empty">조회 조건에 맞는 지연·누락 건이 없습니다.</p>}
             </div>
+            {weak.length > 0 && <Pagination page={weakCur} pages={weakPages} onChange={setWeakPage} max={5} />}
           </>
         )}
       </aside>
