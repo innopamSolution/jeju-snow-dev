@@ -175,12 +175,6 @@ const summaryOf = (r: Road): [number, string][] => {
   if (cnt.size) out.push([2, [...cnt].map(([st, n]) => `${st} ${n}건`).join(' · ')])
   return out
 }
-const splitText = (r: Road) => {
-  const [o, st] = splitOf(r)
-  if (r.ord == null) return '지시 없음'
-  if (r.t1 == null) return o != null ? `지시 +${o}분 · 작업 없음` : '지시 후 작업 없음'
-  return [o != null && `지시 +${o}분`, st != null && `착수 +${st}분`].filter(Boolean).join(' · ')
-}
 // 지연 = 기준 → 작업 시작, 누락 = 기준 뒤 작업 없이 지난 시간
 const lagOf = (r: Road) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
 // 누락 = 기준 뒤 24시간 안에 작업 시작이 없음. 그 전까지는 늦게 시작했거나 아직 시작하지 않은 건 모두 지연
