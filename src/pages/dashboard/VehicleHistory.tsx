@@ -56,21 +56,21 @@ export const SELF_START = new Set(['3호차', '3666'])
 
 // 지시 내용 — 추가 지시와 최초 지시를 최신순 한 목록으로. 최근 3건만 보이고, 더 있으면 맨 아래 버튼으로 펼친다
 const ORDER_SHOWN = 3
-function OrderList({ memo, at = clock(0), vehicle, addOrders, canceled, onCancel }: { memo?: string; at?: string; vehicle: string; addOrders: AddOrderItem[]; canceled: boolean; onCancel: () => void }) {
+function OrderList({ memo, at = clock(0), vehicle, addOrders, onAdd }: { memo?: string; at?: string; vehicle: string; addOrders: AddOrderItem[]; onAdd?: () => void }) {
   const [all, setAll] = useState(false)
   const rows = workMarks(vehicle, addOrders)
     .flatMap((m) => (m.kind === 'order' ? [{ id: m.id, first: false, at: m.at, text: m.note, status: m.status as AddOrderStatus | null }] : []))
     .reverse()
   if (memo != null) rows.push({ id: 'first', first: true, at: 0, text: memo, status: null })
-  if (rows.length === 0) return null
   const rest = rows.length - ORDER_SHOWN
   return (
     <div className={`vh__order${rest > 0 ? ' has-more' : ''}`}>
       <div>
         <b>지시 내용 <em>{rows.length}</em></b>
-        {memo != null && (canceled ? <span className="pbadge tone-red">지시 취소됨</span> : <button className="btn btn--outline" onClick={onCancel}>지시 취소</button>)}
+        {onAdd && <button className="btn btn--blue-outline" onClick={onAdd}><Icon name="plus" />지시 추가</button>}
       </div>
       <ul className="vh__orders">
+        {rows.length === 0 && <li className="empty">보낸 지시가 없습니다</li>}
         {(all ? rows : rows.slice(0, ORDER_SHOWN)).map((o) => (
           <li key={o.id}>
             <span className={`wtl__chip ${o.first ? 'is-first' : 'ev-order'}`}>{o.first ? '최초' : '추가'}</span>
@@ -109,7 +109,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
   const seed = useMemo(() => [...vehicle.name].reduce((h, c) => h + c.charCodeAt(0), 0), [vehicle.name])
   // 펼친 작업 → 지도에 작업 경로 · 시작 · 종료 · 이벤트 신고 지점 (접거나 화면을 떠나면 지운다)
   const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
-  const [canceling, setCanceling] = useState(false) // 지시 취소 확인 팝업
+  const [canceling, setCanceling] = useState(false) // 작업 취소 확인 팝업
   const [big, setBig] = useState<{ title: string; video?: ClipVideo } | null>(null) // 크게 보기 제목 · 영상
   const videos = useWorkVideo()
   const openRow = mode === 'history' ? list.find((w) => w.id === open && !(vehicle.status === 'working' && w.id === 0)) : undefined
@@ -146,26 +146,26 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
           <div className="vh__now vh__now--work">
             <div className="vh__hero">
               <div className="vh__now-top">
-                <strong>진행 중인 작업</strong>
-                <button className="btn btn--sm btn--blue-outline" onClick={() => setAdding(true)}><Icon name="plus" />지시 추가</button>
+                <strong>진행 중인 작업{canceled && <span className="pbadge pbadge--cancel">작업 취소 요청됨</span>}</strong>
+                {!self && !canceled && <button className="btn btn--sm btn--outline" onClick={() => setCanceling(true)}>작업 취소</button>}
               </div>
               {vehicle.delayed && <small>단말 수신 지연</small>}
               <div className="vh__num"><span>작업 <b>{Math.floor((NOW - START) / 60)}</b>분째</span><span>이동 <b>2.1</b>km</span></div>
               <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} self={self} />
             </div>
-            <OrderList memo={self ? undefined : '노면 결빙 구간이 많습니다. 제설제 살포 병행 바랍니다.'} vehicle={vehicle.name} addOrders={addOrders} canceled={canceled} onCancel={() => setCanceling(true)} />
+            <OrderList memo={self ? undefined : '노면 결빙 구간이 많습니다. 제설제 살포 병행 바랍니다.'} vehicle={vehicle.name} addOrders={addOrders} onAdd={() => setAdding(true)} />
             <WorkVideo vehicle={vehicle} onClipView={onClipView} onExpand={(c) => setBig({ title: `${vehicle.name} (${vehicle.type}) · 진행 중인 작업 · ${c.at} 작업 영상`, video: c.video })} />
           </div>
         ) : order ? (
           <div className="vh__now vh__now--work">
             <div className="vh__hero">
               <div className="vh__now-top">
-                <strong>지시한 작업</strong>
-                <span className="pbadge tone-etc">{order.priority}</span>
+                <strong>지시한 작업 <span className="pbadge tone-etc">{order.priority}</span></strong>
+                <button className="btn btn--sm btn--outline" onClick={() => setCanceling(true)}>작업 취소</button>
               </div>
               <div className="vh__num"><span>지시 <b>{order.at.slice(0, 5)}</b></span><span>제설 시작 대기 중</span></div>
             </div>
-            <OrderList memo={order.memo} at={order.at.slice(0, 5)} vehicle={vehicle.name} addOrders={addOrders} canceled={false} onCancel={() => setCanceling(true)} />
+            <OrderList memo={order.memo} at={order.at.slice(0, 5)} vehicle={vehicle.name} addOrders={addOrders} />
           </div>
         ) : (
           <div className="vh__now">

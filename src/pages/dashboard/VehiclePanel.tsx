@@ -98,7 +98,7 @@ export default function VehiclePanel({ selected, onSelect, onClipView, onWorkVie
         onCancelOrder={() => {
           if (vh.status === 'working') setCanceled((m) => ({ ...m, [vh.name]: true }))
           else setOrders(({ [vh.name]: _, ...rest }) => rest)
-          setToast?.(`${vh.name}에 보낸 작업 지시를 취소했습니다 (목업).`)
+          setToast?.(`${vh.name}에 작업 취소를 요청했습니다 (목업).`)
         }}
         onAddOrder={(text) => {
           const id = ++addSeq.current
