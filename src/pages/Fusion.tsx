@@ -194,7 +194,6 @@ const causeOf = (r: Road) => {
 }
 // 도로별 묶음 — 대상 = 조회 기간에 기준 시각이 잡힌 건(정상 + 지연 + 누락)
 type WeakRoad = { road: string; total: number; miss: number; late: number; avgLate: number; causes: [string, number][]; cases: Road[] }
-const WEAK_VIEWS = [['road', '도로별'], ['case', '건별']] as const
 
 // 선택 건 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온) / 노면(상태 띠). 운행 궤적은 지도에 그린다
 function CrossTimeline({ r }: { r: Road }) {
@@ -308,7 +307,7 @@ const FILTERS: [label: string, options: string[]][] = [
 // 조회한 관할 안에서 같은 노선은 한 줄로 합친다 — 연장 · 작업은 더하고, 착수는 연장으로 가중 평균
 type Resp = { road: string; km: number; start: number; work: number; count: number }
 const RANK_MAX = 8 // 순위 표시 개수
-const WEAK_PAGE = 10 // 미제설(취약) 구간 목록 한 쪽 건수
+const WEAK_PAGE = 10 // 미제설(취약) 구간 표 한 쪽 도로 수
 const matchJur = (jur: string, f: string[]) => f[0] === '전체' || jur === f[0]
 const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
 const unitKey = (r: { route: string; jur: string }) => `${r.route}|${r.jur}`
@@ -358,8 +357,7 @@ export default function Fusion() {
   const [sel, setSel] = useState<number | null>(null) // 처음엔 아무 건도 고르지 않은 제주 전체 보기
   const [rankBy, setRankBy] = useState<(typeof RANK_BY)[number]['key']>('total')
   const [weakPage, setWeakPage] = useState(1) // 미제설(취약) 구간 목록 쪽
-  const [weakView, setWeakView] = useState<(typeof WEAK_VIEWS)[number][0]>('road')
-  const [openRoad, setOpenRoad] = useState<string | null>(null) // 도로별 보기에서 펼친 도로
+  const [openRoad, setOpenRoad] = useState<string | null>(null) // 펼친 도로
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
@@ -603,7 +601,7 @@ export default function Fusion() {
   // 지연·누락 건 — 오래 늦은 순
   const weak = shown.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
   // 표시 번호 = 목록 순서(늦은 시간이 긴 순). 목록 · 지도 핀 · 카드가 같은 번호를 쓴다
-  // 목록은 10건씩. 지도에서 고르면 그 건이 있는 쪽으로, 조회 조건이 바뀌면 첫 쪽으로
+  // 도로 10개씩. 지도에서 고르면 그 건이 있는 도로를 펼친다, 조회 조건이 바뀌면 첫 쪽으로
   // 대상 건수 — 작업 기록과 지연·누락 건을 날짜 × 노선으로 합쳐 한 번만 센다
   const targets = useMemo(() => {
     const today = todayIso()
@@ -615,7 +613,6 @@ export default function Fusion() {
     keys.forEach((k) => { const road = k.split('|')[1]; m.set(road, (m.get(road) ?? 0) + 1) })
     return m
   }, [applied, appliedF, shownKey])
-  const weakTotal = [...targets.values()].reduce((a, b) => a + b, 0)
   const weakRoads: WeakRoad[] = [...new Set(weak.map((r) => r.route))].map((road) => {
     const cases = weak.filter((r) => r.route === road)
     const lates = cases.filter((r) => kindOf(r) === '지연')
@@ -627,16 +624,15 @@ export default function Fusion() {
       causes: [...cnt].sort((a, b) => b[1] - a[1]),
     }
   }).sort((a, b) => b.cases.length - a.cases.length || b.miss - a.miss || b.cases.length / b.total - a.cases.length / a.total)
-  const weakPages = Math.max(1, Math.ceil((weakView === 'road' ? weakRoads : weak).length / WEAK_PAGE))
+  const weakPages = Math.max(1, Math.ceil(weakRoads.length / WEAK_PAGE))
   const weakCur = Math.min(weakPage, weakPages)
-  const weakShown = weak.slice((weakCur - 1) * WEAK_PAGE, weakCur * WEAK_PAGE)
   const roadShown = weakRoads.slice((weakCur - 1) * WEAK_PAGE, weakCur * WEAK_PAGE)
-  const selIdx = weakView === 'road' ? weakRoads.findIndex((w) => w.cases.some((r) => r.id === sel)) : weak.findIndex((r) => r.id === sel)
+  const selIdx = weakRoads.findIndex((w) => w.cases.some((r) => r.id === sel))
   useEffect(() => {
     if (selIdx < 0) return
     setWeakPage(Math.floor(selIdx / WEAK_PAGE) + 1)
-    if (weakView === 'road') setOpenRoad(weakRoads[selIdx].road)
-  }, [sel, selIdx, weakView]) // eslint-disable-line react-hooks/exhaustive-deps
+    setOpenRoad(weakRoads[selIdx].road)
+  }, [sel, selIdx]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setWeakPage(1); setOpenRoad(null) }, [queryKey])
   const noOf = (r: FusionRoad) => weak.indexOf(r) + 1
 
@@ -938,107 +934,57 @@ export default function Fusion() {
             <div className="fside__head">
               <p className="fside__title">미제설(취약) 구간 교차 분석</p>
             </div>
-            {/* 정의 — 기준 = 특보 발효 · 작업 지시 중 먼저 온 시각 */}
-            <p className="weak-def">기준(특보·지시 중 먼저) 뒤 <b>1시간 넘게</b> 늦으면 지연, <b>24시간</b> 안에 시작하지 않으면 누락</p>
-            <dl className="weak-sum">
-              <div><dt>제설 대상</dt><dd>{weakTotal}<small>건</small></dd></div>
-              <div><dt>누락</dt><dd className="miss">{weak.filter((r) => kindOf(r) === '누락').length}<small>건</small></dd></div>
-              <div><dt>지연</dt><dd className="late">{weak.filter((r) => kindOf(r) === '지연').length}<small>건</small></dd></div>
-              <div><dt>발생률</dt><dd>{weakTotal ? ((weak.length / weakTotal) * 100).toFixed(1) : '-'}<small>%</small></dd></div>
-            </dl>
-            <div className="pill-tabs rank__sort weak-view" role="tablist" aria-label="보기 기준">
-              {WEAK_VIEWS.map(([k, label]) => (
-                <button key={k} role="tab" aria-selected={weakView === k} className={weakView === k ? 'pill on' : 'pill'} onClick={() => { setWeakView(k); setWeakPage(1) }}>{label}</button>
-              ))}
-            </div>
             {/* 컴포넌트 라이브러리 Table (머리 #f0f1f4 · 선택 #e7f1ff · 폭을 넘으면 가로 스크롤) */}
-            {weakView === 'road' ? (
-              <div className="xtbl-wrap">
-                <table className="xtbl xtbl--road">
-                  <thead>
-                    <tr>
-                      <th scope="col">도로</th>
-                      <th scope="col">누락</th>
-                      <th scope="col">지연</th>
-                      <th scope="col">발생률</th>
-                      <th scope="col">주된 원인</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {roadShown.map((w) => {
-                      const on = openRoad === w.road
-                      const [cause, n] = w.causes[0]
-                      return (
-                        <Fragment key={w.road}>
-                          <tr className={on ? 'selected' : ''} onClick={() => setOpenRoad(on ? null : w.road)}>
-                            <th scope="row">
-                              <button type="button" aria-expanded={on}>
-                                <Icon name="chevron-down" />
-                                <span><b>{w.road}</b><small>대상 {w.total}건</small></span>
-                              </button>
-                            </th>
-                            <td className={w.miss ? '' : 'off'}><b className={w.miss ? 'miss' : ''}>{w.miss}</b></td>
-                            <td className={w.late ? '' : 'off'}><b className={w.late ? 'late' : ''}>{w.late}</b>{w.late > 0 && <small>평균 {durText(w.avgLate)}</small>}</td>
-                            <td><b>{((w.cases.length / w.total) * 100).toFixed(1)}%</b></td>
-                            <td><b>{cause}</b><small>{n}건{w.cases.length > n ? ` · 그 외 ${w.cases.length - n}건` : ''}</small></td>
-                          </tr>
-                          {on && (
-                            <tr className="weak-cases">
-                              <td colSpan={5}>
-                                {w.cases.map((r) => (
-                                  <button key={r.id} type="button" className={sel === r.id ? 'on' : ''} aria-pressed={sel === r.id} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}>
-                                    <i style={{ background: r.pin.color }}>{noOf(r)}</i>
-                                    <span><b>{r.date} {hm(r.t0)}</b><small>{r.name.split(' · ')[1]} · {baseOf(r)} 기준</small></span>
-                                    <em className={`pbadge ${KIND_BADGE[kindOf(r)]}`}>{kindOf(r)}</em>
-                                    <span className="v"><b className={kindOf(r) === '누락' ? 'miss' : 'late'}>{r.t1 != null ? durText(lagOf(r)) : '작업 없음'}</b><small>{splitText(r)}</small></span>
-                                  </button>
-                                ))}
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      )
-                    })}
-                  </tbody>
-                </table>
-                {weak.length === 0 && <p className="fside__empty">조회 조건에 맞는 지연·누락 건이 없습니다.</p>}
-              </div>
-            ) : (
-              <div className="xtbl-wrap">
-                <table className="xtbl">
-                  <thead>
-                    <tr>
-                      <th scope="col">구간</th>
-                      <th scope="col">구분</th>
-                      <th scope="col">기준</th>
-                      <th scope="col">작업 시작</th>
-                      <th scope="col">늦은 시간</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {weakShown.map((r) => {
-                      const [road, place] = r.name.split(' · ')
-                      return (
-                        <tr key={r.id} className={sel === r.id ? 'selected' : ''} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
-                          title={`${r.name} · ${r.kind} · 기준 ${baseOf(r)} ${r.date} ${hm(r.t0)} → ${r.t1 != null ? `작업 시작 ${hm(r.t1)}` : '작업 없음'} (${splitText(r)})`}>
+            <div className="xtbl-wrap">
+              <table className="xtbl xtbl--road">
+                <thead>
+                  <tr>
+                    <th scope="col">도로</th>
+                    <th scope="col">누락</th>
+                    <th scope="col">지연</th>
+                    <th scope="col">발생률</th>
+                    <th scope="col">주된 원인</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {roadShown.map((w) => {
+                    const on = openRoad === w.road
+                    const [cause, n] = w.causes[0]
+                    return (
+                      <Fragment key={w.road}>
+                        <tr className={on ? 'selected' : ''} onClick={() => setOpenRoad(on ? null : w.road)}>
                           <th scope="row">
-                            <button type="button" aria-pressed={sel === r.id}>
-                              <i style={{ background: r.pin.color }}>{noOf(r)}</i>
-                              <span><b>{road}</b><small>{place}</small></span>
+                            <button type="button" aria-expanded={on}>
+                              <Icon name="chevron-down" />
+                              <span><b>{w.road}</b><small>대상 {w.total}건</small></span>
                             </button>
                           </th>
-                          <td><em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em></td>
-                          <td><b>{r.date} {hm(r.t0)}</b><small>{baseOf(r) === '특보' ? (r.ord != null ? `특보 → 지시 ${hm(r.ord)}` : '특보 · 지시 없음') : '작업 지시'}</small></td>
-                          <td className={r.t1 == null ? 'off' : ''}><b>{r.t1 != null ? hm(r.t1) : '없음'}</b><small>{r.t2 != null ? `종료 ${hm(r.t2)}` : ' '}</small></td>
-                          <td><b style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{durText(lagOf(r))}</b><small className="split">{splitText(r)}</small></td>
+                          <td className={w.miss ? '' : 'off'}><b className={w.miss ? 'miss' : ''}>{w.miss}</b></td>
+                          <td className={w.late ? '' : 'off'}><b className={w.late ? 'late' : ''}>{w.late}</b>{w.late > 0 && <small>평균 {durText(w.avgLate)}</small>}</td>
+                          <td><b>{((w.cases.length / w.total) * 100).toFixed(1)}%</b></td>
+                          <td><b>{cause}</b><small>{n}건{w.cases.length > n ? ` · 그 외 ${w.cases.length - n}건` : ''}</small></td>
                         </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-                {weak.length === 0 && <p className="fside__empty">조회 조건에 맞는 지연·누락 건이 없습니다.</p>}
-              </div>
-            )}
+                        {on && (
+                          <tr className="weak-cases">
+                            <td colSpan={5}>
+                              {w.cases.map((r) => (
+                                <button key={r.id} type="button" className={sel === r.id ? 'on' : ''} aria-pressed={sel === r.id} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}>
+                                  <i style={{ background: r.pin.color }}>{noOf(r)}</i>
+                                  <span><b>{r.date} {hm(r.t0)}</b><small>{r.name.split(' · ')[1]} · {baseOf(r)} 기준</small></span>
+                                  <em className={`pbadge ${KIND_BADGE[kindOf(r)]}`}>{kindOf(r)}</em>
+                                  <span className="v"><b className={kindOf(r) === '누락' ? 'miss' : 'late'}>{r.t1 != null ? durText(lagOf(r)) : '작업 없음'}</b><small>{splitText(r)}</small></span>
+                                </button>
+                              ))}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
+                </tbody>
+              </table>
+              {weak.length === 0 && <p className="fside__empty">조회 조건에 맞는 지연·누락 건이 없습니다.</p>}
+            </div>
             {weak.length > 0 && <Pagination page={weakCur} pages={weakPages} onChange={setWeakPage} max={5} />}
           </>
         )}

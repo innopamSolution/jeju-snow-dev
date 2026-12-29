@@ -320,16 +320,7 @@ button.wxbars__item.on { background: #e7f1ff; }
 /* 모바일 — 고른 조건 글자가 범례 카드 밖으로 넘치지 않게 줄바꿈 */
 @media (max-width: 767px) { .ice-legend .cond { white-space: normal; padding-right: 0; border-right: 0; } }
 
-/* 미제설(취약) 구간 — 정의 · 기간 합계 · 도로별 보기 */
-.weak-def { margin: -8px 0 0; font-size: 11px; line-height: 1.5; color: #777; }
-.weak-def b { font-weight: 600; color: #444; }
-.weak-sum { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 10px 0; border-radius: 8px; background: var(--g100); }
-.weak-sum > div { padding: 0 12px; border-left: 1px solid var(--g200); }
-.weak-sum > div:first-child { border-left: 0; }
-.weak-sum dt { font-size: 11px; color: #777; }
-.weak-sum dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: #222; }
-.weak-sum dd small { margin-left: 2px; font-size: 10px; font-weight: 400; color: #777; }
-.weak-view { margin-top: 0; }
+/* 미제설(취약) 구간 — 도로별 표 */
 .fside .miss { color: #d92332; }
 .fside .late { color: #8c6b00; }
 .xtbl--road tbody tr > * { background: #fff !important; }
