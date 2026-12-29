@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { CalendarField, Dropdown, Pagination } from '../components/Controls'
 import type { RangeError } from '../components/DateRange'
@@ -357,7 +357,6 @@ export default function Fusion() {
   const [sel, setSel] = useState<number | null>(null) // 처음엔 아무 건도 고르지 않은 제주 전체 보기
   const [rankBy, setRankBy] = useState<(typeof RANK_BY)[number]['key']>('total')
   const [weakPage, setWeakPage] = useState(1) // 미제설(취약) 구간 목록 쪽
-  const [openRoad, setOpenRoad] = useState<string | null>(null) // 펼친 도로
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
@@ -601,7 +600,7 @@ export default function Fusion() {
   // 지연·누락 건 — 오래 늦은 순
   const weak = shown.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
   // 표시 번호 = 목록 순서(늦은 시간이 긴 순). 목록 · 지도 핀 · 카드가 같은 번호를 쓴다
-  // 도로 10개씩. 지도에서 고르면 그 건이 있는 도로를 펼친다, 조회 조건이 바뀌면 첫 쪽으로
+  // 도로 10개씩. 지도에서 고르면 그 도로가 있는 쪽으로, 조회 조건이 바뀌면 첫 쪽으로
   // 대상 건수 — 작업 기록과 지연·누락 건을 날짜 × 노선으로 합쳐 한 번만 센다
   const targets = useMemo(() => {
     const today = todayIso()
@@ -628,13 +627,9 @@ export default function Fusion() {
   const weakCur = Math.min(weakPage, weakPages)
   const roadShown = weakRoads.slice((weakCur - 1) * WEAK_PAGE, weakCur * WEAK_PAGE)
   const selIdx = weakRoads.findIndex((w) => w.cases.some((r) => r.id === sel))
-  useEffect(() => {
-    if (selIdx < 0) return
-    setWeakPage(Math.floor(selIdx / WEAK_PAGE) + 1)
-    setOpenRoad(weakRoads[selIdx].road)
-  }, [sel, selIdx]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setWeakPage(1); setOpenRoad(null) }, [queryKey])
-  const noOf = (r: FusionRoad) => weak.indexOf(r) + 1
+  useEffect(() => { if (selIdx >= 0) setWeakPage(Math.floor(selIdx / WEAK_PAGE) + 1) }, [selIdx])
+  useEffect(() => { setWeakPage(1) }, [queryKey])
+  const noOf = (r: FusionRoad) => weakRoads.findIndex((w) => w.road === r.route) + 1 // 번호 = 도로 순위 (표 · 지도 마커 · 카드 같은 번호)
 
   return (
     <div className={`fusion${sel ? " has-sel" : ""}`}>
@@ -948,37 +943,22 @@ export default function Fusion() {
                 </thead>
                 <tbody>
                   {roadShown.map((w) => {
-                    const on = openRoad === w.road
                     const [cause, n] = w.causes[0]
+                    const on = w.cases.some((r) => r.id === sel)
                     return (
-                      <Fragment key={w.road}>
-                        <tr className={on ? 'selected' : ''} onClick={() => setOpenRoad(on ? null : w.road)}>
-                          <th scope="row">
-                            <button type="button" aria-expanded={on}>
-                              <Icon name="chevron-down" />
-                              <span><b>{w.road}</b><small>대상 {w.total}건</small></span>
-                            </button>
-                          </th>
-                          <td className={w.miss ? '' : 'off'}><b className={w.miss ? 'miss' : ''}>{w.miss}</b></td>
-                          <td className={w.late ? '' : 'off'}><b className={w.late ? 'late' : ''}>{w.late}</b>{w.late > 0 && <small>평균 {durText(w.avgLate)}</small>}</td>
-                          <td><b>{((w.cases.length / w.total) * 100).toFixed(1)}%</b></td>
-                          <td><b>{cause}</b><small>{n}건{w.cases.length > n ? ` · 그 외 ${w.cases.length - n}건` : ''}</small></td>
-                        </tr>
-                        {on && (
-                          <tr className="weak-cases">
-                            <td colSpan={5}>
-                              {w.cases.map((r) => (
-                                <button key={r.id} type="button" className={sel === r.id ? 'on' : ''} aria-pressed={sel === r.id} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}>
-                                  <i style={{ background: r.pin.color }}>{noOf(r)}</i>
-                                  <span><b>{r.date} {hm(r.t0)}</b><small>{r.name.split(' · ')[1]} · {baseOf(r)} 기준</small></span>
-                                  <em className={`pbadge ${KIND_BADGE[kindOf(r)]}`}>{kindOf(r)}</em>
-                                  <span className="v"><b className={kindOf(r) === '누락' ? 'miss' : 'late'}>{r.t1 != null ? durText(lagOf(r)) : '작업 없음'}</b><small>{splitText(r)}</small></span>
-                                </button>
-                              ))}
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
+                      // 누르면 그 도로에서 가장 늦은 건을 지도에 보인다. 나머지 건은 지도의 같은 번호 마커로 고른다
+                      <tr key={w.road} className={on ? 'selected' : ''} onClick={() => setSel(on ? null : w.cases[0].id)}>
+                        <th scope="row">
+                          <button type="button" aria-pressed={on}>
+                            <i style={{ background: w.miss ? '#dc2638' : '#ffb020' }}>{noOf(w.cases[0])}</i>
+                            <span><b>{w.road}</b><small>대상 {w.total}건</small></span>
+                          </button>
+                        </th>
+                        <td className={w.miss ? '' : 'off'}><b className={w.miss ? 'miss' : ''}>{w.miss}</b></td>
+                        <td className={w.late ? '' : 'off'}><b className={w.late ? 'late' : ''}>{w.late}</b>{w.late > 0 && <small>평균 {durText(w.avgLate)}</small>}</td>
+                        <td><b>{((w.cases.length / w.total) * 100).toFixed(1)}%</b></td>
+                        <td><b>{cause}</b><small>{n}건{w.cases.length > n ? ` · 그 외 ${w.cases.length - n}건` : ''}</small></td>
+                      </tr>
                     )
                   })}
                 </tbody>

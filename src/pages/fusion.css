@@ -323,17 +323,4 @@ button.wxbars__item.on { background: #e7f1ff; }
 /* 미제설(취약) 구간 — 도로별 표 */
 .fside .miss { color: #d92332; }
 .fside .late { color: #8c6b00; }
-.xtbl--road tbody tr > * { background: #fff !important; }
-.xtbl--road tbody tr.selected > * { background: #e7f1ff !important; }
-.xtbl--road tbody th button > .icon { width: 14px; height: 14px; flex: none; color: #444; transform: rotate(-90deg); }
-.xtbl--road tbody tr.selected th button > .icon { transform: none; }
 .xtbl--road tbody td b { font-size: 12px; }
-.xtbl tbody tr.weak-cases { cursor: default; }
-.xtbl tbody tr.weak-cases > td { padding: 0; background: var(--g50) !important; text-align: left; }
-.weak-cases button { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 108px; align-items: center; gap: 8px; width: 100%; padding: 8px 10px 8px 14px; border: 0; border-top: 1px solid var(--g200); background: none; color: inherit; text-align: left; cursor: pointer; }
-.weak-cases button:first-child { border-top: 0; }
-.weak-cases button:hover { background: rgba(0, 0, 0, .03); }
-.weak-cases button.on { background: #e7f1ff; }
-.weak-cases i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; }
-.weak-cases .v { text-align: right; }
-.weak-cases .v small { white-space: normal !important; word-break: keep-all; }
