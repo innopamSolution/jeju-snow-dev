@@ -130,7 +130,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
   const st = VEHICLE_STATUS[vehicle.status]
 
   return (
-    <div className="vh">
+    <div className={`vh vh--${mode}`}>
       <div className="vh__head">
         <button className="vh__back" onClick={onBack} aria-label="차량 목록으로">
           <Icon name="chevron-left" />

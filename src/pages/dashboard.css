@@ -279,6 +279,9 @@
 
 /* 작업 이력 · 저장 영상 (UI-001-04-01~03) — 패널 확대(1.12배) 전 치수 */
 .vh { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+/* 스크롤 끝 여백 32 = 패널 아래 여백 18 + 14. 패널이 스크롤하는 화면은 내용 끝에, 목록이 스크롤하는 화면은 목록 끝에 둔다 */
+.vh--work { flex: 1 0 auto; min-height: auto; } /* 내용이 길면 패널과 함께 늘어나야 아래 여백이 남는다 */
+.vh--work, .dp, .vlist, .vh__list { padding-bottom: 14px; }
 .vh__head { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #e4e7ec; }
 .vh__back { width: 28px; height: 28px; margin-left: -4px; border: 0; border-radius: 6px; background: none; color: #111; display: grid; place-items: center; flex: none; }
 .vh__back .icon { width: 24px; height: 24px; stroke-width: 2; }
