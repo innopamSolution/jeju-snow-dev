@@ -108,7 +108,7 @@
 .fusion__ol .ol-attribution button { display: none; }
 .fusion__ol .ol-scale-line { left: auto; right: 330px; bottom: auto; top: 655px; background: rgba(17,16,56,.65); }
 .fusion__overlays { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
-.fusion__overlays > button { pointer-events: auto; }
+.fusion__overlays > button, .fusion__overlays > .fcard--view { pointer-events: auto; }
 .fusion__links { position: absolute; inset: 0; }
 .fusion__links line { stroke: #777; stroke-width: 1; stroke-dasharray: 3 3; }
 .fusion__links line.on { stroke: #312f82; stroke-width: 1.5; }

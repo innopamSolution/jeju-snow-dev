@@ -28,12 +28,12 @@ import './fusion.css'
 //   · 대설특보 발효 — 특보 구역 노선 중 실제 적설·노면(적설·결빙) 관측이 있을 때만
 //   · 작업 지시 — 지시에 지정된 노선
 //   AI 위험구간은 제설 차량이 달려야 생기는 값이라 기준에서 뺀다(노면 근거로만 씀)
-// → 작업 시작(T1) → 작업 종료(T2). 지연: T0 후 60분이 지나 시작(또는 아직 시작 전) · 누락: T0 후 24시간 동안 작업 시작 없음 (12/29 임시 기준)
+// → 작업 시작(T1) → 작업 종료(T2). 지연: T0 후 2시간이 지나 시작(또는 아직 시작 전) · 누락: T0 후 24시간 동안 작업 시작 없음 (12/29 임시 기준)
 // 세는 단위 = 도로(관할별) × 하루 1건. 지시 취소 · 2시간 안에 해제된 특보 · AI 위험은 대상에서 뺀다
 // 특보 → 지시 → 작업 시작 단계를 나눠 '지시 지연'과 '현장 착수 지연'을 구분해 보인다
 // 시각은 0시부터 분. win = 타임라인 구간, snow·temp = win 시작부터 1시간마다 값, passes = 구간 통과(spray = 살포 기록), surf = 노면 상태 구간
 // wx · road · car = 지도 카드에 보이는 값 — 모두 목업 (카드 요약 3줄은 summaryOf 가 계산)
-const DELAY_MIN = 60
+const DELAY_MIN = 120
 const SEL_W = 360 // 고른 건 지도 카드 크기
 const SEL_H = 250
 const MISS_MIN = 24 * 60 // 누락 기준 — 임시(12/29), 확정되면 여기만 바꾼다
@@ -45,7 +45,7 @@ const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:$
 // 취약구간 지점 — 'L-번호'는 노선.shp 링크의 가운데 점
 const segGeo = (seg: string): LonLat => (seg.startsWith('L-') ? ICE_LINKS.find((g) => g.id === Number(seg.slice(2)))!.mid : SEGMENTS_GEO[seg])
 // 화면 노선 데이터에 없는 노선은 링크를 끝점끼리 이어 선형을 만든다
-const CHAINS: Record<string, number[]> = { 명림로: [232, 231, 230, 229], 연북로: [259, 282, 374, 283, 291, 343, 375, 234, 346, 233] }
+const CHAINS: Record<string, number[]> = { 명림로: [232, 231, 230, 229], 연북로: [259, 282, 374, 283, 291, 343, 375, 234, 346, 233], 번영로: [132, 353, 133, 134, 135, 136, 137, 351, 138, 139, 140, 144, 143, 142, 141] }
 function lineOf(name: string): LonLat[] | undefined {
   const ids = CHAINS[name]
   if (!ids) return ROUTES.find((x) => x.name === name)?.coords
@@ -79,80 +79,80 @@ type Surf = { from: number; to: number; st: string }
 type Adv = { t: number; name: string; obs: string } | null
 const ROADS = [
   {
-    track: [{ car: '4호', a: -6, b: 4, spray: true, from: 170, to: 200 }] as Track[],
+    track: [] as Track[],
     id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 1660,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
-    passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [] as Surf[],
+    passes: [] as Pass[], surf: [] as Surf[],
     seg: 'K-12', route: '1100도로', jur: '도청', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
-    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['지시 없음', '특보 후 24시간 미통과', '#d92332'],
+    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['', '', ''],
   },
   {
-    track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 380, to: 408 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 410, to: 470 }] as Track[],
-    id: 2, name: '비자림로 · 송당', kind: '지연', adv: { t: 300, name: '대설주의보', obs: '적설 1.6cm/h' } as Adv, ord: 340 as number | null, date: '12.18', t0: 300, t1: 410 as number | null, t2: 470 as number | null, end: 470,
-    win: [240, 480], snow: [0.2, 1.6, 2.1, 0.8], temp: [-1.0, -2.2, -3.0, -2.8],
-    passes: [{ t: 410, car: '2호', spray: true }, { t: 450, car: '2호', spray: true }] as Pass[],
-    surf: [{ from: 410, to: 440, st: '아이스' }, { from: 440, to: 470, st: '젖음' }] as Surf[],
+    track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 440, to: 468 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 470, to: 530 }] as Track[],
+    id: 2, name: '비자림로 · 송당', kind: '지연', adv: { t: 300, name: '대설주의보', obs: '적설 1.6cm/h' } as Adv, ord: 340 as number | null, date: '12.18', t0: 300, t1: 470 as number | null, t2: 530 as number | null, end: 530,
+    win: [240, 540], snow: [0.2, 1.6, 2.1, 0.8, 0.4], temp: [-1.0, -2.2, -3.0, -2.8, -2.5],
+    passes: [{ t: 470, car: '2호', spray: true }, { t: 510, car: '2호', spray: true }] as Pass[],
+    surf: [{ from: 470, to: 500, st: '아이스' }, { from: 500, to: 530, st: '젖음' }] as Surf[],
     seg: 'V-2', route: '비자림로', jur: '도청', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -88, dy: 97, w: 222 },
-    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '06:50 첫 관측'], car: ['2호', '지시 +40분 · 착수 +70분', '#d92332'],
+    wx: ['-3.0℃', '적설 2.1cm · 풍속 9m/s'], road: ['-2.4℃', '아이스', '#ef4444', '07:50 첫 관측'], car: ['2호', '지시 +40분 · 착수 +130분', '#d92332'],
   },
   {
-    track: [{ car: '1호', a: -7, b: -1, spray: false, from: 425, to: 463 }, { car: '1호', a: -1, b: 4, spray: true, from: 465, to: 520 }] as Track[],
-    id: 3, name: '5·16도로 · 교래', kind: '지연', adv: null as Adv, ord: 390 as number | null, date: '12.17', t0: 390, t1: 465 as number | null, t2: 520 as number | null, end: 520,
-    win: [360, 540], snow: [1.2, 1.8, 0.9], temp: [-2.0, -2.6, -2.4],
-    passes: [{ t: 465, car: '1호', spray: true }, { t: 505, car: '1호', spray: true }] as Pass[],
-    surf: [{ from: 465, to: 485, st: '적설' }, { from: 485, to: 520, st: '젖음' }] as Surf[],
+    track: [{ car: '1호', a: -7, b: -1, spray: false, from: 485, to: 523 }, { car: '1호', a: -1, b: 4, spray: true, from: 525, to: 580 }] as Track[],
+    id: 3, name: '5·16도로 · 교래', kind: '지연', adv: null as Adv, ord: 390 as number | null, date: '12.17', t0: 390, t1: 525 as number | null, t2: 580 as number | null, end: 580,
+    win: [360, 600], snow: [1.2, 1.8, 0.9, 0.5], temp: [-2.0, -2.6, -2.4, -2.2],
+    passes: [{ t: 525, car: '1호', spray: true }, { t: 565, car: '1호', spray: true }] as Pass[],
+    surf: [{ from: 525, to: 545, st: '적설' }, { from: 545, to: 580, st: '젖음' }] as Surf[],
     seg: 'K-16-2', route: '5·16도로', jur: '도청', vehicle: 7, pin: { size: 18, color: '#ffb020' }, card: { dx: -112, dy: -187, w: 222 },
-    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '07:45 첫 관측'], car: ['1호', '지시 75분 뒤 작업 시작', '#d92332'],
+    wx: ['-2.6℃', '적설 1.8cm · 풍속 5m/s'], road: ['-2.9℃', '적설', '#ec4899', '08:45 첫 관측'], car: ['1호', '지시 135분 뒤 작업 시작', '#d92332'],
   },
   {
-    track: [{ car: '7호', a: -5, b: 5, spray: false, from: 555, to: 635, label: '7호 통과 09:20 · 10:30 (살포 없음)' }] as Track[],
+    track: [] as Track[],
     id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 1930,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
-    passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
-    seg: 'B-4', route: '번영로', jur: '도청', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
-    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['', '', '', ''], car: ['7호', '지시 후 통과 2회 · 살포 없음', '#d92332'],
+    passes: [] as Pass[], surf: [] as Surf[],
+    seg: 'L-134', route: '번영로', jur: '도청', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
+    wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['', '', '', ''], car: ['', '', ''],
   },
   {
-    track: [{ car: '3호', a: -6, b: -1, spray: false, from: 470, to: 483 }, { car: '3호', a: -1, b: 4, spray: true, from: 485, to: 530 }] as Track[],
-    id: 5, name: '평화로 · 광령', kind: '지연', adv: { t: 450, name: '대설주의보', obs: '적설 0.5cm/h' } as Adv, ord: 420 as number | null, date: '12.16', t0: 420, t1: 485 as number | null, t2: 530 as number | null, end: 530,
-    win: [390, 570], snow: [0.3, 0.5, 0.2], temp: [-1.0, -1.5, -1.3],
-    passes: [{ t: 485, car: '3호', spray: true }, { t: 525, car: '3호', spray: true }] as Pass[],
-    surf: [{ from: 485, to: 505, st: '슬러시' }, { from: 505, to: 530, st: '젖음' }] as Surf[],
+    track: [{ car: '3호', a: -6, b: -1, spray: false, from: 530, to: 543 }, { car: '3호', a: -1, b: 4, spray: true, from: 545, to: 590 }] as Track[],
+    id: 5, name: '평화로 · 광령', kind: '지연', adv: { t: 450, name: '대설주의보', obs: '적설 0.5cm/h' } as Adv, ord: 420 as number | null, date: '12.16', t0: 420, t1: 545 as number | null, t2: 590 as number | null, end: 590,
+    win: [390, 630], snow: [0.3, 0.5, 0.2, 0.1], temp: [-1.0, -1.5, -1.3, -1.2],
+    passes: [{ t: 545, car: '3호', spray: true }, { t: 585, car: '3호', spray: true }] as Pass[],
+    surf: [{ from: 545, to: 565, st: '슬러시' }, { from: 565, to: 590, st: '젖음' }] as Surf[],
     seg: 'P-2', route: '평화로', jur: '도청', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -164, w: 222 },
-    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '08:05 첫 관측'], car: ['3호', '08:05 작업 시작 · 65분 지연', '#d92332'],
+    wx: ['-1.5℃', '습도 88% · 풍속 4m/s'], road: ['-1.2℃', '슬러시', '#f97316', '09:05 첫 관측'], car: ['3호', '지시 125분 뒤 작업 시작', '#d92332'],
   },
   // 제주시 · 서귀포시 관할 — 노선.shp 실제 관할 구간
   {
-    track: [{ car: '11호', a: -2, b: 2.5, spray: true, from: 432, to: 455 }] as Track[],
-    id: 6, name: '명림로 · 봉개', kind: '지연', adv: null as Adv, ord: 360 as number | null, date: '12.18', t0: 360, t1: 432 as number | null, t2: 455 as number | null, end: 455,
-    win: [300, 480], snow: [0.6, 1.4, 0.7], temp: [-1.6, -2.4, -2.1],
-    passes: [{ t: 432, car: '11호', spray: true }] as Pass[], surf: [{ from: 432, to: 455, st: '적설' }] as Surf[],
+    track: [{ car: '11호', a: -2, b: 2.5, spray: true, from: 492, to: 515 }] as Track[],
+    id: 6, name: '명림로 · 봉개', kind: '지연', adv: null as Adv, ord: 360 as number | null, date: '12.18', t0: 360, t1: 492 as number | null, t2: 515 as number | null, end: 515,
+    win: [300, 540], snow: [0.6, 1.4, 0.7, 0.3], temp: [-1.6, -2.4, -2.1, -1.8],
+    passes: [{ t: 492, car: '11호', spray: true }] as Pass[], surf: [{ from: 492, to: 515, st: '적설' }] as Surf[],
     seg: 'L-230', route: '명림로', jur: '제주시', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -100, dy: -150, w: 222 },
-    wx: ['-2.4℃', '적설 1.4cm · 풍속 5m/s'], road: ['-2.0℃', '적설', '#ec4899', '07:12 첫 관측'], car: ['11호', '지시 72분 뒤 작업 시작', '#d92332'],
+    wx: ['-2.4℃', '적설 1.4cm · 풍속 5m/s'], road: ['-2.0℃', '적설', '#ec4899', '08:12 첫 관측'], car: ['11호', '지시 132분 뒤 작업 시작', '#d92332'],
   },
   {
-    track: [{ car: '12호', a: -3, b: 4, spray: true, from: 466, to: 504 }] as Track[],
-    id: 7, name: '연북로 · 아라', kind: '지연', adv: null as Adv, ord: 400 as number | null, date: '12.17', t0: 400, t1: 466 as number | null, t2: 504 as number | null, end: 504,
-    win: [360, 540], snow: [0.3, 0.6, 0.2], temp: [-0.4, -0.8, -0.6],
-    passes: [{ t: 466, car: '12호', spray: true }] as Pass[], surf: [{ from: 466, to: 504, st: '슬러시' }] as Surf[],
+    track: [{ car: '12호', a: -3, b: 4, spray: true, from: 526, to: 564 }] as Track[],
+    id: 7, name: '연북로 · 아라', kind: '지연', adv: null as Adv, ord: 400 as number | null, date: '12.17', t0: 400, t1: 526 as number | null, t2: 564 as number | null, end: 564,
+    win: [360, 600], snow: [0.3, 0.6, 0.2, 0.1], temp: [-0.4, -0.8, -0.6, -0.4],
+    passes: [{ t: 526, car: '12호', spray: true }] as Pass[], surf: [{ from: 526, to: 564, st: '슬러시' }] as Surf[],
     seg: 'L-343', route: '연북로', jur: '제주시', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -110, dy: -150, w: 222 },
-    wx: ['-0.8℃', '적설 0.6cm · 풍속 4m/s'], road: ['-0.5℃', '슬러시', '#f97316', '07:46 첫 관측'], car: ['12호', '지시 66분 뒤 작업 시작', '#d92332'],
+    wx: ['-0.8℃', '적설 0.6cm · 풍속 4m/s'], road: ['-0.5℃', '슬러시', '#f97316', '08:46 첫 관측'], car: ['12호', '지시 126분 뒤 작업 시작', '#d92332'],
   },
   {
-    track: [{ car: '21호', a: -2, b: 2.5, spray: true, from: 385, to: 399 }] as Track[],
-    id: 8, name: '1100도로 · 중문', kind: '지연', adv: { t: 300, name: '대설주의보', obs: '적설 0.8cm/h' } as Adv, ord: 330 as number | null, date: '12.18', t0: 300, t1: 385 as number | null, t2: 399 as number | null, end: 399,
-    win: [240, 420], snow: [0.2, 0.8, 0.5], temp: [-1.0, -1.8, -1.6],
-    passes: [{ t: 385, car: '21호', spray: true }] as Pass[], surf: [{ from: 385, to: 399, st: '적설' }] as Surf[],
+    track: [{ car: '21호', a: -2, b: 2.5, spray: true, from: 445, to: 459 }] as Track[],
+    id: 8, name: '1100도로 · 중문', kind: '지연', adv: { t: 300, name: '대설주의보', obs: '적설 0.8cm/h' } as Adv, ord: 330 as number | null, date: '12.18', t0: 300, t1: 445 as number | null, t2: 459 as number | null, end: 459,
+    win: [240, 480], snow: [0.2, 0.8, 0.5, 0.2], temp: [-1.0, -1.8, -1.6, -1.4],
+    passes: [{ t: 445, car: '21호', spray: true }] as Pass[], surf: [{ from: 445, to: 459, st: '적설' }] as Surf[],
     seg: 'L-211', route: '1100도로', jur: '서귀포시', vehicle: null, pin: { size: 18, color: '#ffb020' }, card: { dx: -240, dy: 20, w: 222 },
-    wx: ['-1.8℃', '적설 0.8cm · 풍속 6m/s'], road: ['-1.5℃', '적설', '#ec4899', '06:25 첫 관측'], car: ['21호', '지시 +30분 · 착수 +55분', '#d92332'],
+    wx: ['-1.8℃', '적설 0.8cm · 풍속 6m/s'], road: ['-1.5℃', '적설', '#ec4899', '07:25 첫 관측'], car: ['21호', '지시 +30분 · 착수 +115분', '#d92332'],
   },
   {
-    track: [{ car: '22호', a: -2, b: 3, spray: false, from: 520, to: 535, label: '22호 통과 08:45 (살포 없음)' }] as Track[],
+    track: [] as Track[],
     id: 9, name: '5·16도로 · 영천', kind: '누락', adv: null as Adv, ord: 450 as number | null, date: '12.17', t0: 450, t1: null as number | null, t2: null as number | null, end: 1890,
     win: [420, 600], snow: [0.4, 0.3, 0], temp: [-1.2, -1.4, -0.9],
-    passes: [{ t: 525, car: '22호', spray: false }] as Pass[], surf: [] as Surf[],
+    passes: [] as Pass[], surf: [] as Surf[],
     seg: 'L-186', route: '5·16도로', jur: '서귀포시', vehicle: null, pin: { size: 18, color: '#dc2638' }, card: { dx: 20, dy: 20, w: 232 },
-    wx: ['-1.4℃', '적설 0.4cm · 습도 88%'], road: ['', '', '', ''], car: ['22호', '지시 후 통과 1회 · 살포 없음', '#d92332'],
+    wx: ['-1.4℃', '적설 0.4cm · 습도 88%'], road: ['', '', '', ''], car: ['', '', ''],
   },
 ]
 type Road = (typeof ROADS)[number]
@@ -164,12 +164,12 @@ const splitOf = (r: Road): [order: number | null, start: number | null] => {
   if (r.ord == null) return [(r.t1 ?? r.end) - r.t0, null]
   return [r.ord - r.t0, (r.t1 ?? r.end) - r.ord]
 }
-// 카드 요약 3줄 — 기상: 적설 합 · 최저기온 / 차량: 살포한 시각만(궤적은 지도) / 노면: 상태별 관측 건수(10분 1건, 작업 중에만)
+// 누락은 출동한 차량이 없어 차량 · 노면 줄이 없다. 카드 요약 — 기상: 적설 합 · 최저기온 / 차량: 살포한 시각만(궤적은 지도) / 노면: 상태별 관측 건수(10분 1건, 작업 중에만)
 const summaryOf = (r: Road): [number, string][] => {
   const snow = Math.round(r.snow.reduce((a, b) => a + b, 0) * 10) / 10
   const out: [number, string][] = [[0, `${snow > 0 ? `적설 ${snow}cm` : '눈 없음'} · 최저 ${Math.min(...r.temp)}℃`]]
   const spray = r.track.filter((t) => t.spray)
-  out.push([1, spray.length ? spray.map((t) => `${t.car} 살포 ${hm(t.from)}~${hm(t.to)}`).join(' · ') : `${r.track[0]?.car ?? ''} 살포 없음`.trim()])
+  if (spray.length) out.push([1, spray.map((t) => `${t.car} 살포 ${hm(t.from)}~${hm(t.to)}`).join(' · ')])
   const cnt = new Map<string, number>()
   r.surf.forEach((x) => cnt.set(x.st, (cnt.get(x.st) ?? 0) + Math.ceil((x.to - x.from) / 10)))
   if (cnt.size) out.push([2, [...cnt].map(([st, n]) => `${st} ${n}건`).join(' · ')])
@@ -378,7 +378,7 @@ export default function Fusion() {
   const info = wx && infoId != null ? ICE_LINKS.find((g) => g.id === infoId && (appliedF[0] === '전체' || g.jur === appliedF[0])) : undefined
   const iceKey = `${wx}|${bar}|${cell?.join('-')}|${queryKey}`
   // 조회 조건에 맞는 지연·누락 건 — 기간(건 날짜) · 관할
-  const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchJur(r.jur, appliedF) })
+  const shown = ROADS.filter((r) => { const d = isoOfRoad(r.date); return d >= applied[0] && d <= applied[1] && matchJur(r.jur, appliedF) && kindOf(r) !== '' })
   const shownKey = shown.map((r) => r.id).join(',')
   const selRoad = shown.find((r) => r.id === sel)
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
@@ -504,7 +504,8 @@ export default function Fusion() {
       const pick = ROADS.find((r) => r.id === sel)
       if (pick) {
         // 고른 건 — 운행 궤적과 대상 구간이 다 보이게 확대. 왼쪽 위 상세 카드 자리는 비운다
-        const pts = pick.track.flatMap((t) => routeSlice(pick.route, segGeo(pick.seg), t.a, t.b)).concat([segGeo(pick.seg)])
+        const pts = (pick.track.length ? pick.track : [{ a: -5, b: 5 }]).flatMap((t) => routeSlice(pick.route, segGeo(pick.seg), t.a, t.b)) // 누락은 궤적이 없어 대상 구간 앞뒤 5km
+          .concat([segGeo(pick.seg)])
         map.getView().fit(boundingExtent(pts.map((c) => fromLonLat(c))), { padding: stacked ? [SEL_H + 40, 40, 60, 40] : [60, 480, 80, SEL_W + 80], maxZoom: 14, duration: 400 })
         return
       }
@@ -656,8 +657,8 @@ export default function Fusion() {
         })}
       {selRoad && (
         <div className="ftrack-legend" aria-label="운행 궤적 범례">
-          <span><i className="spray" />살포</span>
-          <span><i className="move" />이동·통과(살포 없음)</span>
+          {selRoad.track.some((t) => t.spray) && <span><i className="spray" />살포</span>}
+          {selRoad.track.some((t) => !t.spray) && <span><i className="move" />이동·통과(살포 없음)</span>}
           <span><i className="target" style={{ background: selRoad.pin.color === '#dc2638' ? 'rgba(220,38,56,.32)' : 'rgba(255,176,32,.45)' }} />대상 구간</span>
         </div>
       )}
@@ -695,9 +696,9 @@ export default function Fusion() {
           <span className="fcard__head">
             <i style={{ background: r.pin.color }}>{noOf(r)}</i>
             <b>{r.name}</b>
-            <em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em>
+            <em className={`pbadge ${KIND_BADGE[kindOf(r)]}`}>{kindOf(r)}</em>
             <span style={{ flex: 1 }} />
-            <strong style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{r.kind === '누락' ? '작업 없음 ' : '+'}{durText(lagOf(r))}</strong>
+            <strong style={{ color: kindOf(r) === '누락' ? '#d92332' : '#8c6b00' }}>{kindOf(r) === '누락' ? '작업 없음 ' : '+'}{durText(lagOf(r))}</strong>
           </span>
         )
         // 선택한 건 — 지도 위 단일 뷰: 같은 시간축 기상 · 궤적 · 노면 + 원인 한 줄씩
@@ -720,7 +721,7 @@ export default function Fusion() {
             <hr />
             <span className="fcard__line"><small>기상</small><b>{r.wx[0]}</b><span>{r.wx[1]}</span></span>
             {r.road[1] && <span className="fcard__line"><small>노면</small><b>{r.road[0]}</b><b className="tag" style={{ color: r.road[2] }}>{r.road[1]}</b><span>{r.road[3]}</span></span>}
-            <span className="fcard__line"><small>차량</small><b>{r.car[0]}</b><span style={{ color: r.car[2], fontWeight: r.car[2] === '#999' ? 400 : 500 }}>{r.car[1]}</span></span>
+            {r.car[0] && <span className="fcard__line"><small>차량</small><b>{r.car[0]}</b><span style={{ color: r.car[2], fontWeight: r.car[2] === '#999' ? 400 : 500 }}>{r.car[1]}</span></span>}
           </button>
         )
       })}
