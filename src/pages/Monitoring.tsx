@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { CalendarField, Dropdown, EmptyState, SearchField } from '../components/Controls'
+import { CalendarField, Dropdown, EmptyState, Pagination, SearchField } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
 import Icon from '../components/Icon'
 import { EVERY, EVERY_MIN, MOCK_TODAY, RESULTS, TARGETS, batchStore, historyStore, hms, ymd } from '../data/monitoring'
@@ -241,23 +241,6 @@ export default function Monitoring() {
 
 function Badge({ v }: { v: string }) {
   return <span className={`tstatus ${BADGE[v] ?? 'tone-etc'}`}>{v}</span>
-}
-
-function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
-  const go = (p: number) => onChange(Math.min(pages, Math.max(1, p)))
-  const start = Math.max(1, Math.min(page - 4, pages - 9))
-  const nums = Array.from({ length: Math.min(10, pages) }, (_, i) => start + i)
-  return (
-    <div className="pager">
-      <button onClick={() => go(1)} disabled={page === 1} aria-label="처음">«</button>
-      <button onClick={() => go(page - 1)} disabled={page === 1} aria-label="이전">‹</button>
-      {nums.map((p) => (
-        <button key={p} className={p === page ? 'on' : ''} onClick={() => go(p)} aria-current={p === page ? 'page' : undefined}>{p}</button>
-      ))}
-      <button onClick={() => go(page + 1)} disabled={page === pages} aria-label="다음">›</button>
-      <button onClick={() => go(pages)} disabled={page === pages} aria-label="마지막">»</button>
-    </div>
-  )
 }
 
 // 배치 스케줄 수정 (UC-OMS-001-01 기본 흐름 3 — 관리자가 배치 스케줄을 관리)

@@ -37,7 +37,7 @@
 .rank__legend i { width: 10px; height: 10px; border-radius: 2px; }
 .rank__legend em { font-style: normal; font-weight: 400; color: #777; }
 /* 노선·연장 · 구간 비율 막대(100%) · 순위 기준 값 3열 */
-.rank { --rank-cols: 74px minmax(0, 1fr) 64px; display: flex; flex-direction: column; }
+.rank { --rank-cols: 74px minmax(0, 1fr) 74px; display: flex; flex-direction: column; }
 .rank__axis, .rank-row { display: grid; grid-template-columns: var(--rank-cols); column-gap: 10px; align-items: center; }
 .rank__axis { height: 22px; padding: 0 10px 0 12px; font-size: 10px; color: #999; }
 .rank__axis > span:last-child { text-align: right; }
@@ -50,16 +50,15 @@
 .rank-row__name small { font-size: 10px; color: #777; }
 .rank-row__bar { position: relative; height: 20px; border-radius: 3px; background: #f2f4f7; }
 .rank-row__bar i { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; min-width: 0; font-size: 10px; font-weight: 700; font-style: normal; overflow: hidden; }
-.rank-row__bar i:nth-child(3) { border-radius: 3px 0 0 3px; }
-.rank-row__bar i:nth-child(4) { border-radius: 0 3px 3px 0; border-left: 1px solid #fff; }
+.rank-row__bar i.s { border-radius: 3px 0 0 3px; }
+.rank-row__bar i.w { border-radius: 0 3px 3px 0; border-left: 1px solid #fff; }
 .rank-row__bar i.grid { width: 0; border-left: 1px dashed #bfc3c9; top: -4px; bottom: -4px; }
 .rank__ticks { position: relative; height: 100%; }
 .rank__ticks i { position: absolute; top: 5px; transform: translateX(-50%); font-style: normal; white-space: nowrap; }
 .rank__ticks i:first-child { transform: none; }
 .rank__ticks i:last-child { transform: translateX(-100%); }
 .rank-row__val { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; white-space: nowrap; }
-.rank-row__val b { font-size: 16px; font-weight: 700; color: #111; }
-.rank-row__val b small { margin-left: 1px; font-size: 10px; font-weight: 500; color: #555; }
+.rank-row__val b { font-size: 13px; font-weight: 700; color: #111; }
 .rank-row__val > small { font-size: 10px; color: #777; }
 
 /* 미제설(취약) 구간 표 — 컴포넌트 라이브러리 Table(guide-table) 규칙: 머리 #f0f1f4 800 · 셀 선 g100/g200 · 짝수 행 #f8f8f8 · 선택 #e7f1ff · hover 검정 3% */
@@ -320,3 +319,8 @@ button.wxbars__item.on { background: #e7f1ff; }
 .fcard--link li small { color: #667085; text-align: right; }
 /* 모바일 — 고른 조건 글자가 범례 카드 밖으로 넘치지 않게 줄바꿈 */
 @media (max-width: 767px) { .ice-legend .cond { white-space: normal; padding-right: 0; border-right: 0; } }
+
+/* 미제설(취약) 구간 — 도로별 표 */
+.fside .miss { color: #d92332; }
+.fside .late { color: #8c6b00; }
+.xtbl--road tbody td b { font-size: 12px; }

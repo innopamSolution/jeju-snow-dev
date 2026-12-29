@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { CalendarField, Dropdown } from '../components/Controls'
+import { CalendarField, Dropdown, Pagination } from '../components/Controls'
 import type { RangeError } from '../components/DateRange'
 import type { LayoutContext } from '../components/Layout'
 import Feature from 'ol/Feature.js'
@@ -28,14 +28,15 @@ import './fusion.css'
 //   · 대설특보 발효 — 특보 구역 노선 중 실제 적설·노면(적설·결빙) 관측이 있을 때만
 //   · 작업 지시 — 지시에 지정된 노선
 //   AI 위험구간은 제설 차량이 달려야 생기는 값이라 기준에서 뺀다(노면 근거로만 씀)
-// → 작업 시작(T1) → 작업 종료(T2). 지연: T1 − T0 > 60분 · 누락: T0 후 2시간 동안 작업 시작 없음
+// → 작업 시작(T1) → 작업 종료(T2). 지연: T0 후 60분이 지나 시작(또는 아직 시작 전) · 누락: T0 후 24시간 동안 작업 시작 없음 (12/29 임시 기준)
+// 세는 단위 = 도로(관할별) × 하루 1건. 지시 취소 · 2시간 안에 해제된 특보 · AI 위험은 대상에서 뺀다
 // 특보 → 지시 → 작업 시작 단계를 나눠 '지시 지연'과 '현장 착수 지연'을 구분해 보인다
 // 시각은 0시부터 분. win = 타임라인 구간, snow·temp = win 시작부터 1시간마다 값, passes = 구간 통과(spray = 살포 기록), surf = 노면 상태 구간
 // wx · road · car = 지도 카드에 보이는 값 — 모두 목업 (카드 요약 3줄은 summaryOf 가 계산)
 const DELAY_MIN = 60
 const SEL_W = 360 // 고른 건 지도 카드 크기
 const SEL_H = 250
-const MISS_MIN = 120
+const MISS_MIN = 24 * 60 // 누락 기준 — 임시(12/29), 확정되면 여기만 바꾼다
 const KIND_BADGE: Record<string, string> = { 누락: 'tone-red', 지연: 'tone-yellow' }
 const SRC_LABEL = ['기상', '차량', '노면'] as const
 const SRC_COLOR = ['#6546c7', '#222', '#2878ee'] // 기상 · 차량 · 노면 (UI-006 데이터 레이어 색)
@@ -79,11 +80,11 @@ type Adv = { t: number; name: string; obs: string } | null
 const ROADS = [
   {
     track: [{ car: '4호', a: -6, b: 4, spray: true, from: 170, to: 200 }] as Track[],
-    id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
+    id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 1660,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
     passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [] as Surf[],
     seg: 'K-12', route: '1100도로', jur: '도청', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
-    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
+    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['지시 없음', '특보 후 24시간 미통과', '#d92332'],
   },
   {
     track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 380, to: 408 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 410, to: 470 }] as Track[],
@@ -105,7 +106,7 @@ const ROADS = [
   },
   {
     track: [{ car: '7호', a: -5, b: 5, spray: false, from: 555, to: 635, label: '7호 통과 09:20 · 10:30 (살포 없음)' }] as Track[],
-    id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
+    id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 1930,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
     seg: 'B-4', route: '번영로', jur: '도청', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
@@ -147,7 +148,7 @@ const ROADS = [
   },
   {
     track: [{ car: '22호', a: -2, b: 3, spray: false, from: 520, to: 535, label: '22호 통과 08:45 (살포 없음)' }] as Track[],
-    id: 9, name: '5·16도로 · 영천', kind: '누락', adv: null as Adv, ord: 450 as number | null, date: '12.17', t0: 450, t1: null as number | null, t2: null as number | null, end: 600,
+    id: 9, name: '5·16도로 · 영천', kind: '누락', adv: null as Adv, ord: 450 as number | null, date: '12.17', t0: 450, t1: null as number | null, t2: null as number | null, end: 1890,
     win: [420, 600], snow: [0.4, 0.3, 0], temp: [-1.2, -1.4, -0.9],
     passes: [{ t: 525, car: '22호', spray: false }] as Pass[], surf: [] as Surf[],
     seg: 'L-186', route: '5·16도로', jur: '서귀포시', vehicle: null, pin: { size: 18, color: '#dc2638' }, card: { dx: 20, dy: 20, w: 232 },
@@ -174,15 +175,19 @@ const summaryOf = (r: Road): [number, string][] => {
   if (cnt.size) out.push([2, [...cnt].map(([st, n]) => `${st} ${n}건`).join(' · ')])
   return out
 }
-const splitText = (r: Road) => {
-  const [o, st] = splitOf(r)
-  if (r.ord == null) return '지시 없음'
-  if (r.t1 == null) return o != null ? `지시 +${o}분 · 작업 없음` : '지시 후 작업 없음'
-  return [o != null && `지시 +${o}분`, st != null && `착수 +${st}분`].filter(Boolean).join(' · ')
-}
 // 지연 = 기준 → 작업 시작, 누락 = 기준 뒤 작업 없이 지난 시간
 const lagOf = (r: Road) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
-const kindOf = (r: Road) => (r.t1 == null ? (r.end - r.t0 >= MISS_MIN ? '누락' : '') : r.t1 - r.t0 > DELAY_MIN ? '지연' : '')
+// 누락 = 기준 뒤 24시간 안에 작업 시작이 없음. 그 전까지는 늦게 시작했거나 아직 시작하지 않은 건 모두 지연
+const kindOf = (r: Road) => ((r.t1 == null ? lagOf(r) >= MISS_MIN : lagOf(r) > MISS_MIN) ? '누락' : lagOf(r) > DELAY_MIN ? '지연' : '')
+// 원인 — 특보 · 지시 · 작업 시작 중 어디에서 시간이 가장 많이 걸렸는지
+const causeOf = (r: Road) => {
+  if (r.ord == null) return '지시 없음'
+  if (r.t1 == null) return '지시 후 미작업'
+  const [o, st] = splitOf(r)
+  return (o ?? 0) > (st ?? 0) ? '지시 지연' : '착수 지연'
+}
+// 도로별 묶음 — 대상 = 조회 기간에 기준 시각이 잡힌 건(정상 + 지연 + 누락)
+type WeakRoad = { road: string; total: number; miss: number; late: number; avgLate: number; causes: [string, number][]; cases: Road[] }
 
 // 선택 건 타임라인 — 같은 시간축에 기상(1시간마다 적설 · 기온) / 노면(상태 띠). 운행 궤적은 지도에 그린다
 function CrossTimeline({ r }: { r: Road }) {
@@ -190,7 +195,7 @@ function CrossTimeline({ r }: { r: Road }) {
   const L = 44, R = 352
   const x = (t: number) => L + ((t - w0) / (w1 - w0)) * (R - L)
   const hours = Array.from({ length: (w1 - w0) / 60 + 1 }, (_, i) => w0 + i * 60)
-  const stop = r.t1 ?? r.end
+  const stop = Math.min(r.t1 ?? r.end, w1) // 누락은 24시간이라 그림 끝에서 자른다
   // 노면은 작업을 시작해야 생긴다 — 작업이 없었던 건(누락)은 노면 줄 자체를 그리지 않는다
   const hasSurf = r.surf.length > 0
   const rows: [number, number][] = hasSurf ? [[0, 34], [2, 60]] : [[0, 34]] // [SRC 순번, 줄 가운데 y] — 기상 · 노면
@@ -291,11 +296,12 @@ const FILTERS: [label: string, options: string[]][] = [
 // 제설 대응시간 분석 — 분석 기간 작업 평균
 // 기준 시각(T0) = 대설특보(실측 있을 때) · 작업 지시 중 먼저 온 시각 → 작업 시작(T1) → 작업 종료(T2)
 // 차량 시동·이동 시각은 받을 수 있는 데이터가 없어 나누지 않는다
-// 대응시간 = 착수 + 작업 = 기준 시각 → 작업 종료 (12/23 확정). 노선 비교는 km당 대응시간(대응시간 ÷ 제설 대상 연장)으로 한다
+// 대응시간 = 착수 + 작업 = 기준 시각 → 작업 종료 (12/23 확정). 막대는 실제 걸린 시간(시간 단위), 연장 차이를 감안한 비교는 km당 값(대응시간 ÷ 제설 대상 연장)을 함께 보인다
 // 비교 단위 = 노선 × 관할(UNITS). 조회 기간의 작업 기록 평균이며, 지연 건은 취약구간 목록의 값을 그대로 쓴다. 작업이 없었던 누락 건은 뺀다
 // 조회한 관할 안에서 같은 노선은 한 줄로 합친다 — 연장 · 작업은 더하고, 착수는 연장으로 가중 평균
 type Resp = { road: string; km: number; start: number; work: number; count: number }
 const RANK_MAX = 8 // 순위 표시 개수
+const WEAK_PAGE = 10 // 미제설(취약) 구간 표 한 쪽 도로 수
 const matchJur = (jur: string, f: string[]) => f[0] === '전체' || jur === f[0]
 const isoOfRoad = (d: string) => `${Number(d.slice(0, 2)) >= 11 ? 2026 : 2027}-${d.replace('.', '-')}` // 목업 날짜 MM.DD → 이번 시즌 ISO
 const unitKey = (r: { route: string; jur: string }) => `${r.route}|${r.jur}`
@@ -326,16 +332,25 @@ const STAGES: [label: string, from: string, to: string, bg: string, fg: string][
   ['착수', '특보·지시', '작업 시작', '#c2c1eb', '#1c1a52'],
   ['작업', '작업 시작', '작업 종료', '#312f82', '#fff'],
 ]
-// 순위 기준 — 기본은 km당 대응시간. 착수만 따로 보려면 착수 빠른 순
+// 막대 축 — 눈금이 5칸을 넘지 않게 간격(시간)을 고른다. 값이 커져도 숫자가 겹치지 않는다
+const AXIS_STEPS = [1, 2, 3, 4, 6, 8, 12, 24]
+function hourAxis(maxMin: number) {
+  const h = maxMin / 60
+  const step = AXIS_STEPS.find((x) => h / x <= 5) ?? Math.ceil(h / 5 / 24) * 24
+  const max = Math.max(step, Math.ceil(h / step) * step)
+  return { max, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step) }
+}
+// 순위 기준 — 기본은 대응시간
 const RANK_BY = [
-  { key: 'perKm', label: 'km당 대응시간 빠른 순', value: (r: Resp) => (r.start + r.work) / r.km },
+  { key: 'total', label: '대응시간 빠른 순', value: (r: Resp) => r.start + r.work },
   { key: 'start', label: '착수 빠른 순', value: (r: Resp) => r.start },
 ] as const
 type FusionRoad = (typeof ROADS)[number]
 
 export default function Fusion() {
   const [sel, setSel] = useState<number | null>(null) // 처음엔 아무 건도 고르지 않은 제주 전체 보기
-  const [rankBy, setRankBy] = useState<(typeof RANK_BY)[number]['key']>('perKm')
+  const [rankBy, setRankBy] = useState<(typeof RANK_BY)[number]['key']>('total')
+  const [weakPage, setWeakPage] = useState(1) // 미제설(취약) 구간 목록 쪽
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   const [tab, setTab] = useState('weather')
   const [cell, setCell] = useState<[number, number] | null>(null) // 강수×최저기온 매트릭스에서 고른 셀 [행, 열]
@@ -369,8 +384,7 @@ export default function Fusion() {
   const rankValue = RANK_BY.find((x) => x.key === rankBy)!.value
   const responseAll = useMemo(() => responseOf(applied[0], applied[1], appliedF), [applied, appliedF])
   const response = [...responseAll].sort((a, b) => rankValue(a) - rankValue(b)).slice(0, RANK_MAX)
-  const rankScale = Math.max(5, Math.ceil(Math.max(0, ...response.map((r) => (r.start + r.work) / r.km)))) // 막대 전체 폭(km당 분)
-  const rankTicks = Array.from({ length: rankScale + 1 }, (_, i) => i)
+  const rankAxis = hourAxis(Math.max(0, ...response.map((r) => r.start + r.work))) // 막대 전체 폭(시간)
 
   // 선택 건 운행 궤적 레이어 (목록·마커로 고르면 채운다)
   const trackSrc = useRef(new VectorSource())
@@ -580,7 +594,36 @@ export default function Fusion() {
   // 지연·누락 건 — 오래 늦은 순
   const weak = shown.filter((r) => kindOf(r)).sort((a, b) => lagOf(b) - lagOf(a))
   // 표시 번호 = 목록 순서(늦은 시간이 긴 순). 목록 · 지도 핀 · 카드가 같은 번호를 쓴다
-  const noOf = (r: FusionRoad) => weak.indexOf(r) + 1
+  // 도로 10개씩. 지도에서 고르면 그 도로가 있는 쪽으로, 조회 조건이 바뀌면 첫 쪽으로
+  // 대상 건수 — 작업 기록과 지연·누락 건을 날짜 × 노선으로 합쳐 한 번만 센다
+  const targets = useMemo(() => {
+    const today = todayIso()
+    const keys = new Set([
+      ...allWorks().filter((w) => w.date >= applied[0] && w.date <= applied[1] && w.date <= today && matchJur(w.key.split('|')[1], appliedF)).map((w) => `${w.date}|${w.key}`),
+      ...ROADS.filter((r) => shownKey.split(',').includes(String(r.id))).map((r) => `${isoOfRoad(r.date)}|${unitKey(r)}`),
+    ])
+    const m = new Map<string, number>()
+    keys.forEach((k) => { const road = k.split('|')[1]; m.set(road, (m.get(road) ?? 0) + 1) })
+    return m
+  }, [applied, appliedF, shownKey])
+  const weakRoads: WeakRoad[] = [...new Set(weak.map((r) => r.route))].map((road) => {
+    const cases = weak.filter((r) => r.route === road)
+    const lates = cases.filter((r) => kindOf(r) === '지연')
+    const cnt = new Map<string, number>()
+    cases.forEach((r) => cnt.set(causeOf(r), (cnt.get(causeOf(r)) ?? 0) + 1))
+    return {
+      road, cases, total: targets.get(road) ?? cases.length, miss: cases.length - lates.length, late: lates.length,
+      avgLate: lates.length ? Math.round(lates.reduce((a, r) => a + lagOf(r), 0) / lates.length) : 0,
+      causes: [...cnt].sort((a, b) => b[1] - a[1]),
+    }
+  }).sort((a, b) => b.cases.length - a.cases.length || b.miss - a.miss || b.cases.length / b.total - a.cases.length / a.total)
+  const weakPages = Math.max(1, Math.ceil(weakRoads.length / WEAK_PAGE))
+  const weakCur = Math.min(weakPage, weakPages)
+  const roadShown = weakRoads.slice((weakCur - 1) * WEAK_PAGE, weakCur * WEAK_PAGE)
+  const selIdx = weakRoads.findIndex((w) => w.cases.some((r) => r.id === sel))
+  useEffect(() => { if (selIdx >= 0) setWeakPage(Math.floor(selIdx / WEAK_PAGE) + 1) }, [selIdx])
+  useEffect(() => { setWeakPage(1) }, [queryKey])
+  const noOf = (r: FusionRoad) => weakRoads.findIndex((w) => w.road === r.route) + 1 // 번호 = 도로 순위 (표 · 지도 마커 · 카드 같은 번호)
 
   return (
     <div className={`fusion${sel ? " has-sel" : ""}`}>
@@ -843,32 +886,33 @@ export default function Fusion() {
               <div className="rank__axis" aria-hidden>
                 <span>노선 · 연장</span>
                 <span className="rank__ticks">
-                  {rankTicks.map((m) => (
-                    <i key={m} style={{ left: `${(m / rankScale) * 100}%` }}>{m}</i>
+                  {rankAxis.ticks.map((h) => (
+                    <i key={h} style={{ left: `${(h / rankAxis.max) * 100}%` }}>{h === rankAxis.max ? `${h}시간` : h}</i>
                   ))}
                 </span>
-                <span>km당 대응(분)</span>
+                <span>대응시간</span>
               </div>
               {response.map((r, i) => {
                 const { road, km, start, work, count } = r
-                // 막대 = km당 착수 + km당 작업 (합 = km당 대응시간)
-                const sK = start / km, wK = work / km, perKm = sK + wK
-                const pct = (m: number) => `${(m / rankScale) * 100}%`
+                // 막대 = 착수 + 작업 (합 = 대응시간). 글자는 막대 폭이 될 때만
+                const perKm = (start + work) / km
+                const pct = (min: number) => `${(min / 60 / rankAxis.max) * 100}%`
+                const inBar = (min: number) => (min / 60 / rankAxis.max >= 0.11 ? (min / 60).toFixed(1) : '')
                 return (
-                  <div key={road} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${road} ${km}km · 작업 ${count}건 평균 · km당 대응시간 ${perKm.toFixed(1)}분 = 대응시간 ${start + work}분(착수 ${start}분 + 작업 ${work}분) ÷ ${km}km`}>
+                  <div key={road} className={`rank-row${i === 0 ? ' top' : ''}`} title={`${road} ${km}km · 작업 ${count}건 평균 · 대응시간 ${durText(start + work)} = 착수 ${durText(start)} + 작업 ${durText(work)} · km당 ${perKm.toFixed(1)}분`}>
                     <span className="rank-row__name">
                       <b>{road}</b>
                       <small>{km.toFixed(1)}km</small>
                     </span>
                     <span className="rank-row__bar">
-                      {rankTicks.slice(1, -1).map((m) => <i key={m} className="grid" style={{ left: pct(m) }} />)}
-                      <i style={{ left: 0, width: pct(sK), background: STAGES[0][3], color: STAGES[0][4] }}>{sK >= 0.6 ? sK.toFixed(1) : ''}</i>
-                      <i style={{ left: pct(sK), width: pct(wK), background: STAGES[1][3], color: STAGES[1][4] }}>{wK.toFixed(1)}</i>
+                      {rankAxis.ticks.slice(1, -1).map((h) => <i key={h} className="grid" style={{ left: pct(h * 60) }} />)}
+                      <i className="s" style={{ left: 0, width: pct(start), background: STAGES[0][3], color: STAGES[0][4] }}>{inBar(start)}</i>
+                      <i className="w" style={{ left: pct(start), width: pct(work), background: STAGES[1][3], color: STAGES[1][4] }}>{inBar(work)}</i>
                     </span>
                     <span className="rank-row__val">
                       {/* 결과 = 대응시간(착수 + 작업). 아래 줄은 정렬 기준에 맞춰 보조값 */}
-                      <b>{perKm.toFixed(1)}<small>분/km</small></b>
-                      <small>{rankBy === 'start' ? `착수 ${start}분` : `대응 ${durText(start + work)}`}</small>
+                      <b>{durText(start + work)}</b>
+                      <small>{rankBy === 'start' ? `착수 ${durText(start)}` : `${perKm.toFixed(1)}분/km`}</small>
                     </span>
                   </div>
                 )
@@ -879,34 +923,35 @@ export default function Fusion() {
             <div className="fside__head">
               <p className="fside__title">미제설(취약) 구간 교차 분석</p>
             </div>
-            {/* 지연·누락 건 — 컴포넌트 라이브러리 Table (머리 #f0f1f4 · 짝수 행 #f8f8f8 · 선택 #e7f1ff · 폭을 넘으면 가로 스크롤) */}
+            {/* 컴포넌트 라이브러리 Table (머리 #f0f1f4 · 선택 #e7f1ff · 폭을 넘으면 가로 스크롤) */}
             <div className="xtbl-wrap">
-              <table className="xtbl">
+              <table className="xtbl xtbl--road">
                 <thead>
                   <tr>
-                    <th scope="col">구간</th>
-                    <th scope="col">구분</th>
-                    <th scope="col">기준</th>
-                    <th scope="col">작업 시작</th>
-                    <th scope="col">늦은 시간</th>
+                    <th scope="col">도로</th>
+                    <th scope="col">누락</th>
+                    <th scope="col">지연</th>
+                    <th scope="col">발생률</th>
+                    <th scope="col">주된 원인</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {weak.map((r) => {
-                    const [road, place] = r.name.split(' · ')
+                  {roadShown.map((w) => {
+                    const [cause, n] = w.causes[0]
+                    const on = w.cases.some((r) => r.id === sel)
                     return (
-                      <tr key={r.id} className={sel === r.id ? 'selected' : ''} onClick={() => setSel((cur) => (cur === r.id ? null : r.id))}
-                        title={`${r.name} · ${r.kind} · 기준 ${baseOf(r)} ${r.date} ${hm(r.t0)} → ${r.t1 != null ? `작업 시작 ${hm(r.t1)}` : '작업 없음'} (${splitText(r)})`}>
+                      // 누르면 그 도로에서 가장 늦은 건을 지도에 보인다. 나머지 건은 지도의 같은 번호 마커로 고른다
+                      <tr key={w.road} className={on ? 'selected' : ''} onClick={() => setSel(on ? null : w.cases[0].id)}>
                         <th scope="row">
-                          <button type="button" aria-pressed={sel === r.id}>
-                            <i style={{ background: r.pin.color }}>{noOf(r)}</i>
-                            <span><b>{road}</b><small>{place}</small></span>
+                          <button type="button" aria-pressed={on}>
+                            <i style={{ background: w.miss ? '#dc2638' : '#ffb020' }}>{noOf(w.cases[0])}</i>
+                            <span><b>{w.road}</b><small>대상 {w.total}건</small></span>
                           </button>
                         </th>
-                        <td><em className={`pbadge ${KIND_BADGE[r.kind]}`}>{r.kind}</em></td>
-                        <td><b>{r.date} {hm(r.t0)}</b><small>{baseOf(r) === '특보' ? (r.ord != null ? `특보 → 지시 ${hm(r.ord)}` : '특보 · 지시 없음') : '작업 지시'}</small></td>
-                        <td className={r.t1 == null ? 'off' : ''}><b>{r.t1 != null ? hm(r.t1) : '없음'}</b><small>{r.t2 != null ? `종료 ${hm(r.t2)}` : ' '}</small></td>
-                        <td><b style={{ color: r.kind === '누락' ? '#d92332' : '#8c6b00' }}>{durText(lagOf(r))}</b><small className="split">{splitText(r)}</small></td>
+                        <td className={w.miss ? '' : 'off'}><b className={w.miss ? 'miss' : ''}>{w.miss}</b></td>
+                        <td className={w.late ? '' : 'off'}><b className={w.late ? 'late' : ''}>{w.late}</b>{w.late > 0 && <small>평균 {durText(w.avgLate)}</small>}</td>
+                        <td><b>{((w.cases.length / w.total) * 100).toFixed(1)}%</b></td>
+                        <td><b>{cause}</b><small>{n}건{w.cases.length > n ? ` · 그 외 ${w.cases.length - n}건` : ''}</small></td>
                       </tr>
                     )
                   })}
@@ -914,6 +959,7 @@ export default function Fusion() {
               </table>
               {weak.length === 0 && <p className="fside__empty">조회 조건에 맞는 지연·누락 건이 없습니다.</p>}
             </div>
+            {weak.length > 0 && <Pagination page={weakCur} pages={weakPages} onChange={setWeakPage} max={5} />}
           </>
         )}
       </aside>
