@@ -149,7 +149,6 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
                 <strong>진행 중인 작업{canceled && <span className="pbadge pbadge--cancel">작업 취소 요청됨</span>}</strong>
                 {!self && !canceled && <button className="btn btn--sm btn--outline" onClick={() => setCanceling(true)}>작업 취소</button>}
               </div>
-              {vehicle.delayed && <small>단말 수신 지연</small>}
               <div className="vh__num"><span>작업 <b>{Math.floor((NOW - START) / 60)}</b>분째</span><span>이동 <b>2.1</b>km</span></div>
               <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} self={self} />
             </div>

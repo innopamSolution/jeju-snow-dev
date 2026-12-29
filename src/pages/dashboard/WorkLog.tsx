@@ -75,7 +75,7 @@ export default function WorkLog({ vehicle, addOrders, self = false, canceled = f
     )
     const vids: Item[] = clips.map((c) => ({ id: `v${c.id}`, kind: 'video', at: `${c.at}`, sort: secOf(c.at) + 0.5, tag: { label: '영상', cls: 'ev-video' }, title: '작업 영상 수신', note: '진행 중인 작업 > 작업 영상에서 재생' }))
     const base: Item[] = [
-      { id: 'now', kind: 'base', at: `${clock(NOW)} 현재`, sort: NOW + 1, title: '제설 작업 중', note: `${vehicle.delayed ? '단말 수신 지연 · ' : ''}이동 2.1km`, now: true },
+      { id: 'now', kind: 'base', at: `${clock(NOW)} 현재`, sort: NOW + 1, title: '제설 작업 중', note: '이동 2.1km', now: true },
       ...(canceled ? [{ id: 'cancel', kind: 'order', at: clock(NOW, true), sort: NOW + 0.9, tag: { label: '작업 취소', cls: 'ev-cancel' }, title: '작업 취소 요청' } as Item] : []),
       { id: 'start', kind: 'base', at: clock(START, true), sort: START, title: '제설 시작', note: self ? undefined : `작업 지시 후 ${Math.floor(START / 60)}분 ${String(START % 60).padStart(2, '0')}초` }, // 작업 지시 → 제설 시작, 지시 없으면 없음
       ...(self ? [] : [{ id: 'order', kind: 'base', at: clock(0, true), sort: 0, title: '작업 지시' } as Item]),

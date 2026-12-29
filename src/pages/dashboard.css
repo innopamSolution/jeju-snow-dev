@@ -296,7 +296,6 @@
 .vh__now--work { gap: 0; padding: 0; overflow: hidden; border: 1px solid #e4e7ec; background: #fff; }
 .vh__hero { width: 100%; padding: 14px; background: #fff5ce; }
 .vh__hero strong { font-size: 16px; font-weight: 700; line-height: 1.4; color: #111; }
-.vh__hero small { font-size: 12px; font-weight: 500; color: #555; }
 .vh__num { display: flex; align-items: baseline; gap: 20px; margin-top: 10px; font-size: 14px; font-weight: 500; color: #555; }
 .vh__num b { font-size: 24px; line-height: 1.2; }
 /* 지시 내용 — 추가 · 최초 지시 (최신순) */
