@@ -28,14 +28,15 @@ import './fusion.css'
 //   · 대설특보 발효 — 특보 구역 노선 중 실제 적설·노면(적설·결빙) 관측이 있을 때만
 //   · 작업 지시 — 지시에 지정된 노선
 //   AI 위험구간은 제설 차량이 달려야 생기는 값이라 기준에서 뺀다(노면 근거로만 씀)
-// → 작업 시작(T1) → 작업 종료(T2). 지연: T1 − T0 > 60분 · 누락: T0 후 2시간 동안 작업 시작 없음
+// → 작업 시작(T1) → 작업 종료(T2). 지연: T0 후 60분이 지나 시작(또는 아직 시작 전) · 누락: T0 후 24시간 동안 작업 시작 없음 (12/29 임시 기준)
+// 세는 단위 = 도로(관할별) × 하루 1건. 지시 취소 · 2시간 안에 해제된 특보 · AI 위험은 대상에서 뺀다
 // 특보 → 지시 → 작업 시작 단계를 나눠 '지시 지연'과 '현장 착수 지연'을 구분해 보인다
 // 시각은 0시부터 분. win = 타임라인 구간, snow·temp = win 시작부터 1시간마다 값, passes = 구간 통과(spray = 살포 기록), surf = 노면 상태 구간
 // wx · road · car = 지도 카드에 보이는 값 — 모두 목업 (카드 요약 3줄은 summaryOf 가 계산)
 const DELAY_MIN = 60
 const SEL_W = 360 // 고른 건 지도 카드 크기
 const SEL_H = 250
-const MISS_MIN = 120
+const MISS_MIN = 24 * 60 // 누락 기준 — 임시(12/29), 확정되면 여기만 바꾼다
 const KIND_BADGE: Record<string, string> = { 누락: 'tone-red', 지연: 'tone-yellow' }
 const SRC_LABEL = ['기상', '차량', '노면'] as const
 const SRC_COLOR = ['#6546c7', '#222', '#2878ee'] // 기상 · 차량 · 노면 (UI-006 데이터 레이어 색)
@@ -79,11 +80,11 @@ type Adv = { t: number; name: string; obs: string } | null
 const ROADS = [
   {
     track: [{ car: '4호', a: -6, b: 4, spray: true, from: 170, to: 200 }] as Track[],
-    id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 400,
+    id: 1, name: '1100도로 · 성판악', kind: '누락', adv: { t: 220, name: '대설경보', obs: '적설 1.2cm/h' } as Adv, ord: null as number | null, date: '12.18', t0: 220, t1: null as number | null, t2: null as number | null, end: 1660,
     win: [180, 420], snow: [0.4, 1.2, 1.8, 1.5], temp: [-2.1, -3.0, -3.8, -4.1],
     passes: [{ t: 190, car: '4호', spray: true }] as Pass[], surf: [] as Surf[],
     seg: 'K-12', route: '1100도로', jur: '도청', vehicle: 1, pin: { size: 22, color: '#dc2638' }, card: { dx: -114, dy: 263, w: 232 },
-    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['지시 없음', '특보 후 3시간 미통과', '#d92332'],
+    wx: ['-4.1℃', '적설 3.2cm · 풍속 7m/s'], road: ['', '', '', ''], car: ['지시 없음', '특보 후 24시간 미통과', '#d92332'],
   },
   {
     track: [{ car: '2호', a: -8, b: -1.2, spray: false, from: 380, to: 408 }, { car: '2호', a: -1.2, b: 5, spray: true, from: 410, to: 470 }] as Track[],
@@ -105,7 +106,7 @@ const ROADS = [
   },
   {
     track: [{ car: '7호', a: -5, b: 5, spray: false, from: 555, to: 635, label: '7호 통과 09:20 · 10:30 (살포 없음)' }] as Track[],
-    id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 630,
+    id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 1930,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [{ t: 560, car: '7호', spray: false }, { t: 630, car: '7호', spray: false }] as Pass[], surf: [] as Surf[],
     seg: 'B-4', route: '번영로', jur: '도청', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
@@ -147,7 +148,7 @@ const ROADS = [
   },
   {
     track: [{ car: '22호', a: -2, b: 3, spray: false, from: 520, to: 535, label: '22호 통과 08:45 (살포 없음)' }] as Track[],
-    id: 9, name: '5·16도로 · 영천', kind: '누락', adv: null as Adv, ord: 450 as number | null, date: '12.17', t0: 450, t1: null as number | null, t2: null as number | null, end: 600,
+    id: 9, name: '5·16도로 · 영천', kind: '누락', adv: null as Adv, ord: 450 as number | null, date: '12.17', t0: 450, t1: null as number | null, t2: null as number | null, end: 1890,
     win: [420, 600], snow: [0.4, 0.3, 0], temp: [-1.2, -1.4, -0.9],
     passes: [{ t: 525, car: '22호', spray: false }] as Pass[], surf: [] as Surf[],
     seg: 'L-186', route: '5·16도로', jur: '서귀포시', vehicle: null, pin: { size: 18, color: '#dc2638' }, card: { dx: 20, dy: 20, w: 232 },
@@ -182,8 +183,8 @@ const splitText = (r: Road) => {
 }
 // 지연 = 기준 → 작업 시작, 누락 = 기준 뒤 작업 없이 지난 시간
 const lagOf = (r: Road) => (r.t1 != null ? r.t1 - r.t0 : r.end - r.t0)
-// 누락 = 기준 뒤 2시간 안에 작업 시작이 없음 — 나중에 시작했어도 2시간을 넘겼으면 누락으로 센다
-const kindOf = (r: Road) => ((r.t1 == null ? lagOf(r) >= MISS_MIN : lagOf(r) > MISS_MIN) ? '누락' : r.t1 != null && lagOf(r) > DELAY_MIN ? '지연' : '')
+// 누락 = 기준 뒤 24시간 안에 작업 시작이 없음. 그 전까지는 늦게 시작했거나 아직 시작하지 않은 건 모두 지연
+const kindOf = (r: Road) => ((r.t1 == null ? lagOf(r) >= MISS_MIN : lagOf(r) > MISS_MIN) ? '누락' : lagOf(r) > DELAY_MIN ? '지연' : '')
 // 원인 — 특보 · 지시 · 작업 시작 중 어디에서 시간이 가장 많이 걸렸는지
 const causeOf = (r: Road) => {
   if (r.ord == null) return '지시 없음'
@@ -201,7 +202,7 @@ function CrossTimeline({ r }: { r: Road }) {
   const L = 44, R = 352
   const x = (t: number) => L + ((t - w0) / (w1 - w0)) * (R - L)
   const hours = Array.from({ length: (w1 - w0) / 60 + 1 }, (_, i) => w0 + i * 60)
-  const stop = r.t1 ?? r.end
+  const stop = Math.min(r.t1 ?? r.end, w1) // 누락은 24시간이라 그림 끝에서 자른다
   // 노면은 작업을 시작해야 생긴다 — 작업이 없었던 건(누락)은 노면 줄 자체를 그리지 않는다
   const hasSurf = r.surf.length > 0
   const rows: [number, number][] = hasSurf ? [[0, 34], [2, 60]] : [[0, 34]] // [SRC 순번, 줄 가운데 y] — 기상 · 노면
@@ -938,7 +939,7 @@ export default function Fusion() {
               <p className="fside__title">미제설(취약) 구간 교차 분석</p>
             </div>
             {/* 정의 — 기준 = 특보 발효 · 작업 지시 중 먼저 온 시각 */}
-            <p className="weak-def">기준(특보·지시 중 먼저)부터 작업 시작까지 <b>1~2시간</b>이면 지연, <b>2시간 초과</b>면 누락</p>
+            <p className="weak-def">기준(특보·지시 중 먼저) 뒤 <b>1시간 넘게</b> 늦으면 지연, <b>24시간</b> 안에 시작하지 않으면 누락</p>
             <dl className="weak-sum">
               <div><dt>제설 대상</dt><dd>{weakTotal}<small>건</small></dd></div>
               <div><dt>누락</dt><dd className="miss">{weak.filter((r) => kindOf(r) === '누락').length}<small>건</small></dd></div>
