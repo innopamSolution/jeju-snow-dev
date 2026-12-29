@@ -45,7 +45,7 @@ const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:$
 // 취약구간 지점 — 'L-번호'는 노선.shp 링크의 가운데 점
 const segGeo = (seg: string): LonLat => (seg.startsWith('L-') ? ICE_LINKS.find((g) => g.id === Number(seg.slice(2)))!.mid : SEGMENTS_GEO[seg])
 // 화면 노선 데이터에 없는 노선은 링크를 끝점끼리 이어 선형을 만든다
-const CHAINS: Record<string, number[]> = { 명림로: [232, 231, 230, 229], 연북로: [259, 282, 374, 283, 291, 343, 375, 234, 346, 233] }
+const CHAINS: Record<string, number[]> = { 명림로: [232, 231, 230, 229], 연북로: [259, 282, 374, 283, 291, 343, 375, 234, 346, 233], 번영로: [132, 353, 133, 134, 135, 136, 137, 351, 138, 139, 140, 144, 143, 142, 141] }
 function lineOf(name: string): LonLat[] | undefined {
   const ids = CHAINS[name]
   if (!ids) return ROUTES.find((x) => x.name === name)?.coords
@@ -109,7 +109,7 @@ const ROADS = [
     id: 4, name: '번영로 · 대천', kind: '누락', adv: null as Adv, ord: 490 as number | null, date: '12.18', t0: 490, t1: null as number | null, t2: null as number | null, end: 1930,
     win: [480, 660], snow: [0, 0, 0], temp: [-0.6, -1.0, -1.2],
     passes: [] as Pass[], surf: [] as Surf[],
-    seg: 'B-4', route: '번영로', jur: '도청', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
+    seg: 'L-134', route: '번영로', jur: '도청', vehicle: 4, pin: { size: 18, color: '#dc2638' }, card: { dx: -122, dy: -293, w: 244 },
     wx: ['-1.2℃', '강수 0.5mm · 습도 91%'], road: ['', '', '', ''], car: ['', '', ''],
   },
   {
