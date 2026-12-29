@@ -1,11 +1,13 @@
-/* UI-002 통계 — 화면 폭 전체를 좌우 여백 24px로 채움. 1920 시안 기준 비율(추이 2 : 유형 1, 조치 1.25 : 표 1 : 표 1)을 유지 */
-.stats { margin: 24px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
+/* UI-002 통계 — 화면 폭 전체를 좌우 여백 24px로 채움. 1920 시안 기준 비율(추이 2 : 유형 1, 조치 1.1 : 행정시 .9 : 읍면동 1.3)을 유지 */
+.stats { margin: 24px 24px 16px; display: flex; flex-direction: column; gap: 14px; }
 .stats__body { display: flex; flex-direction: column; gap: 14px; }
 .stats__sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .stats__title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.16px; line-height: 1.4; color: var(--text-strong); }
+.stats__title small { margin-left: 8px; font-size: 12px; font-weight: 500; color: #777; }
+.stats__empty { margin: 0; padding: 80px 16px; text-align: center; font-size: 14px; color: #555; }
 .stats__row { display: grid; gap: 16px; }
 .stats__row--occ { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-.stats__row--act { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+.stats__row--act { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1.3fr); }
 
 .card { position: relative; background: #fff; border: 1px solid var(--border-divider); border-radius: 8px; }
 .card h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -0.14px; line-height: 1.4; color: var(--text-strong); }
@@ -18,12 +20,13 @@
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field small { font-size: 12px; font-weight: 500; line-height: 1; color: #999; letter-spacing: -0.12px; }
 .pills { height: 42px; flex-wrap: nowrap; }
+.filter .dropdown__list { max-height: 320px; overflow-y: auto; } /* 읍면동 26개 */
 .filter__actions { display: flex; gap: 8px; padding-bottom: 4px; }
 .filter__actions .btn { min-width: 100px; }
 .filter__actions button:disabled { opacity: .7; }
 
-/* STA-001 핵심 지표 */
-.kpi-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+/* STA-001 제설 작업 현황 */
+.kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .kpi { min-height: 114px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; background: #fff; border: 1px solid var(--border-divider); border-radius: 8px; min-width: 0; }
 .kpi__top { display: flex; flex-direction: column; gap: 6px; }
 .kpi__label { font-size: 13px; color: #555; letter-spacing: -0.13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -40,7 +43,7 @@
 .chart-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .chart-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .stats__row--occ .chart-card { height: 274px; }
-.stats__row--act .chart-card { height: 283px; }
+.stats__row--act .chart-card { height: 306px; }
 .legend-inline { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .legend-inline span { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: #555; white-space: nowrap; }
 .legend-inline i { width: 14px; height: 3px; border-radius: 2px; }
@@ -90,21 +93,30 @@
 .vbar__col:hover > span { filter: brightness(.9); }
 .vbar__col small { position: absolute; top: calc(100% + 6px); font-size: 10px; color: #999; white-space: nowrap; }
 
-/* 읍면동별 · 노선별 제설 현황 표 */
+/* 행정시별 · 읍면동별 통계 */
+.area-bar { display: flex; gap: 1px; height: 100%; min-width: 2px; transition: width .35s ease; }
+.area-bar i { border-radius: 2px; min-width: 1px; }
+.city { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.city__block { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 6px; }
+.city__block + .city__block { padding-top: 12px; border-top: 1px solid var(--g100); }
+.city__head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #555; }
+.city__row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #555; }
+.city__row > span { width: 48px; flex: none; }
+.city__track { flex: 1; min-width: 0; height: 14px; }
+.city__row p { width: 78px; flex: none; margin: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.city__row p b { font-size: 14px; color: var(--text-strong); }
+.city__row p small { font-size: 11px; color: #777; white-space: nowrap; }
+.dong-tabs { gap: 6px; flex-wrap: nowrap; }
+.dong-tabs .pill { min-width: 0; padding: 2px 12px; font-size: 12px; }
 .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
-/* component library List / Table — 헤더 56 · 셀 48 · 12px, 짝수 행 #f8f8f8, 선택 #e7f1ff, 합계 #f0effa */
-.tbl { width: 100%; border-spacing: 0; border-collapse: separate; background: #fff; font-size: 12px; color: var(--g900); }
-.tbl th { position: sticky; top: 0; z-index: 1; height: 56px; padding: 10px 12px; background: #f0f1f4; border-right: 1px solid var(--g100); border-bottom: 1px solid var(--g200); font-weight: 800; text-align: center; white-space: nowrap; }
-.tbl td { height: 48px; padding: 10px 12px; border-right: 1px solid var(--g100); border-bottom: 1px solid var(--g200); text-align: center; white-space: nowrap; }
-.tbl th:last-child, .tbl td:last-child { border-right: 0; }
-.tbl tbody tr:nth-child(even) td { background: #f8f8f8; }
-.tbl__group td, .tbl tbody tr.tbl__group td { background: #f0effa; font-weight: 800; }
-.tbl__sum td, .tbl tbody tr.tbl__sum td { background: #f0effa; border-top: 2px solid var(--p300); font-size: 14px; font-weight: 800; }
-.tbl__sub td:first-child { padding-left: 24px; text-align: left; }
-.tbl__group td:first-child { text-align: left; }
-.tbl__group, .tbl__sub { cursor: pointer; }
-.tbl tbody tr:hover td { background: rgba(0, 0, 0, .03); }
-.tbl tbody tr.sel td { background: #e7f1ff; }
+.dong { width: 100%; border-spacing: 0; font-size: 12px; color: var(--g900); }
+.dong th, .dong td { height: 27px; padding: 0 6px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--g100); }
+.dong thead th { position: sticky; top: 0; z-index: 1; height: 30px; background: #f0f1f4; font-weight: 700; }
+.dong tbody th { width: 64px; font-weight: 500; }
+.dong td:last-child { text-align: right; }
+.dong__bar { width: 28%; }
+.dong__bar--sub { width: 22%; }
+.dong__bar .area-bar { height: 10px; }
 
 .is-loading { opacity: .45; pointer-events: none; transition: opacity .15s; }
 
@@ -118,12 +130,12 @@
   .filter__actions { justify-content: flex-end; }
 }
 @media (max-width: 1099px) {
-  .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stats__row--occ, .stats__row--act { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
   .stats { margin: 12px; gap: 12px; }
   .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi-row .kpi:first-child { grid-column: 1 / -1; }
   .kpi { padding: 10px 12px; }
   .kpi__value b { font-size: 20px; }
   .kpi__sub { white-space: normal; }
@@ -137,5 +149,11 @@
   .stats__row--occ .chart-card, .stats__row--act .chart-card { height: auto; }
   .hbar { min-height: 180px; }
   .vbar { min-height: 220px; }
-  .tbl-wrap { max-height: 280px; }
+  .tbl-wrap { max-height: 320px; }
+  .city__block { gap: 10px; }
+  .dong__bar { width: 24%; }
+  .dong__bar--sub { width: 0; }
+  .dong__bar--sub .area-bar { display: none; } /* 폭이 좁아 건수만 표시 */
+  .dong th, .dong td { padding: 0 4px; }
+  .dong tbody th { width: auto; }
 }
