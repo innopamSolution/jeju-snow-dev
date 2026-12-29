@@ -110,7 +110,7 @@ export function Pagination({ page, pages, onChange, max = 10 }: { page: number; 
   const start = Math.max(1, Math.min(page - Math.floor((max - 1) / 2), pages - max + 1))
   const nums = Array.from({ length: Math.min(max, pages) }, (_, i) => start + i)
   return (
-    <div className="pager">
+    <nav className="pager" aria-label="페이지 이동">
       <button type="button" onClick={() => go(1)} disabled={page === 1} aria-label="처음">«</button>
       <button type="button" onClick={() => go(page - 1)} disabled={page === 1} aria-label="이전">‹</button>
       {nums.map((p) => (
@@ -118,7 +118,7 @@ export function Pagination({ page, pages, onChange, max = 10 }: { page: number; 
       ))}
       <button type="button" onClick={() => go(page + 1)} disabled={page === pages} aria-label="다음">›</button>
       <button type="button" onClick={() => go(pages)} disabled={page === pages} aria-label="마지막">»</button>
-    </div>
+    </nav>
   )
 }
 
