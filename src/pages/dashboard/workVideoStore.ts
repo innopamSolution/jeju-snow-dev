@@ -42,12 +42,14 @@ interface Db {
   float: string | null // 지도 위 미니 플레이어를 연 목록 (한 번에 하나)
 }
 
-// 목업: 9965 는 작업 영상 2건을 받은 상태로 시작한다
-const SEED: Clip[] = [
-  { id: 1002, at: '14:46', path: clipPathOnRoad('1100도로', 12), video: CLIP_VIDEOS[1] },
-  { id: 1001, at: '14:41', path: clipPathOnRoad('1100도로', 7), video: CLIP_VIDEOS[0] },
-]
-let db: Db = { cur: { '9965': { clips: SEED, req: null, fresh: null } }, hist: {}, float: null }
+// 목업: 차량마다 받은 작업 영상 수를 다르게 둔다 (3호차·4호차는 0건)
+const seed = (road: string, base: number, ats: [string, number][]): Clip[] => ats.map(([at, k], i) => ({ id: base - i, at, path: clipPathOnRoad(road, k), video: CLIP_VIDEOS[(i + 1) % CLIP_VIDEOS.length] }))
+const SEED: Record<string, Clip[]> = {
+  '9965': seed('1100도로', 1002, [['14:46', 12], ['14:41', 7]]),
+  '7호차': seed('5·16도로', 1013, [['14:05', 15], ['12:15', 9], ['10:02', 4]]),
+  '3666': seed('1100도로', 1021, [['13:20', 18]]),
+}
+let db: Db = { cur: Object.fromEntries(Object.entries(SEED).map(([name, clips]) => [name, { clips, req: null, fresh: null }])), hist: {}, float: null }
 const listeners = new Set<() => void>()
 const commit = (next: Db) => {
   db = next
@@ -87,7 +89,7 @@ export function requestClip(vehicle: Vehicle) {
       // 촬영 구간 = 영상을 받은 때 차량이 방금 지나온 약 0.6km
       const path = vehicle.mapId != null ? vehicleTrail(vehicle.mapId, 0.6) : []
       const id = ++seq
-      const clip: Clip = { id, at: hhmm(14 * 60 + 41 + clips.length * 5), path, video: CLIP_VIDEOS[(id - 1) % CLIP_VIDEOS.length] }
+      const clip: Clip = { id, at: hhmm(14 * 60 + 52), path, video: CLIP_VIDEOS[(id - 1) % CLIP_VIDEOS.length] }
       patchCur(name, { clips: [clip, ...clips], req: null, fresh: clip.id })
     }, 4000 + Math.random() * 3000),
   )

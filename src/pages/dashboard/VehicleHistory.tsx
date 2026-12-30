@@ -12,10 +12,11 @@ import type { WorkOrderData } from './WorkOrder'
 import WorkLog, { TimelineList } from './WorkLog'
 import { pastWorkLog, workView } from './pastWork'
 import type { OnWorkView } from './pastWork'
-import WorkTimeline, { NOW, START, clock, workMarks } from './WorkTimeline'
+import { NOW, clock, stamp, workInfo } from './currentWorks'
+import WorkTimeline, { workMarks } from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
-import { CLIP_SEC, currentWork, historyClips, removeHistoryClip, useWorkVideo } from './workVideoStore'
+import { CLIP_SEC, historyClips, removeHistoryClip, useWorkVideo } from './workVideoStore'
 import type { ClipVideo } from './workVideoStore'
 
 // UI-001-04-02·04·05 차량 현황 조회 — 목록의 상태 버튼 → 현재 작업(진행 중인 작업 또는 작업 지시 · 작업 영상 호출·재생·삭제),
@@ -49,12 +50,14 @@ export function historyOf(vehicle: Vehicle) {
   })
 }
 
-// 작업 지시 없이 작업자가 제설을 시작한 차량 (목업)
-export const SELF_START = new Set(['3호차', '3666'])
+// 작업 경과 시간 — 「N시간 N분」, 1시간이 안 되면 「N분」
+const Elapsed = ({ min }: { min: number }) => (
+  <>{min >= 60 && <><b>{Math.floor(min / 60)}</b>시간 </>}<b>{min % 60}</b>분</>
+)
 
 // 지시 내용 — 추가 지시와 최초 지시를 최신순 한 목록으로. 최근 3건만 보이고, 더 있으면 맨 아래 버튼으로 펼친다
 const ORDER_SHOWN = 3
-function OrderList({ memo, at = clock(0), vehicle, addOrders, onAdd }: { memo?: string; at?: string; vehicle: string; addOrders: AddOrderItem[]; onAdd?: () => void }) {
+function OrderList({ memo, at = '', vehicle, addOrders, onAdd }: { memo?: string; at?: string; vehicle: string; addOrders: AddOrderItem[]; onAdd?: () => void }) {
   const [all, setAll] = useState(false)
   const rows = workMarks(vehicle, addOrders)
     .flatMap((m) => (m.kind === 'order' ? [{ id: m.id, first: false, at: m.at, text: m.note, status: m.status as AddOrderStatus | null }] : []))
@@ -101,7 +104,14 @@ interface VehicleHistoryProps {
   onWorkView?: OnWorkView // 작업 이력에서 고른 작업의 경로·시작·종료·이벤트 → 지도
 }
 export default function VehicleHistory({ vehicle, mode, order, canceled, addOrders, onBack, onOrder, onCancelOrder, onAddOrder, onClipView, onWorkView }: VehicleHistoryProps) {
-  const list = useMemo(() => historyOf(vehicle), [vehicle])
+  const working = vehicle.status === 'working'
+  const work = workInfo(vehicle.name)
+  const self = working && work.order == null // 지시 없이 제설 시작
+  // 종료된 작업만 — 제설 중이면 지금 작업을 시작하기 전 것만 남긴다
+  const list = useMemo(() => {
+    const all = historyOf(vehicle)
+    return working ? all.filter((r) => r.id !== 0 && `${r.date.replaceAll('.', '-')} ${r.from}` < stamp(work.start)) : all
+  }, [vehicle, working, work])
   const [open, setOpen] = useState<number | null>(null)
   const [playReq, setPlayReq] = useState<{ id: number; n: number } | null>(null) // 작업 진행 목록의 [재생 ›]
   const seed = useMemo(() => [...vehicle.name].reduce((h, c) => h + c.charCodeAt(0), 0), [vehicle.name])
@@ -110,7 +120,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
   const [canceling, setCanceling] = useState(false) // 작업 취소 확인 팝업
   const [big, setBig] = useState<{ title: string; video?: ClipVideo } | null>(null) // 크게 보기 제목 · 영상
   const videos = useWorkVideo()
-  const openRow = mode === 'history' ? list.find((w) => w.id === open && !(vehicle.status === 'working' && w.id === 0)) : undefined
+  const openRow = mode === 'history' ? list.find((w) => w.id === open) : undefined
   const openClips = openRow ? historyClips(videos, vehicle.name, openRow) : []
   const clipSig = openClips.map((c) => `${c.id}@${c.at}`).join(',') // 영상 목록이 실제로 바뀔 때만 다시 만든다
   const openView = useMemo(
@@ -123,8 +133,6 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
     onWorkView(openView, openView.key)
     return () => onWorkView(null, openView.key)
   }, [openView, onWorkView])
-  const working = vehicle.status === 'working'
-  const self = working && SELF_START.has(vehicle.name) // 지시 없이 제설 시작
   const st = VEHICLE_STATUS[vehicle.status]
 
   return (
@@ -147,10 +155,10 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
                 <strong>진행 중인 작업{canceled && <span className="pbadge pbadge--cancel">작업 취소 요청됨</span>}</strong>
                 {!self && !canceled && <button className="btn btn--sm btn--outline" onClick={() => setCanceling(true)}>작업 취소</button>}
               </div>
-              <div className="vh__num"><span>작업 <b>{Math.floor((NOW - START) / 60)}</b>분째</span><span>이동 <b>2.1</b>km</span></div>
-              <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} self={self} />
+              <div className="vh__num"><span>작업 <Elapsed min={Math.floor((NOW - work.start) / 60)} /> 경과</span><span>이동 <b>{work.km.toFixed(1)}</b>km</span></div>
+              <WorkTimeline key={vehicle.name} vehicle={vehicle.name} addOrders={addOrders} />
             </div>
-            <OrderList memo={self ? undefined : '노면 결빙 구간이 많습니다. 제설제 살포 병행 바랍니다.'} vehicle={vehicle.name} addOrders={addOrders} onAdd={() => setAdding(true)} />
+            <OrderList memo={self ? undefined : work.memo ?? ''} at={work.order == null ? undefined : clock(work.order)} vehicle={vehicle.name} addOrders={addOrders} onAdd={() => setAdding(true)} />
             <WorkVideo vehicle={vehicle} onClipView={onClipView} onExpand={(c) => setBig({ title: `${vehicle.name} (${vehicle.type}) · 진행 중인 작업 · ${c.at} 작업 영상`, video: c.video })} />
           </div>
         ) : order ? (
@@ -170,7 +178,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
             <button className="btn btn--primary" onClick={onOrder}>작업 지시</button>
           </div>
         )}
-          {working && <WorkLog vehicle={vehicle} addOrders={addOrders} self={self} canceled={canceled} />}
+          {working && <WorkLog vehicle={vehicle} addOrders={addOrders} canceled={canceled} />}
           {canceling && <CancelOrder vehicle={vehicle.name} working={working} onClose={() => setCanceling(false)} onConfirm={() => { setCanceling(false); onCancelOrder() }} />}
         </>
       )}
@@ -178,7 +186,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
       {mode === 'history' && (
         <div className="vh__title">
           <b>작업 이력</b>
-          <span>{list.length - (working ? 1 : 0)}건</span>
+          <span>{list.length}건</span>
           <small>종료된 작업만 표시</small>
         </div>
       )}
@@ -191,21 +199,18 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
           <span className="c-chev" />
         </div>
         <div className="vh__list">
-          {list.filter((r) => !(working && r.id === 0)).map((r) => {
+          {list.map((r) => {
             const on = open === r.id
-            const isNow = working && r.id === 0
-            // 진행 중인 작업의 영상은 위 카드에서 보고, 지난 작업은 펼쳐서 본다
-            const clips = isNow ? currentWork(videos, vehicle.name).clips : historyClips(videos, vehicle.name, r)
-            const canOpen = !isNow // 영상이 없어도 작업 진행은 펼쳐 본다
-            const log = on && canOpen ? pastWorkLog(seed, r, clips, (id) => setPlayReq((p) => ({ id, n: (p?.n ?? 0) + 1 }))) : null
+            const clips = historyClips(videos, vehicle.name, r) // 영상이 없어도 작업 진행은 펼쳐 본다
+            const log = on ? pastWorkLog(seed, r, clips, (id) => setPlayReq((p) => ({ id, n: (p?.n ?? 0) + 1 }))) : null
             return (
               <div key={r.id} className={`vh-item${on ? ' on' : ''}`}>
                 {/* 펼치면 요약 · 녹화 영상(있을 때) · 작업 진행(시간순) */}
-                <button className="vh-row" onClick={() => { setOpen(on ? null : r.id); setPlayReq(null) }} aria-expanded={canOpen ? on : undefined} aria-pressed={on}>
+                <button className="vh-row" onClick={() => { setOpen(on ? null : r.id); setPlayReq(null) }} aria-expanded={on} aria-pressed={on}>
                   <span className="c-date"><b>{r.date}</b><small>{r.day}</small></span>
                   <span className="c-time"><b>{r.from} ~ {r.to}</b><small>{Math.floor(r.sec / 60)}분 {String(r.sec % 60).padStart(2, '0')}초</small></span>
                   <span className="c-info"><b>{r.road}</b><small>제설 완료 · {clips.length ? `영상 ${clips.length}건` : '영상 없음'}</small></span>
-                  {canOpen ? <img className="c-chev" src={on ? A.icChevronUp18 : A.icChevronDown18} alt="" /> : <span className="c-chev" />}
+                  <img className="c-chev" src={on ? A.icChevronUp18 : A.icChevronDown18} alt="" />
                 </button>
                 {on && log && (
                   <div className="vh-play">

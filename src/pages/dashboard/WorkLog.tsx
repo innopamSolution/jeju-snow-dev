@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import type { Vehicle } from '../../data/dashboard'
 import { ADD_ORDER_TONE } from './AddOrder'
 import type { AddOrderItem } from './AddOrder'
-import { EVENT_LABEL, NOW, START, clock, workMarks } from './WorkTimeline'
+import { NOW, clock, workInfo } from './currentWorks'
+import { EVENT_LABEL, workMarks } from './WorkTimeline'
 import type { EventCode } from './WorkTimeline'
 import { currentWork, useWorkVideo } from './workVideoStore'
 
@@ -15,7 +16,7 @@ export interface Item {
   id: string
   kind: Kind
   at: string // 시각 표기
-  sort: number // 지시 후 경과 초
+  sort: number // 정렬용 시각(초)
   tag?: { label: string; cls: string }
   title: string
   note?: string
@@ -54,34 +55,34 @@ const FILTERS: { key: Kind | null; label: string }[] = [
   { key: 'event', label: '이벤트 신고' },
   { key: 'video', label: '작업 영상' },
 ]
-// 영상 녹화 시각(HH:MM) → 지시 후 경과 초 (목업 시각 기준, 범위 밖이면 현재)
-const ORDER_MIN = 14 * 60 + 20
+// 영상 녹화 시각(HH:MM) → 오늘 0시부터의 초
 const secOf = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)
-  const sec = (h * 60 + m - ORDER_MIN) * 60
-  return sec >= 0 && sec <= NOW ? sec : NOW
+  return Math.min((h * 60 + m) * 60, NOW)
 }
 
-export default function WorkLog({ vehicle, addOrders, self = false, canceled = false }: { vehicle: Vehicle; addOrders: AddOrderItem[]; self?: boolean; canceled?: boolean }) {
+export default function WorkLog({ vehicle, addOrders, canceled = false }: { vehicle: Vehicle; addOrders: AddOrderItem[]; canceled?: boolean }) {
   const [filter, setFilter] = useState<Kind | null>(null)
   const videos = useWorkVideo()
   const clips = currentWork(videos, vehicle.name).clips
 
   const items = useMemo<Item[]>(() => {
+    const { order, start, km } = workInfo(vehicle.name)
+    const wait = order == null ? 0 : start - order
     const marks: Item[] = workMarks(vehicle.name, addOrders).map((m) =>
       m.kind === 'event'
         ? { id: m.id, kind: 'event', at: clock(m.at, true), sort: m.at, tag: { label: m.code, cls: `ev-${m.code as EventCode}` }, title: `${EVENT_LABEL[m.code]} 신고`, note: `${m.km.toFixed(1)}km 지점 · ${m.note}` }
-        : { id: m.id, kind: 'order', at: clock(m.at, true), sort: m.at, tag: { label: self ? '지시' : '지시 추가', cls: 'ev-order' }, title: m.note, status: { label: m.status, tone: ADD_ORDER_TONE[m.status] } },
+        : { id: m.id, kind: 'order', at: clock(m.at, true), sort: m.at, tag: { label: order == null ? '지시' : '지시 추가', cls: 'ev-order' }, title: m.note, status: { label: m.status, tone: ADD_ORDER_TONE[m.status] } },
     )
     const vids: Item[] = clips.map((c) => ({ id: `v${c.id}`, kind: 'video', at: `${c.at}`, sort: secOf(c.at) + 0.5, tag: { label: '영상', cls: 'ev-video' }, title: '작업 영상 수신', note: '진행 중인 작업 > 작업 영상에서 재생' }))
     const base: Item[] = [
-      { id: 'now', kind: 'base', at: `${clock(NOW)} 현재`, sort: NOW + 1, title: '제설 작업 중', note: '이동 2.1km', now: true },
+      { id: 'now', kind: 'base', at: `${clock(NOW)} 현재`, sort: NOW + 1, title: '제설 작업 중', note: `이동 ${km.toFixed(1)}km`, now: true },
       ...(canceled ? [{ id: 'cancel', kind: 'order', at: clock(NOW, true), sort: NOW + 0.9, tag: { label: '작업 취소', cls: 'ev-cancel' }, title: '작업 취소 요청' } as Item] : []),
-      { id: 'start', kind: 'base', at: clock(START, true), sort: START, title: '제설 시작', note: self ? undefined : `작업 지시 후 ${Math.floor(START / 60)}분 ${String(START % 60).padStart(2, '0')}초` }, // 지시가 없으면 단말기를 켠 때가 제설 시작이고 첫 기록이다
-      ...(self ? [] : [{ id: 'order', kind: 'base', at: clock(0, true), sort: 0, title: '작업 지시' } as Item]),
+      { id: 'start', kind: 'base', at: clock(start, true), sort: start, title: '제설 시작', note: order == null ? undefined : `작업 지시 후 ${Math.floor(wait / 60)}분 ${String(wait % 60).padStart(2, '0')}초` }, // 지시가 없으면 단말기를 켠 때가 제설 시작이고 첫 기록이다
+      ...(order == null ? [] : [{ id: 'order', kind: 'base', at: clock(order, true), sort: order, title: '작업 지시' } as Item]),
     ]
     return [...marks, ...vids, ...base].sort((a, b) => b.sort - a.sort)
-  }, [vehicle, addOrders, clips, self, canceled])
+  }, [vehicle, addOrders, clips, canceled])
 
   const count = (k: Kind | null) => (k ? items.filter((i) => i.kind === k || (k === 'order' && i.id === 'order')).length : items.length)
   const shown = filter ? items.filter((i) => i.kind === filter || (filter === 'order' && i.id === 'order') || i.now) : items
