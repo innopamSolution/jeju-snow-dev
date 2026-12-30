@@ -409,7 +409,7 @@
   position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--c);
   border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); z-index: 1;
 }
-.seg-dot:hover, .seg-dot.on { transform: scale(1.35); box-shadow: 0 0 0 3px rgba(55, 52, 143, .35); }
+.seg-dot.on { transform: scale(1.35); box-shadow: 0 0 0 3px rgba(55, 52, 143, .35); }
 .seg-dot .mk-tag { position: absolute; left: 14px; top: -16px; font-style: normal; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
 .seg-dot .mk-tag.habitual { background: #fff4d9; color: #dc7200; border: 1px solid #ffb020; top: 10px; }
 
@@ -451,7 +451,7 @@
 .measuring .olmap { cursor: crosshair; }
 .map-overlays { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
 .map-overlays > * { pointer-events: auto; }
-.map-overlays > .wx, .map-overlays > .priority-chip, .map-overlays > .route-tip, .map-overlays > .veh-ring, .map-overlays > .count-label { pointer-events: none; }
+.map-overlays > .wx, .map-overlays > .seg-dot, .map-overlays > .priority-chip, .map-overlays > .route-tip, .map-overlays > .veh-ring, .map-overlays > .count-label { pointer-events: none; }
 .map-overlays .count-label { white-space: nowrap; }
 .olmap .ol-attribution { left: 12px; right: auto; bottom: 8px; border-radius: 4px; background: rgba(255,255,255,.85); font-size: 10px; max-width: 520px; }
 .olmap .ol-attribution button { display: none; }
