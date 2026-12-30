@@ -179,7 +179,7 @@ export default function Dashboard() {
       const refreezeHalo = new VectorLayer({ source: new VectorSource(), style: refreezeHaloStyle, visible: false, updateWhileAnimating: true, updateWhileInteracting: true })
       const refreezeLine = new VectorLayer({ source: new VectorSource(), style: refreezeLineStyle, visible: false, updateWhileAnimating: true, updateWhileInteracting: true })
       const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
-      const work = new VectorLayer({ source: new VectorSource(), style: (f) => (f.get('clip') ? WORK_CLIP_STYLE : f.get('snow') ? WORK_STYLE : WORK_MOVE_STYLE) })
+      const work = new VectorLayer({ source: new VectorSource(), style: (f) => (f.get('clip') ? WORK_CLIP_STYLE : WORK_STYLE) })
       const measureLayer = new VectorLayer({
         source: new VectorSource(),
         style: new Style({ stroke: new Stroke({ color: '#312f82', width: 2.5, lineDash: [6, 4] }), fill: new Fill({ color: 'rgba(55,52,143,0.15)' }), image: new CircleStyle({ radius: 4, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: '#312f82', width: 2 }) }) }),
@@ -354,7 +354,6 @@ export default function Dashboard() {
       return
     }
     const line = new Feature(new LineString(workView.path.map((c) => fromLonLat(c))))
-    line.set('snow', workView.snow)
     src.addFeature(line)
     // 녹화 영상 촬영 구간 — 재생 전에도 어디서 찍었는지 보이게
     workView.clips.forEach((c) => {
@@ -957,7 +956,7 @@ const CLIP_STYLE = [
   new Style({ stroke: new Stroke({ color: '#37348f', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
 ]
 
-// 작업 이력에서 고른 작업의 경로 — 끝난 제설은 '제설 작업 상태' 레이어의 완료색(초록), 이동만 한 운행은 회색 (흰 테두리)
+// 작업 이력에서 고른 작업의 경로 — 끝난 제설은 '제설 작업 상태' 레이어의 완료색(초록, 흰 테두리)
 const WORK_STYLE = [
   new Style({ stroke: new Stroke({ color: '#fff', width: 11, lineCap: 'round', lineJoin: 'round' }) }),
   new Style({ stroke: new Stroke({ color: STATE_LINE.완료, width: 6, lineCap: 'round', lineJoin: 'round' }) }),
@@ -966,10 +965,6 @@ const WORK_STYLE = [
 const WORK_CLIP_STYLE = [
   new Style({ stroke: new Stroke({ color: '#fff', width: 12, lineCap: 'round', lineJoin: 'round' }) }),
   new Style({ stroke: new Stroke({ color: '#6f6bcd', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
-]
-const WORK_MOVE_STYLE = [
-  new Style({ stroke: new Stroke({ color: '#fff', width: 11, lineCap: 'round', lineJoin: 'round' }) }),
-  new Style({ stroke: new Stroke({ color: '#8e96a3', width: 6, lineCap: 'round', lineJoin: 'round', lineDash: [10, 8] }) }),
 ]
 
 // 노선 스타일 — 제설 작업 상태 / 작업 횟수 / 노면 상태

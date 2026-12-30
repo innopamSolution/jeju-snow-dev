@@ -71,13 +71,13 @@ export default function WorkLog({ vehicle, addOrders, self = false, canceled = f
     const marks: Item[] = workMarks(vehicle.name, addOrders).map((m) =>
       m.kind === 'event'
         ? { id: m.id, kind: 'event', at: clock(m.at, true), sort: m.at, tag: { label: m.code, cls: `ev-${m.code as EventCode}` }, title: `${EVENT_LABEL[m.code]} 신고`, note: `${m.km.toFixed(1)}km 지점 · ${m.note}` }
-        : { id: m.id, kind: 'order', at: clock(m.at, true), sort: m.at, tag: { label: '지시 추가', cls: 'ev-order' }, title: m.note, status: { label: m.status, tone: ADD_ORDER_TONE[m.status] } },
+        : { id: m.id, kind: 'order', at: clock(m.at, true), sort: m.at, tag: { label: self ? '지시' : '지시 추가', cls: 'ev-order' }, title: m.note, status: { label: m.status, tone: ADD_ORDER_TONE[m.status] } },
     )
     const vids: Item[] = clips.map((c) => ({ id: `v${c.id}`, kind: 'video', at: `${c.at}`, sort: secOf(c.at) + 0.5, tag: { label: '영상', cls: 'ev-video' }, title: '작업 영상 수신', note: '진행 중인 작업 > 작업 영상에서 재생' }))
     const base: Item[] = [
       { id: 'now', kind: 'base', at: `${clock(NOW)} 현재`, sort: NOW + 1, title: '제설 작업 중', note: '이동 2.1km', now: true },
       ...(canceled ? [{ id: 'cancel', kind: 'order', at: clock(NOW, true), sort: NOW + 0.9, tag: { label: '작업 취소', cls: 'ev-cancel' }, title: '작업 취소 요청' } as Item] : []),
-      { id: 'start', kind: 'base', at: clock(START, true), sort: START, title: '제설 시작', note: self ? undefined : `작업 지시 후 ${Math.floor(START / 60)}분 ${String(START % 60).padStart(2, '0')}초` }, // 작업 지시 → 제설 시작, 지시 없으면 없음
+      { id: 'start', kind: 'base', at: clock(START, true), sort: START, title: '제설 시작', note: self ? undefined : `작업 지시 후 ${Math.floor(START / 60)}분 ${String(START % 60).padStart(2, '0')}초` }, // 지시가 없으면 단말기를 켠 때가 제설 시작이고 첫 기록이다
       ...(self ? [] : [{ id: 'order', kind: 'base', at: clock(0, true), sort: 0, title: '작업 지시' } as Item]),
     ]
     return [...marks, ...vids, ...base].sort((a, b) => b.sort - a.sort)

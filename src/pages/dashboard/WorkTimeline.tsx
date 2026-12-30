@@ -4,6 +4,7 @@ import type { AddOrderItem, AddOrderStatus } from './AddOrder'
 // UI-001-04-04-01 진행 중인 작업 > 작업 기록 상태바 (시간축)
 // 그 차량의 진행 중인 작업에 들어온 기록만 표시한다 — 단말 이벤트 신고(PTH·ICE·ROCK·ETC)와 관제의 지시 추가.
 // 노선이 바뀌어도 쓸 수 있도록 노선(km)이 아니라 시간을 기준으로 하며, 축은 지시 시각 ~ 현재.
+// 지시 없이 시작한 작업은 단말기를 켠 때가 곧 제설 시작이라, 축이 제설 시작 ~ 현재다.
 // 표시에 마우스를 올리면 시각·내용이 나온다. 자세한 내용은 아래 작업 타임라인에서 본다.
 
 export type EventCode = 'PTH' | 'ICE' | 'ROCK' | 'ETC'
@@ -32,7 +33,6 @@ export const clock = (sec: number, withSec = false) => {
   const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60
   return `${hh}:${String(mm).padStart(2, '0')}${withSec ? ':' + String(ss).padStart(2, '0') : ''}`
 }
-const pct = (sec: number) => `${(Math.min(sec, NOW) / NOW) * 100}%`
 
 export type Mark =
   | { id: string; kind: 'event'; at: number; code: EventCode; text: string; km: number; note: string }
@@ -64,10 +64,13 @@ export default function WorkTimeline({ vehicle, addOrders, self = false }: { veh
   const all: Mark[] = useMemo(() => workMarks(vehicle, addOrders), [vehicle, addOrders])
   const events = all.filter((m): m is Extract<Mark, { kind: 'event' }> => m.kind === 'event')
   const orders = all.filter((m) => m.kind === 'order')
+  const from = self ? START : 0 // 축의 시작
+  const ratio = (sec: number) => ((Math.min(sec, NOW) - from) / (NOW - from)) * 100
+  const pct = (sec: number) => `${ratio(sec)}%`
   let prev = -99
   const lifted = new Set<string>()
   for (const e of events) {
-    const p = (e.at / NOW) * 100
+    const p = ratio(e.at)
     if (p - prev < LIFT_GAP) { lifted.add(e.id); prev = -99 } else prev = p
   }
   const label = (m: Mark) => `${clock(m.at, true)} ${m.text}`
@@ -83,7 +86,7 @@ export default function WorkTimeline({ vehicle, addOrders, self = false }: { veh
         ))}
       </div>
       <div className="wtl__bar">
-        <div className="wtl__work" style={{ left: pct(START), right: 0 }} />
+        <div className="wtl__work" style={{ left: pct(START), right: 0, borderRadius: self ? 3 : undefined }} />
         {events.map((e) => <span key={e.id} className={`wtl__tick wtl__mk ev-${e.code}`} style={{ left: pct(e.at) }} />)}
         <span className="wtl__now" />
       </div>
@@ -95,8 +98,8 @@ export default function WorkTimeline({ vehicle, addOrders, self = false }: { veh
         ))}
       </div>
       <div className="wtl__axis">
-        <span>{clock(0)}{self ? '' : ' 지시'}</span>
-        <span className="wtl__mk" style={{ left: pct(START) }}>{clock(START)} 제설 시작</span>
+        <span>{self ? `${clock(START)} 제설 시작` : `${clock(0)} 지시`}</span>
+        {!self && <span className="wtl__mk" style={{ left: pct(START) }}>{clock(START)} 제설 시작</span>}
         <span className="wtl__nowlabel">{clock(NOW)} 현재</span>
       </div>
     </div>

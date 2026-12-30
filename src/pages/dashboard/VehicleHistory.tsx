@@ -21,20 +21,18 @@ import type { ClipVideo } from './workVideoStore'
 // UI-001-04-02·04·05 차량 현황 조회 — 목록의 상태 버튼 → 현재 작업(진행 중인 작업 또는 작업 지시 · 작업 영상 호출·재생·삭제),
 // 이력 버튼 → 작업 이력(종료된 작업만, 저장 영상 펼쳐 재생 · 크게 보기). 두 화면은 섞지 않는다
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
-// 시안의 11호차 이력 (일자 · 시작 · 끝 · 길이(초) · 노선 · 운행 상태)
-const DESIGN_LOG: [date: string, from: string, to: string, sec: number, road: string, state: string][] = [
-  ['2026-11-04', '14:32', '14:47', 912, '평화로', '제설 중'],
-  ['2026-11-04', '11:05', '11:38', 1984, '평화로', '제설 중'],
-  ['2026-11-04', '07:20', '07:52', 1930, '1100도로', '제설 중'],
-  ['2026-11-03', '22:14', '22:41', 1650, '5·16도로', '제설 중'],
-  ['2026-11-03', '16:48', '17:02', 862, '평화로', '이동'],
-  ['2026-11-03', '09:10', '09:44', 2058, '번영로', '제설 중'],
-  ['2026-11-02', '20:30', '21:02', 1925, '산록도로', '제설 중'],
-  ['2026-11-02', '13:15', '13:28', 820, '평화로', '이동'],
-  ['2026-11-01', '06:05', '06:40', 2102, '1100도로', '제설 중'],
-  ['2026-10-31', '23:40', '00:12', 1931, '5·16도로', '제설 중'],
-  ['2026-10-31', '18:22', '18:51', 1787, '평화로', '제설 중'],
-  ['2026-10-30', '05:50', '06:21', 1886, '번영로', '제설 중'],
+// 시안의 11호차 이력 (일자 · 시작 · 끝 · 길이(초) · 노선) — 제설한 작업만 남긴다
+const DESIGN_LOG: [date: string, from: string, to: string, sec: number, road: string][] = [
+  ['2026-11-04', '14:32', '14:47', 912, '평화로'],
+  ['2026-11-04', '11:05', '11:38', 1984, '평화로'],
+  ['2026-11-04', '07:20', '07:52', 1930, '1100도로'],
+  ['2026-11-03', '22:14', '22:41', 1650, '5·16도로'],
+  ['2026-11-03', '09:10', '09:44', 2058, '번영로'],
+  ['2026-11-02', '20:30', '21:02', 1925, '산록도로'],
+  ['2026-11-01', '06:05', '06:40', 2102, '1100도로'],
+  ['2026-10-31', '23:40', '00:12', 1931, '5·16도로'],
+  ['2026-10-31', '18:22', '18:51', 1787, '평화로'],
+  ['2026-10-30', '05:50', '06:21', 1886, '번영로'],
 ]
 const ROADS = ['평화로', '1100도로', '5·16도로', '번영로', '산록도로', '비자림로', '남조로']
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
@@ -44,10 +42,10 @@ const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:
 export function historyOf(vehicle: Vehicle) {
   const h = hash(vehicle.name)
   const home = vehicle.info.split(' · ')[0]
-  return DESIGN_LOG.map(([date, from, to, sec, road, state], i) => {
+  return DESIGN_LOG.map(([date, from, to, sec, road], i) => {
     const r = i === 0 && ROADS.includes(home) ? home : vehicle.name === '11호차' ? road : ROADS[(ROADS.indexOf(road) + h) % ROADS.length]
     const d = new Date(`${date}T00:00:00`)
-    return { id: i, date: date.replaceAll('-', '.'), day: `${DAY[d.getDay()]}요일`, from, to, sec, road: r, state }
+    return { id: i, date: date.replaceAll('-', '.'), day: `${DAY[d.getDay()]}요일`, from, to, sec, road: r }
   })
 }
 
@@ -73,7 +71,7 @@ function OrderList({ memo, at = clock(0), vehicle, addOrders, onAdd }: { memo?: 
         {rows.length === 0 && <li className="empty">보낸 지시가 없습니다</li>}
         {(all ? rows : rows.slice(0, ORDER_SHOWN)).map((o) => (
           <li key={o.id}>
-            <span className={`wtl__chip ${o.first ? 'is-first' : 'ev-order'}`}>{o.first ? '최초' : '추가'}</span>
+            <span className={`wtl__chip ${o.first ? 'is-first' : 'ev-order'}`}>{o.first ? '최초' : memo == null ? '지시' : '추가'}</span>
             <time>{o.first ? at : clock(o.at)}</time>
             <p>{o.text || '전달 메모 없음'}</p>
             {o.status && <span className={`pbadge tone-${ADD_ORDER_TONE[o.status]}`}>{o.status}</span>}
@@ -195,9 +193,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
         <div className="vh__list">
           {list.filter((r) => !(working && r.id === 0)).map((r) => {
             const on = open === r.id
-            // 진행 중인 작업(맨 위)만 "제설 중", 지난 작업은 "제설 완료"
             const isNow = working && r.id === 0
-            const state = r.state === '제설 중' && !isNow ? '제설 완료' : r.state
             // 진행 중인 작업의 영상은 위 카드에서 보고, 지난 작업은 펼쳐서 본다
             const clips = isNow ? currentWork(videos, vehicle.name).clips : historyClips(videos, vehicle.name, r)
             const canOpen = !isNow // 영상이 없어도 작업 진행은 펼쳐 본다
@@ -208,7 +204,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
                 <button className="vh-row" onClick={() => { setOpen(on ? null : r.id); setPlayReq(null) }} aria-expanded={canOpen ? on : undefined} aria-pressed={on}>
                   <span className="c-date"><b>{r.date}</b><small>{r.day}</small></span>
                   <span className="c-time"><b>{r.from} ~ {r.to}</b><small>{Math.floor(r.sec / 60)}분 {String(r.sec % 60).padStart(2, '0')}초</small></span>
-                  <span className="c-info"><b>{r.road}</b><small>{state} · {clips.length ? `영상 ${clips.length}건` : '영상 없음'}</small></span>
+                  <span className="c-info"><b>{r.road}</b><small>제설 완료 · {clips.length ? `영상 ${clips.length}건` : '영상 없음'}</small></span>
                   {canOpen ? <img className="c-chev" src={on ? A.icChevronUp18 : A.icChevronDown18} alt="" /> : <span className="c-chev" />}
                 </button>
                 {on && log && (

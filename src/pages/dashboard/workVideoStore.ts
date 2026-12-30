@@ -108,7 +108,7 @@ export function removeCurrentClip(name: string, id: number) {
 }
 
 // 지난 작업 영상 — 시안 기준 작업별 0~3건 (목업)
-const HIST_COUNT = [0, 2, 0, 1, 0, 3, 1, 0, 2, 0, 1, 0]
+const HIST_COUNT = [0, 2, 0, 1, 3, 1, 2, 0, 1, 0]
 const histKey = (name: string, workId: number) => `${name}#${workId}`
 export function historyClips(d: Db, name: string, work: { id: number; from: string; road: string }): Clip[] {
   const key = histKey(name, work.id)
