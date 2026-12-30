@@ -1,13 +1,12 @@
 // 위험 알림 카드 — 알림 목록이 기준이다
 //   재결빙 위험   = 재결빙 위험 구간 알림(refreeze)
 //   작업 누락 의심 = 미조치 알림
-// 카드의 구간 수·최우선/최장 문구, 지도 대표 구간 마크는 모두 여기서 알림 목록으로 계산한다
+// 카드의 구간 수·최우선/최장 문구는 모두 여기서 알림 목록으로 계산한다
 import type { AlertItem } from './alerts'
 import { SEGMENTS } from './segments'
 
 export const isRefreezeAlert = (a: AlertItem) => !!a.refreeze
 export const isMissingAlert = (a: AlertItem) => a.type === '미조치'
-export const isWarnAlert = (a: AlertItem) => isRefreezeAlert(a) || isMissingAlert(a)
 
 const RISK_RANK: Record<string, number> = { 심각: 0, 경계: 1, 주의: 2, 관심: 3 }
 const segOf = (code: string) => SEGMENTS.find((s) => s.code === code)
@@ -43,8 +42,6 @@ export function warnCards(alerts: AlertItem[], jur = '전체'): WarnCards {
   }
 }
 
-// 지도 대표 구간 마크를 찍을 구간 — 위험 알림 카드에 나온 구간만
-export const warnSegCodes = (alerts: AlertItem[]) => new Set(alerts.filter(isWarnAlert).map((a) => a.seg))
 export const refreezeSegCodes = (alerts: AlertItem[]) => new Set(alerts.filter(isRefreezeAlert).map((a) => a.seg))
 
 // 재결빙 주의 구간 레이어 (Figma 912:18766) — 구간별 예상 재결빙 시각 · 남은 분. 등급 구분 없이 한 색

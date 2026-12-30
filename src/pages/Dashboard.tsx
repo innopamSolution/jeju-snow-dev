@@ -34,7 +34,7 @@ import type { LonLat } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
 import { roadSensor } from '../data/roadSensor'
 import { alertStore } from '../data/alerts'
-import { REFREEZE_COLOR, refreezeMarks, warnSegCodes } from '../data/warnings'
+import { REFREEZE_COLOR, refreezeMarks } from '../data/warnings'
 import { useStore } from '../store'
 import { AXIS_BY_ID, LINK_DISPLAY } from '../data/trafficAxes'
 import { PRIORITY_CHIPS, PRIORITY_ROUTES, PRIORITY_TIER, PRIORITY_TIERS } from '../data/priorityRoutes'
@@ -117,9 +117,8 @@ export default function Dashboard() {
   const [routeTip, setRouteTip] = useState<{ text: string; x: number; y: number } | null>(null) // 교통량 축·우선노선 툴팁 { text, x, y }
   const [legendOpen, setLegendOpen] = useState(() => !mq(BP.mobile))
   const [segCode, setSegCode] = useState<string | null>(null) // 처음에는 구간 팝업을 열지 않는다
-  // 알림 목록이 기준 — 위험 알림 카드에 나온 구간에만 대표 구간 마크를 찍는다
+  const [alertSeg, setAlertSeg] = useState<string | null>(null) // 알림에서 고른 구간 — 구간 팝업이 열려 있는 동안만 점을 찍는다
   const alerts = useStore(alertStore)
-  const warnSegs = warnSegCodes(alerts)
   const rfMarks = refreezeMarks(alerts)
   const rfKey = [...rfMarks].map(([k, m]) => `${k}:${m.at}`).join('|')
   const [hazardSel, setHazardSel] = useState<string | null>(null) // 위험구간 목록에서 고른 행 (지도 띠 클릭과 공유)
@@ -366,6 +365,9 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workKey])
 
+  // 팝업을 닫거나 다른 구간으로 바꾸면 알림에서 찍은 점도 지운다 (다른 메뉴에서 알림을 골라 들어올 때 지워지지 않게 아래 알림 선택보다 먼저 둔다)
+  useEffect(() => { setAlertSeg((cur) => (cur === segCode ? cur : null)) }, [segCode])
+
   // 알림 선택 → 해당 구간으로 지도 이동 (UC-EVT-001 기본 흐름 4)
   const focus = location.state
   useEffect(() => {
@@ -376,6 +378,7 @@ export default function Dashboard() {
     setTab('dashboard')
     setSelected(null)
     setSegCode(s.code)
+    setAlertSeg(s.code)
     setTimeout(() => flyTo(segGeo(s), 12.5), 60)
     setToast(`${segName(s)} 구간으로 이동했습니다.`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -590,23 +593,17 @@ export default function Dashboard() {
               <img src={A.icCctv} alt="" />
             </button>
           ) })}
-        {/* 대표 구간 마크 — 위험 알림 카드(재결빙 위험 · 작업 누락 의심)에 나온 구간만. 누르면 구간 팝업(알림 목록은 열지 않는다)
-            상습 결빙 구간 레이어를 켜면 알림 없는 상습 구간도 위치만 표시한다(누를 수 없음) */}
-        {SEGMENTS.filter((s) => (warnSegs.has(s.code) || (s.habitual && showLayer('상습 결빙 구간')))).map((s) => {
+        {/* 구간 점 — 알림에서 고른 구간만, 구간 팝업이 열려 있는 동안 표시한다 (알림 종류와 무관)
+            상습 결빙 구간 레이어를 켜면 상습 구간 위치도 표시한다. 점은 표시만 하고 클릭은 아래 노선이 받는다 */}
+        {SEGMENTS.map((s) => {
+          const picked = tab === 'dashboard' && segCode === s.code && alertSeg === s.code
+          const habitual = !!s.habitual && showLayer('상습 결빙 구간')
+          if (!picked && !habitual) return null
           const p = px(segGeo(s))
-          const linked = warnSegs.has(s.code)
           return (
-            <button
-              key={s.code}
-              className={`seg-dot${segCode === s.code && tab === 'dashboard' ? ' on' : ''}`}
-              style={{ left: p[0], top: p[1], '--c': STATE_COLOR[s.state] } as CSSProperties}
-              disabled={!linked}
-              onClick={() => { setSegCode(s.code); setTab('dashboard') }}
-              title={`${segName(s)} · ${s.state}`}
-              aria-label={segName(s)}
-            >
-              {showLayer('상습 결빙 구간') && s.habitual && <em className="mk-tag habitual">상습</em>}
-            </button>
+            <span key={s.code} className={`seg-dot${picked ? ' on' : ''}`} style={{ left: p[0], top: p[1], '--c': STATE_COLOR[s.state] } as CSSProperties} role="img" aria-label={`${segName(s)} · ${s.state}`}>
+              {habitual && <em className="mk-tag habitual">상습</em>}
+            </span>
           )
         })}
         {showEdgeLabels && ROUTES.filter((r) => r.name === hoverRoute).flatMap((r) => r.edges.map((e, i) => {
