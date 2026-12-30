@@ -12,7 +12,7 @@ import type { WorkOrderData } from './WorkOrder'
 import WorkLog, { TimelineList } from './WorkLog'
 import { pastWorkLog, workView } from './pastWork'
 import type { OnWorkView } from './pastWork'
-import { NOW, clock, stamp, workInfo } from './currentWorks'
+import { NOW, clock, needsEndCheck, stamp, workInfo } from './currentWorks'
 import WorkTimeline, { workMarks } from './WorkTimeline'
 import WorkVideo, { ClipViewer } from './WorkVideo'
 import type { OnClipView } from './WorkVideo'
@@ -152,7 +152,7 @@ export default function VehicleHistory({ vehicle, mode, order, canceled, addOrde
           <div className="vh__now vh__now--work">
             <div className="vh__hero">
               <div className="vh__now-top">
-                <strong>진행 중인 작업{canceled && <span className="pbadge pbadge--cancel">작업 취소 요청됨</span>}</strong>
+                <strong>진행 중인 작업{canceled ? <span className="pbadge pbadge--cancel">작업 취소 요청됨</span> : needsEndCheck(vehicle) && <span className="pbadge pbadge--endcheck">종료 확인 필요</span>}</strong>
                 {!self && !canceled && <button className="btn btn--sm btn--outline" onClick={() => setCanceling(true)}>작업 취소</button>}
               </div>
               <div className="vh__num"><span>작업 <Elapsed min={Math.floor((NOW - work.start) / 60)} /> 경과</span><span>이동 <b>{work.km.toFixed(1)}</b>km</span></div>

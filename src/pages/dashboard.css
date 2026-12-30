@@ -310,6 +310,7 @@
 .vh__orders .empty { color: #777; }
 .vh__hero strong .pbadge { margin-left: 8px; vertical-align: 2px; }
 .vh__hero .pbadge--cancel { background: #d92338; color: #fff; font-size: 12px; } /* 노란 바탕에서 잘 보이도록 진한 빨강 */
+.vh__hero .pbadge--endcheck { background: #c65d00; color: #fff; font-size: 12px; } /* 24시간 넘게 종료 기록이 없는 작업 */
 .vh__orders time { flex: none; color: #777; font-variant-numeric: tabular-nums; }
 .vh__orders p { flex: 1; min-width: 0; margin: 0; color: #222; word-break: keep-all; overflow-wrap: anywhere; }
 .vh__orders .pbadge { flex: none; min-height: 18px; padding: 1px 7px; }

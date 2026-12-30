@@ -8,6 +8,7 @@ import VehicleHistory from './VehicleHistory'
 import WorkOrder from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
 import { sampleAddOrders } from './AddOrder'
+import { needsEndCheck } from './currentWorks'
 import type { AddOrderItem } from './AddOrder'
 import type { OnClipView } from './WorkVideo'
 import type { OnWorkView } from './pastWork'
@@ -148,12 +149,13 @@ export default function VehiclePanel({ selected, onSelect, onClipView, onWorkVie
           {list.map((v) => {
             const st = VEHICLE_STATUS[v.status]
             const isSel = selected === v.i
+            const endCheck = needsEndCheck(v)
             return (
               <div key={v.i} className={`vrow${isSel ? ' sel' : ''}`} onClick={() => onSelect(v.i)}>
                 <span className="pbadge tone-etc vrow__type">{v.type}</span>
                 <span className="vrow__info">
                   <b>{v.name}{v.sensor && <i className="vrow__sensor" title="노면·염분 센서 부착" aria-label="노면·염분 센서 부착" />}</b>
-                  <small style={{ color: v.delayed ? '#dc7200' : undefined }}>{v.info}</small>
+                  <small style={{ color: v.delayed || endCheck ? '#dc7200' : undefined }}>{v.info}{endCheck && ' · 종료 확인 필요'}</small>
                 </span>
                 {/* 상태 버튼 — Figma Button/Status Pill (Text Pill 규격 + Dot Grade 색) → 현재 작업 조회 */}
                 <button

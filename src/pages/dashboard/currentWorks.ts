@@ -2,7 +2,7 @@ import type { AddOrderStatus } from './AddOrder'
 import type { EventCode } from './WorkTimeline'
 
 // 진행 중인 작업 (목업) — 제설 중인 차량마다 다른 상황을 둔다. 시각은 오늘 0시부터의 초, 전날이면 음수.
-// 9965 지시 후 막 시작 · 3호차 지시 없이 방금 시작(기록 없음) · 7호차 오래 작업(지시·이벤트 많음) · 4호차 전날 밤부터 · 3666 지시 없이 몇 시간째
+// 9965 지시 후 막 시작 · 3호차 지시 없이 방금 시작(기록 없음) · 7호차 오래 작업(지시·이벤트 많음) · 4호차 전날 밤부터 · 3666 지시 없이 몇 시간째 · 9112 종료 기록 없이 하루 넘음(종료 확인 필요)
 const TODAY = '2026-11-04' // 목업 기준일 (작업 이력의 최근 일자)
 const t = (h: number, m: number, s = 0) => h * 3600 + m * 60 + s
 const DAY = 86400
@@ -59,9 +59,17 @@ const WORKS: Record<string, CurrentWorkInfo> = {
     events: [{ code: 'PTH', at: t(12, 55, 48), km: 8.1, text: '1차로 지름 약 30cm' }],
     orders: [{ at: t(14, 50, 2), text: '재결빙 주의, 감속 운행 바랍니다.', status: '전송중' }],
   },
+  '9112': {
+    order: null, start: t(11, 37, 22) - DAY, km: 18.6,
+    events: [{ code: 'ICE', at: t(12, 48, 30) - DAY, km: 7.9, text: '그늘 구간 노면 결빙' }],
+    orders: [],
+  },
 }
 const NONE: CurrentWorkInfo = { order: null, start: NOW, km: 0, events: [], orders: [] }
 export const workInfo = (name: string) => WORKS[name] ?? NONE
+// 제설 시작 후 24시간이 지나도 종료 기록이 없으면 「종료 확인 필요」 (12/30 확정)
+const OVERDUE = 24 * 3600
+export const needsEndCheck = (v: { name: string; status: string }) => v.status === 'working' && NOW - workInfo(v.name).start >= OVERDUE
 
 const two = (n: number) => String(n).padStart(2, '0')
 // 오늘이 아니면 「11.03」, 오늘이면 빈 값
